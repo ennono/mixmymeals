@@ -65,11 +65,6 @@ class Mixmymeals_Shortcodes {
 		);
 
 		add_shortcode(
-			'mmm_meta_for_posts_in_meal_plan_archive',
-			array( $this, 'mmm_meta_for_posts_in_meal_plan_archive_callback' )
-		);
-
-		add_shortcode(
 			'mmm_meal_plan_number',
 			array( $this, 'mmm_meal_plan_number_callback' )
 		);
@@ -454,11 +449,6 @@ class Mixmymeals_Shortcodes {
 		);
 
 		add_shortcode(
-			'mmm_feature_image_for_a_single_recipe',
-			array( $this, 'mmm_feature_image_for_a_single_recipe_callback' )
-		);
-
-		add_shortcode(
 			'mmm_recipe_edit_count',
 			array( $this, 'mmm_recipe_edit_count_callback' )
 		);
@@ -546,21 +536,6 @@ class Mixmymeals_Shortcodes {
 		);
 
 		// Latest Plan (for homepage e.g.):
-
-		add_shortcode(
-			'mmm_latest_plan_title',
-			array( $this, 'mmm_latest_plan_title_callback' )
-		);
-
-		add_shortcode(
-			'mmm_random_recipe_title_from_latest_plan',
-			array( $this, 'mmm_random_recipe_title_from_latest_plan_callback' )
-		);
-
-		add_shortcode(
-			'mmm_random_recipe_image_from_latest_plan',
-			array( $this, 'mmm_random_recipe_image_from_latest_plan_callback' )
-		);
 
 		// Other Shortcodes:
 
@@ -892,68 +867,6 @@ class Mixmymeals_Shortcodes {
 		}
 
 		return self::plan_number_html( $plan_id, 'mmm-plan-number--card' );
-	}
-
-	/**
-	 * Shortcode [mmm_meta_for_posts_in_meal_plan_archive].
-	 * Renders days, meal count, servings, and average cost for a meal plan archive card.
-	 *
-	 * @param array|string $atts Shortcode attributes.
-	 * @return string
-	 */
-	public function mmm_meta_for_posts_in_meal_plan_archive_callback( $atts = array() ): string {
-
-		$atts = shortcode_atts(
-			array(),
-			$atts,
-			'mmm_meta_for_posts_in_meal_plan_archive'
-		);
-
-		if ( ! is_post_type_archive( 'mmm_meal_plan' ) && ! is_tax( 'mmm_meal_plan_category' ) ) {
-			return '';
-		}
-
-		$plan_id = get_the_ID();
-		$plan    = new Mixmymeals_Meal_Plan( $plan_id );
-
-		$num_of_days          = $plan->count_days();
-		$num_of_meals         = $plan->count_meals();
-		$serving_range_string = $plan->get_servings_range_string();
-
-		ob_start();
-
-		echo '<div class="mmm-meal-plan-meta">';
-
-		// Leads the row, same as in the recipe archive: the plan list is where
-		// a paid plan has to be recognisable without opening it first.
-		echo self::disclosure_chip( (int) $plan_id, 'mmm-meta__item' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
-
-		if ( $num_of_days ) {
-			echo '<span class="mmm-meta__item mmm-meta__item--days">'
-				/* translators: %s: number of days in the plan. */
-				. esc_html( str_replace( '%s', $num_of_days, _n( '%s Day', '%s Days', $num_of_days, 'mixmymeals' ) ) )
-				. '</span>';
-		}
-		if ( $num_of_meals ) {
-			echo '<span class="mmm-meta__item mmm-meta__item--meals">'
-				/* translators: %s: number of recipes in the plan. */
-				. esc_html( sprintf( _n( '%s Recipe', '%s Recipes', $num_of_meals, 'mixmymeals' ), $num_of_meals ) )
-				. '</span>';
-		}
-		if ( $serving_range_string ) {
-			echo '<span class="mmm-meta__item mmm-meta__item--servings">'
-				. esc_html( $serving_range_string ) . '</span>';
-		}
-		$avg_cost = $plan->calc_cost_per_serving();
-		if ( $avg_cost['cost'] > 0 ) {
-			echo '<span class="mmm-meta__item mmm-meta__item--cost">'
-				. esc_html( self::price_text( $avg_cost['cost'], $avg_cost['complete'] ) )
-				. '</span>';
-		}
-		echo self::diet_chips( (int) $plan->get_id(), 'mmm-meta__item' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
-		echo '</div>';
-
-		return ob_get_clean();
 	}
 
 
@@ -11577,36 +11490,6 @@ class Mixmymeals_Shortcodes {
 	}
 
 	/**
-	 * Shortcode [mmm_latest_plan_title].
-	 * Returns the title of the most recently published meal plan.
-	 *
-	 * @return string
-	 */
-	public function mmm_latest_plan_title_callback(): string {
-		return esc_html( Mixmymeals_Meal_Plan::get_latest_plan_title() );
-	}
-
-	/**
-	 * Shortcode [mmm_random_recipe_title_from_latest_plan].
-	 * Returns a random recipe title from the latest meal plan.
-	 *
-	 * @return string
-	 */
-	public function mmm_random_recipe_title_from_latest_plan_callback(): string {
-		return esc_html( Mixmymeals_Meal_Plan::get_random_recipe_title_from_latest_plan() );
-	}
-
-	/**
-	 * Shortcode [mmm_random_recipe_image_from_latest_plan].
-	 * Returns a random recipe image from the latest meal plan.
-	 *
-	 * @return string
-	 */
-	public function mmm_random_recipe_image_from_latest_plan_callback(): string {
-		return wp_kses_post( Mixmymeals_Meal_Plan::get_random_recipe_image_from_latest_plan() );
-	}
-
-	/**
 	 * Renders a configurable notice/disclaimer shown on a visitor-input form
 	 * (ratings, photo uploads, subscription, plan creation). Returns '' when
 	 * the corresponding option is empty, so nothing shows unless configured.
@@ -11622,49 +11505,6 @@ class Mixmymeals_Shortcodes {
 		}
 
 		return '<div class="mmm-input-notice">' . wpautop( esc_html( $text ) ) . '</div>';
-	}
-
-	/**
-	 * Shortcode [mmm_feature_image_for_a_single_recipe].
-	 * Renders the featured image for the current recipe at the specified size.
-	 *
-	 * @param array|string $atts Shortcode attributes: size.
-	 * @return string
-	 */
-	public function mmm_feature_image_for_a_single_recipe_callback( $atts ): string {
-
-		$atts = shortcode_atts(
-			array(
-				'size' => 'large',
-			),
-			$atts,
-			'mmm_recipe_category_terms'
-		);
-
-		if ( is_singular( 'mmm_recipe' ) ) {
-
-			// Allow these pre-defined values for size only:
-			$allowed_sizes = array(
-				'thumbnail',
-				'medium',
-				'medium_large',
-				'large',
-				'full',
-			);
-			$size          = 'large';
-			if ( in_array( $atts['size'], $allowed_sizes ) ) {
-				$size = $atts['size'];
-			}
-
-			if ( has_post_thumbnail() ) {
-				ob_start();
-				the_post_thumbnail( $size );
-
-				return ob_get_clean();
-			}
-		}
-
-		return '';
 	}
 
 	/**

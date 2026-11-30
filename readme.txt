@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.20.0
+Stable tag: 4.20.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,18 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.20.1 =
+
+Removed:
+* Five shortcodes nothing used any more: `[mmm_meta_for_posts_in_meal_plan_archive]`
+  (same row as `[mmm_meta_for_a_single_meal_plan]`),
+  `[mmm_feature_image_for_a_single_recipe]` (a theme prints the featured
+  image itself), `[mmm_latest_plan_title]`,
+  `[mmm_random_recipe_title_from_latest_plan]` and
+  `[mmm_random_recipe_image_from_latest_plan]` (superseded by
+  `[mmm_latest_plan_teaser]`), with the three methods of
+  `Mixmymeals_Meal_Plan` behind the last three.
 
 = 4.20.0 =
 

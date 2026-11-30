@@ -3989,32 +3989,6 @@ class Mixmymeals_Meal_Plan {
 	}
 
 	/**
-	 * Returns the title of the most recent (newest) published meal plan.
-	 *
-	 * @return string The title or empty string if none found.
-	 */
-	public static function get_latest_plan_title(): string {
-
-		$plans = get_posts(
-			array(
-				'post_type'      => 'mmm_meal_plan',
-				'post_status'    => 'publish',
-				'posts_per_page' => 1,
-				'orderby'        => 'date',
-				'order'          => 'DESC',
-				'fields'         => 'ids',
-			)
-		);
-
-		if ( empty( $plans ) ) {
-			return '';
-		}
-
-		$title = get_the_title( $plans[0] );
-
-		return is_string( $title ) ? $title : '';
-	}
-	/**
 	 * Internal helper: returns a random recipe ID from the newest meal plan
 	 * (cached per request). Prefers recipes with a real featured image so the
 	 * image shortcode has something to show; when no recipe of the plan has a
@@ -4100,53 +4074,6 @@ class Mixmymeals_Meal_Plan {
 		self::$cached_random_recipe_id = $fallback_id;
 		self::$cached_random_meal_id   = $fallback_meal_id;
 		return $fallback_id;
-	}
-
-	/**
-	 * Returns the recipe title behind a random meal from the newest meal plan.
-	 *
-	 * @return string Recipe title or empty string if none found.
-	 */
-	public static function get_random_recipe_title_from_latest_plan(): string {
-
-		$recipe_id = self::get_random_recipe_id_from_latest_plan_cached();
-		if ( ! $recipe_id ) {
-			return '';
-		}
-
-		$title = get_the_title( $recipe_id );
-
-		return is_string( $title ) ? $title : '';
-	}
-
-	/**
-	 * Returns the featured image (thumbnail) of a random recipe from the newest meal plan as <img>.
-	 *
-	 * @param string $size Image size (e.g. 'thumbnail', 'medium', 'large', 'full').
-	 * @param array  $attr Optional img attributes (e.g. ['class' => 'my-class', 'loading' => 'lazy']).
-	 *
-	 * @return string HTML <img> tag or empty string if none found.
-	 */
-	public static function get_random_recipe_image_from_latest_plan( string $size = 'medium', array $attr = array() ): string {
-
-		$recipe_id = self::get_random_recipe_id_from_latest_plan_cached();
-		if ( ! $recipe_id ) {
-			return '';
-		}
-
-		if ( ! has_post_thumbnail( $recipe_id ) ) {
-			return '';
-		}
-
-		$defaults = array(
-			'class'   => 'mmm-random-recipe-image',
-			'loading' => 'lazy',
-			'alt'     => get_the_title( $recipe_id ),
-		);
-
-		$attr = array_merge( $defaults, $attr );
-
-		return get_the_post_thumbnail( $recipe_id, $size, $attr );
 	}
 
 	public static function get_random_recipe_id_from_latest_plan(): int {
