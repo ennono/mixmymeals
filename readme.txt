@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.19.0
+Stable tag: 4.20.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,17 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.20.0 =
+
+Added:
+* The author box in parts, for templates that lay it out themselves:
+  `[mmm_author_label]` ("Recipe by" / "Plan by"), `[mmm_author_name]`,
+  `[mmm_author_text]`, `[mmm_author_image_id]` (attachment ID) and
+  `[mmm_author_link]`. They work on recipes, meals (crediting the recipe)
+  and plans, take `id`, and print nothing where there is nothing to say.
+  `[mmm_recipe_author_box]` and `[mmm_meal_plan_author_box]` stay and read
+  the same answer.
 
 = 4.19.0 =
 

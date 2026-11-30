@@ -347,6 +347,15 @@ class Mixmymeals_Shortcodes {
 			array( $this, 'mmm_meal_plan_author_box_callback' )
 		);
 
+		// The author box in parts, for a template that lays it out itself
+		// (the Elementor section template on speisengeplant.de).
+		foreach ( array( 'label', 'name', 'text', 'image_id', 'link' ) as $part ) {
+			add_shortcode(
+				'mmm_author_' . $part,
+				array( $this, 'mmm_author_part_callback' )
+			);
+		}
+
 		add_shortcode(
 			'mmm_image_credit',
 			array( $this, 'mmm_image_credit_callback' )
@@ -8593,37 +8602,16 @@ class Mixmymeals_Shortcodes {
 	 */
 	private function render_author_box( int $post_id, string $eyebrow ): string {
 
-		$size   = Mixmymeals_Post_Meta::AUTHOR_AVATAR_SIZE;
-		$name   = Mixmymeals_Post_Meta::get_author_name( $post_id );
-		$avatar = '';
-
-		if ( '' !== $name ) {
-			$bio = Mixmymeals_Post_Meta::get_author_text( $post_id );
-
-			$image_id = Mixmymeals_Post_Meta::get_author_image_id( $post_id );
-		} else {
-			$author_id = (int) get_post_field( 'post_author', $post_id );
-			if ( $author_id <= 0 ) {
-				return '';
-			}
-
-			$name = trim( (string) get_the_author_meta( 'display_name', $author_id ) );
-			if ( '' === $name ) {
-				return '';
-			}
-
-			$bio = wpautop( esc_html( trim( (string) get_the_author_meta( 'description', $author_id ) ) ) );
-
-			/*
-			 * The picture from the account's profile, served from this site —
-			 * deliberately never get_avatar(). That call is served by Gravatar
-			 * unless a plugin intercepts it, which means every visitor's
-			 * browser requests an image from Automattic in the US and hands
-			 * over its IP address plus a hash of the author's e-mail — a
-			 * third-party transfer on every recipe page.
-			 */
-			$image_id = Mixmymeals_Author::get_user_image_id( $author_id );
+		$author = self::author_data_for( $post_id );
+		if ( ! $author ) {
+			return '';
 		}
+
+		$size     = Mixmymeals_Post_Meta::AUTHOR_AVATAR_SIZE;
+		$name     = $author['name'];
+		$bio      = $author['text'];
+		$image_id = $author['image_id'];
+		$avatar   = '';
 
 		// Square source, the avatar/photo classes some themes and microformat
 		// parsers key on, plus the box's own class the theme sizes and rounds.
@@ -8642,19 +8630,7 @@ class Mixmymeals_Shortcodes {
 			);
 		}
 
-		$url       = Mixmymeals_Post_Meta::get_author_url( $post_id );
-		$link_html = '';
-
-		if ( '' !== $url ) {
-			$rel = Mixmymeals_Post_Meta::get_author_nofollow( $post_id )
-				? 'nofollow noopener noreferrer'
-				: 'noopener noreferrer';
-
-			$link_html = '<a class="mmm-author-box__link" href="' . esc_url( $url ) . '"'
-				. ' target="_blank" rel="' . esc_attr( $rel ) . '">'
-				. esc_html( Mixmymeals_Post_Meta::get_author_link_text( $post_id ) )
-				. '</a>';
-		}
+		$link_html = self::author_link_html( $author, 'mmm-author-box__link' );
 
 		ob_start();
 		?>
@@ -8679,6 +8655,149 @@ class Mixmymeals_Shortcodes {
 		<?php
 
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Who is credited on a recipe, meal or plan — the one answer behind the
+	 * author box and its parts ([mmm_author_name] …).
+	 *
+	 * A meal credits the recipe it plans (resolve_credit_source()); a recipe
+	 * and a plan credit themselves. Anything else, a meal without a recipe or
+	 * a post with nobody to credit gives [].
+	 *
+	 * @param int $post_id Recipe, meal or plan.
+	 * @return array{post_id:int,kind:string,name:string,text:string,image_id:int,url:string,link_text:string,nofollow:bool}|array{}
+	 */
+	public static function author_credit( int $post_id ): array {
+
+		if ( $post_id <= 0 ) {
+			return array();
+		}
+
+		$source = Mixmymeals_Meal::resolve_credit_source( $post_id );
+		$type   = $source ? get_post_type( $source ) : '';
+
+		if ( 'mmm_recipe' !== $type && 'mmm_meal_plan' !== $type ) {
+			return array();
+		}
+
+		return self::author_data_for( $source );
+	}
+
+	/**
+	 * The credit of one recipe or plan, without resolving a meal.
+	 *
+	 * Two sources, in this order: the post's own author fields (name, text,
+	 * link, picture) and — when no name is set there — the WordPress user who
+	 * created the post, with the picture and bio of their profile. Never
+	 * get_avatar(): that is served by Gravatar unless a plugin intercepts it,
+	 * which hands every visitor's IP address to Automattic.
+	 *
+	 * @param int $post_id Recipe or plan.
+	 * @return array See author_credit().
+	 */
+	private static function author_data_for( int $post_id ): array {
+
+		$name = Mixmymeals_Post_Meta::get_author_name( $post_id );
+
+		if ( '' !== $name ) {
+			$text     = (string) Mixmymeals_Post_Meta::get_author_text( $post_id );
+			$image_id = (int) Mixmymeals_Post_Meta::get_author_image_id( $post_id );
+		} else {
+			$user_id = (int) get_post_field( 'post_author', $post_id );
+			if ( $user_id <= 0 ) {
+				return array();
+			}
+
+			$name = trim( (string) get_the_author_meta( 'display_name', $user_id ) );
+			if ( '' === $name ) {
+				return array();
+			}
+
+			$text     = wpautop( esc_html( trim( (string) get_the_author_meta( 'description', $user_id ) ) ) );
+			$image_id = Mixmymeals_Author::get_user_image_id( $user_id );
+		}
+
+		$url = (string) Mixmymeals_Post_Meta::get_author_url( $post_id );
+
+		return array(
+			'post_id'   => $post_id,
+			'kind'      => 'mmm_meal_plan' === get_post_type( $post_id ) ? 'plan' : 'recipe',
+			'name'      => $name,
+			'text'      => '' !== trim( wp_strip_all_tags( $text ) ) ? $text : '',
+			'image_id'  => $image_id,
+			'url'       => $url,
+			'link_text' => '' !== $url ? (string) Mixmymeals_Post_Meta::get_author_link_text( $post_id ) : '',
+			'nofollow'  => '' !== $url && Mixmymeals_Post_Meta::get_author_nofollow( $post_id ),
+		);
+	}
+
+	/**
+	 * The author's link as markup, '' without a URL.
+	 *
+	 * @param array  $author    author_credit().
+	 * @param string $css_class Class of the link.
+	 * @return string
+	 */
+	private static function author_link_html( array $author, string $css_class ): string {
+
+		if ( empty( $author['url'] ) ) {
+			return '';
+		}
+
+		$rel = $author['nofollow'] ? 'nofollow noopener noreferrer' : 'noopener noreferrer';
+
+		return '<a class="' . esc_attr( $css_class ) . '" href="' . esc_url( $author['url'] ) . '"'
+			. ' target="_blank" rel="' . esc_attr( $rel ) . '">'
+			. esc_html( $author['link_text'] )
+			. '</a>';
+	}
+
+	/**
+	 * Shortcodes [mmm_author_label], [mmm_author_name], [mmm_author_text],
+	 * [mmm_author_image_id] and [mmm_author_link]: the author box in parts,
+	 * for a template that lays it out itself.
+	 *
+	 * All read author_credit() for the current post (or `id`), so a meal
+	 * names its recipe's author. Each prints '' when there is nothing to say —
+	 * Elementor then leaves the widget out —, and all of them print '' when
+	 * nobody is credited:
+	 * - label: "Recipe by" / "Plan by", plain text;
+	 * - name: plain text;
+	 * - text: the bio as HTML (paragraphs, links);
+	 * - image_id: the attachment ID of the picture, digits only;
+	 * - link: the author's link, `a.mmm-author-link`.
+	 *
+	 * @param array|string $atts    id to force a recipe, meal or plan.
+	 * @param string       $content Unused.
+	 * @param string       $tag     Shortcode tag, names the part.
+	 * @return string
+	 */
+	public function mmm_author_part_callback( $atts = array(), $content = '', $tag = '' ): string {
+
+		$atts = shortcode_atts( array( 'id' => 0 ), $atts, $tag );
+
+		$post_id = (int) $atts['id'] > 0 ? (int) $atts['id'] : (int) get_the_ID();
+		$author  = self::author_credit( $post_id );
+
+		if ( ! $author ) {
+			return '';
+		}
+
+		switch ( $tag ) {
+			case 'mmm_author_label':
+				return esc_html( 'plan' === $author['kind'] ? __( 'Plan by', 'mixmymeals' ) : __( 'Recipe by', 'mixmymeals' ) );
+			case 'mmm_author_name':
+				return esc_html( $author['name'] );
+			case 'mmm_author_text':
+				return wp_kses_post( $author['text'] );
+			case 'mmm_author_image_id':
+				return $author['image_id'] ? (string) (int) $author['image_id'] : '';
+			case 'mmm_author_link':
+				return self::author_link_html( $author, 'mmm-author-link' );
+		}
+
+		return '';
 	}
 
 	/**

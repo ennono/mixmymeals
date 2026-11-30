@@ -104,6 +104,37 @@ $ok( str_contains( $h, 'zz-ext-img' ) && ! str_contains( $h, 'zz-user-img' ) && 
 Mixmymeals_Post_Meta::save_author_data( $r_ed, array( 'name' => 'ZZ Extern2' ) );
 $ok( ! str_contains( $box( $r_ed ), '<img' ), 'external author without picture: no fallback to account' );
 
+// 9. The box in parts (4.20.0): same answer as the box, meal → recipe, plan.
+$part = function ( $tag, $pid ) {
+	$GLOBALS['post'] = get_post( $pid );
+	setup_postdata( $GLOBALS['post'] );
+	return do_shortcode( "[$tag]" );
+};
+Mixmymeals_Post_Meta::save_author_data( $r_ed, array( 'name' => 'ZZ Extern', 'text' => 'Kocht <b>gern</b>.', 'image' => $ext, 'url' => 'https://example.invalid/zz', 'link_text' => 'ZZ Seite', 'nofollow' => true ) );
+$ok( 'ZZ Extern' === $part( 'mmm_author_name', $r_ed ), 'part: name' );
+$ok( (string) $ext === $part( 'mmm_author_image_id', $r_ed ), 'part: image id' );
+$ok( str_contains( $part( 'mmm_author_text', $r_ed ), '<b>gern</b>' ), 'part: text as html' );
+$l = $part( 'mmm_author_link', $r_ed );
+$ok( str_contains( $l, 'class="mmm-author-link"' ) && str_contains( $l, 'nofollow' ) && str_contains( $l, '>ZZ Seite</a>' ), 'part: link' );
+$ok( 'Rezept von' === $part( 'mmm_author_label', $r_ed ) || 'Recipe by' === $part( 'mmm_author_label', $r_ed ), 'part: recipe label' );
+$ok( (string) $ext === do_shortcode( '[mmm_author_image_id id="' . $r_ed . '"]' ), 'part: id attribute' );
+$plan = wp_insert_post( array( 'post_type' => 'mmm_meal_plan', 'post_title' => 'T Autor Plan', 'post_status' => 'publish', 'post_author' => $editor ) );
+$meal = wp_insert_post( array( 'post_type' => 'mmm_meal', 'post_title' => 'T Autor Mahlzeit', 'post_status' => 'publish', 'post_parent' => $plan ) );
+update_post_meta( $meal, 'recipe_id', $r_ed );
+$ok( 'ZZ Extern' === $part( 'mmm_author_name', $meal ) && (string) $ext === $part( 'mmm_author_image_id', $meal ), 'part: meal credits recipe' );
+$ok( 'ZZ Redakteur' === $part( 'mmm_author_name', $plan ) && (string) $img === $part( 'mmm_author_image_id', $plan ), 'part: plan credits its author' );
+$lp = $part( 'mmm_author_label', $plan );
+$ok( 'Plan von' === $lp || 'Plan by' === $lp, 'part: plan label' );
+$ok( '' === $part( 'mmm_author_text', $plan ) && '' === $part( 'mmm_author_link', $plan ), 'part: empty parts print nothing' );
+$anon = wp_insert_post( array( 'post_type' => 'mmm_meal_plan', 'post_title' => 'T Autor anonym', 'post_status' => 'publish', 'post_author' => 0 ) );
+$ok( '' === $part( 'mmm_author_name', $anon ) && '' === $part( 'mmm_author_label', $anon ), 'part: nobody credited, nothing printed' );
+$ok( '' === $part( 'mmm_author_name', $doc ), 'part: other post types print nothing' );
+$h = $box( $r_ed );
+$ok( str_contains( $h, 'mmm-author-box__link' ) && str_contains( $h, 'nofollow' ) && str_contains( $h, '<b>gern</b>' ), 'box unchanged on the shared reader' );
+wp_delete_post( $meal, true );
+wp_delete_post( $plan, true );
+wp_delete_post( $anon, true );
+
 // Cleanup.
 $_POST = array();
 foreach ( array( $r_ed, $r_vis ) as $p ) {
