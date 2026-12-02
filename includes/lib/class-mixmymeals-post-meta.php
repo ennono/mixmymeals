@@ -109,6 +109,14 @@ class Mixmymeals_Post_Meta {
 			'save_post_mmm_equipment',
 			array( $this, 'save_equipment_affiliate_meta' )
 		);
+		add_action(
+			'add_meta_boxes_mmm_equipment',
+			array( $this, 'add_equipment_match_terms_meta_box' )
+		);
+		add_action(
+			'save_post_mmm_equipment',
+			array( $this, 'save_equipment_match_terms_meta' )
+		);
 
 		add_action(
 			'add_meta_boxes_mmm_ingredient',
@@ -2478,7 +2486,6 @@ class Mixmymeals_Post_Meta {
 		echo '</tr>';
 
 		echo '</tbody></table>';
-
 
 		echo '<p class="description">'
 			. esc_html__( 'Cooked weight per gram raw, e.g. 2.4 for dry pasta, 0.75 for minced meat. Used only for figures per 100 g and the serving weight; empty means no correction. A product with its own factor overrides this one.', 'mixmymeals' )
@@ -5873,6 +5880,69 @@ class Mixmymeals_Post_Meta {
 
 		$equipment = new Mixmymeals_Equipment( $post_ID );
 		$equipment->set_affiliate_links( $rows );
+	}
+
+	/**
+	 * Registers the box for the words recipe texts name a piece by.
+	 */
+	public function add_equipment_match_terms_meta_box(): void {
+		add_meta_box(
+			'mmm_equipment_match_terms_meta_box',
+			__( 'Names in recipe texts', 'mixmymeals' ),
+			array( $this, 'render_equipment_match_terms_meta_box_content' ),
+			'mmm_equipment',
+			'side',
+			'default'
+		);
+	}
+
+	/**
+	 * Renders that box: one word per line.
+	 *
+	 * @param WP_Post $post Equipment post.
+	 */
+	public function render_equipment_match_terms_meta_box_content( WP_Post $post ): void {
+
+		wp_nonce_field( 'mmm_equipment_match_terms_meta_box', 'mmm_equipment_match_terms_nonce' );
+
+		$terms = ( new Mixmymeals_Equipment( $post->ID ) )->get_match_terms();
+		?>
+		<p>
+			<label for="mmm_equipment_match_terms"><?php esc_html_e( 'Other words the steps of a recipe use for this piece, one per line. The title always counts.', 'mixmymeals' ); ?></label>
+		</p>
+		<textarea id="mmm_equipment_match_terms" name="mmm_equipment_match_terms" rows="4" class="widefat"><?php echo esc_textarea( implode( "\n", $terms ) ); ?></textarea>
+		<p class="description"><?php esc_html_e( 'The audit lists recipes whose steps use one of these words without the recipe listing this piece. A sentence with "or" does not count.', 'mixmymeals' ); ?></p>
+		<?php
+	}
+
+	/**
+	 * Saves that box.
+	 *
+	 * @param int $post_ID Equipment post ID.
+	 */
+	public function save_equipment_match_terms_meta( int $post_ID ): void {
+
+		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+			return;
+		}
+		if ( ! current_user_can( 'edit_post', $post_ID ) ) {
+			return;
+		}
+		if (
+			! isset( $_POST['mmm_equipment_match_terms_nonce'] )
+			|| ! wp_verify_nonce(
+				sanitize_text_field( wp_unslash( $_POST['mmm_equipment_match_terms_nonce'] ) ),
+				'mmm_equipment_match_terms_meta_box'
+			)
+		) {
+			return;
+		}
+
+		$terms = isset( $_POST['mmm_equipment_match_terms'] )
+			? sanitize_textarea_field( wp_unslash( $_POST['mmm_equipment_match_terms'] ) )
+			: '';
+
+		( new Mixmymeals_Equipment( $post_ID ) )->set_match_terms( $terms );
 	}
 	/**
 	 * Registers the "Goes well with" (Dazu passt) meta box on recipes.

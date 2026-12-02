@@ -194,6 +194,173 @@ $ok( 'new field present', false !== strpos( $html, 'mmm_equipment_new"' ) );
 $ok( 'the ticked one is checked', (bool) preg_match( '/value="' . $pot->get_id() . '"\s+checked/', $html ) );
 $ok( 'no delete control', false === stripos( $html, 'mmm_equipment_delete' ) );
 
+echo '-- 14. Equipment pages and archive (4.21.0)' . PHP_EOL;
+$sc     = new Mixmymeals_Shortcodes();
+$third  = wp_insert_post( array( 'post_type' => 'mmm_recipe', 'post_title' => 'ZZ Equip Recipe 3', 'post_status' => 'publish' ) );
+$grater = Mixmymeals_Equipment::create( 'ZZ Reibe' );
+$unused = Mixmymeals_Equipment::create( 'ZZ Ungenutzt' );
+$cat    = wp_insert_term( 'ZZ Töpfe', 'mmm_equipment_category', array( 'slug' => 'zz-toepfe' ) );
+wp_set_object_terms( $pot->get_id(), array( (int) $cat['term_id'] ), 'mmm_equipment_category' );
+
+// pot in all three, pan in two, grater in one.
+( new Mixmymeals_Recipe( $recipe_id ) )->set_equipment( array( $pot->get_id(), $pan->get_id() ) );
+( new Mixmymeals_Recipe( $other_id ) )->set_equipment( array( $pot->get_id(), $pan->get_id(), $grater->get_id() ) );
+( new Mixmymeals_Recipe( $third ) )->set_equipment( array( $pot->get_id() ) );
+
+$ok( 'count_recipes reads the fresh recipes (memo emptied by set_equipment)', 3 === $pot->count_recipes() );
+$ok( 'list and count agree', count( $pot->get_recipe_ids() ) === $pot->count_recipes() );
+// Meta written around set_equipment() (core meta route, old imports) may hold strings.
+update_post_meta( $third, '_mmm_equipment', array( (string) $pot->get_id() ) );
+Mixmymeals_Equipment::flush_recipe_cache( array() );
+$ok( 'string IDs in the meta are found by the list too', in_array( $third, $pot->get_recipe_ids(), true ) && 3 === $pot->count_recipes() );
+$ok( 'list is A–Z and honours the limit', array( $recipe_id, $other_id ) === $pot->get_recipe_ids( 2 ) );
+$ok( 'used_with: pan twice, grater once, in that order', array( $pan->get_id() => 2, $grater->get_id() => 1 ) === $pot->used_with() );
+$ok( 'used_with honours the limit', array( $pan->get_id() => 2 ) === $pot->used_with( 1 ) );
+$ok( 'a piece is never used with itself', ! isset( $pan->used_with()[ $pan->get_id() ] ) );
+$pop = Mixmymeals_Equipment::popular();
+$ok( 'popular ranks pot before pan before grater', array_search( $pot->get_id(), array_keys( $pop ), true ) < array_search( $pan->get_id(), array_keys( $pop ), true )
+	&& array_search( $pan->get_id(), array_keys( $pop ), true ) < array_search( $grater->get_id(), array_keys( $pop ), true ) );
+$ok( 'popular leaves unused out', ! isset( $pop[ $unused->get_id() ] ) );
+
+wp_update_post( array( 'ID' => $grater->get_id(), 'post_status' => 'draft' ) );
+Mixmymeals_Equipment::flush_recipe_cache( array( $grater->get_id() ) );
+$ok( 'a draft piece is not offered as used with', ! isset( $pot->used_with()[ $grater->get_id() ] ) );
+wp_update_post( array( 'ID' => $grater->get_id(), 'post_status' => 'publish' ) );
+
+// The hero once counted at most 24: it read the capped recipe list.
+$html = $sc->mmm_equipment_hero_callback( array( 'id' => $pot->get_id() ) );
+$ok( 'hero chip counts 3', false !== strpos( $html, Mixmymeals_Shortcodes::equipment_recipes_text( 3 ) ) );
+$ok( 'recipe count text = hero chip text', Mixmymeals_Shortcodes::equipment_recipes_text( 3 ) === html_entity_decode( $sc->mmm_equipment_recipe_count_callback( array( 'post_id' => $pot->get_id() ) ) ) );
+$ok( 'recipe count is empty at zero', '' === $sc->mmm_equipment_recipe_count_callback( array( 'post_id' => $unused->get_id() ) ) );
+$ok( 'recipe count is empty off equipment', '' === $sc->mmm_equipment_recipe_count_callback( array( 'post_id' => $recipe_id ) ) );
+
+$html = $sc->mmm_equipment_used_with_callback( array( 'post_id' => $pot->get_id() ) );
+$ok( 'used-with list links the pan', false !== strpos( $html, (string) get_permalink( $pan->get_id() ) ) && false !== strpos( $html, 'mmm-equipment-used-with__count' ) );
+$ok( 'used-with is empty without companions', '' === $sc->mmm_equipment_used_with_callback( array( 'post_id' => $unused->get_id() ) ) );
+
+$html = $sc->mmm_equipment_categories_callback( array( 'post_id' => $pot->get_id() ) );
+$ok( 'categories chip', false !== strpos( $html, 'ZZ Töpfe' ) && false === strpos( $html, '<a ' ) );
+$ok( 'no categories, no output', '' === $sc->mmm_equipment_categories_callback( array( 'post_id' => $pan->get_id() ) ) );
+// 4.21.2: the categories stand in the hero's chip row, beside the count.
+$html = $sc->mmm_equipment_hero_callback( array( 'id' => $pot->get_id() ) );
+$ok( 'hero carries the category chip', 1 === preg_match( '~<div class="mmm-plan-hero__meta">.*mmm-chip--stat.*mmm-chip--category[^>]*>.*ZZ Töpfe</span>.*</div>~s', $html ) );
+$ok( 'hero without category has no category chip', false === strpos( $sc->mmm_equipment_hero_callback( array( 'id' => $pan->get_id() ) ), 'mmm-chip--category' ) );
+
+update_option( 'mixmymeals_equipment_index_counts', 'on' );
+update_option( 'mixmymeals_equipment_index_hide_unused', '' );
+$html = $sc->mmm_equipment_index_callback();
+$ok( 'index: group carries its anchor', false !== strpos( $html, 'id="mmm-equipment-cat-zz-toepfe"' ) );
+$ok( 'index: count beside the pot', false !== strpos( $html, esc_html( get_the_title( $pot->get_id() ) ) . ' <span class="mmm-equipment-index__count" aria-hidden="true">(3)</' ) );
+$ok( 'index: unused piece listed', false !== strpos( $html, 'ZZ Ungenutzt' ) );
+$ok( 'index: counts="0" drops the numbers', false === strpos( $sc->mmm_equipment_index_callback( array( 'counts' => '0' ) ), 'mmm-equipment-index__count' ) );
+update_option( 'mixmymeals_equipment_index_hide_unused', 'on' );
+$ok( 'index: hiding unused (setting)', false === strpos( $sc->mmm_equipment_index_callback(), 'ZZ Ungenutzt' ) );
+$ok( 'index: hide_unused="0" overrides the setting', false !== strpos( $sc->mmm_equipment_index_callback( array( 'hide_unused' => '0' ) ), 'ZZ Ungenutzt' ) );
+delete_option( 'mixmymeals_equipment_index_hide_unused' );
+$html = $sc->mmm_equipment_index_callback( array( 'category' => 'zz-toepfe' ) );
+$ok( 'index: category limits to the pot', false !== strpos( $html, esc_html( get_the_title( $pot->get_id() ) ) ) && false === strpos( $html, 'ZZ Reibe' ) );
+$ok( 'index: unknown category prints a note for editors', false !== strpos( $sc->mmm_equipment_index_callback( array( 'category' => 'gibt-es-nicht' ) ), 'mmm-embed--missing' ) );
+
+$nav = $sc->mmm_equipment_category_nav_callback();
+$ok( 'nav links the index anchors', false !== strpos( $nav, 'href="#mmm-equipment-cat-zz-toepfe"' ) && false !== strpos( $nav, 'href="#mmm-equipment-cat-other"' ) );
+$ok( 'count text names a number', (bool) preg_match( '/\d/', $sc->mmm_equipment_count_callback() ) );
+
+update_option( 'mixmymeals_equipment_popular_limit', '1' );
+$ok( 'popular: limit from the setting', 1 === substr_count( $sc->mmm_equipment_popular_callback(), '<li' ) );
+$ok( 'popular: attribute beats the setting', 2 <= substr_count( $sc->mmm_equipment_popular_callback( array( 'limit' => '2' ) ), '<li' ) );
+delete_option( 'mixmymeals_equipment_popular_limit' );
+$ok( 'limit setting: empty = default', 6 === Mixmymeals_Equipment::limit_setting( 'used_with', 6 ) );
+update_option( 'mixmymeals_equipment_used_with_limit', '500' );
+$ok( 'limit setting: capped', Mixmymeals_Equipment::LIMIT_MAX === Mixmymeals_Equipment::limit_setting( 'used_with', 6 ) );
+delete_option( 'mixmymeals_equipment_used_with_limit' );
+
+update_option( 'mixmymeals_all_equipment_description', 'ZZ Einleitung <strong>fett</strong><script>x</script>' );
+$html = $sc->mmm_equipment_archive_description_callback();
+$ok( 'archive description printed, filtered', false !== strpos( $html, '<strong>fett</strong>' ) && false === strpos( $html, '<script' ) );
+delete_option( 'mixmymeals_all_equipment_description' );
+$ok( 'archive description empty = nothing', '' === $sc->mmm_equipment_archive_description_callback() );
+delete_option( 'mixmymeals_equipment_index_counts' );
+
+wp_delete_post( $third, true );
+wp_delete_term( (int) $cat['term_id'], 'mmm_equipment_category' );
+
+echo '-- 15. Equipment named in the steps but not listed (audit)' . PHP_EOL;
+$wok   = Mixmymeals_Equipment::create( 'ZZ Wok' );
+$mixer = Mixmymeals_Equipment::create( 'ZZ Stabmixer' );
+$wok_recipe = wp_insert_post( array( 'post_type' => 'mmm_recipe', 'post_title' => 'ZZ Equip Mentions', 'post_status' => 'draft' ) );
+
+$mixer->set_match_terms( "ZZ Pürierstab\n zz pürierstab ,x, ZZ Mixgerät" );
+$ok( 'match terms: cleaned, unique ignoring case, one letter dropped', array( 'ZZ Pürierstab', 'ZZ Mixgerät' ) === $mixer->get_match_terms() );
+
+( new Mixmymeals_Recipe( $wok_recipe ) )->set_steps(
+	array(
+		array( 'title' => 'Anbraten', 'description' => '<p>Öl im ZZ Woks erhitzen.</p><p>Alles mit dem zz pürierstab fein pürieren.</p>', 'ingredients' => array() ),
+		array( 'title' => 'Garen', 'description' => 'In einer Pfanne oder einem ZZ Wokpfännchen garen.', 'ingredients' => array() ),
+	)
+);
+$hits = static fn() => array_column( Mixmymeals_Equipment::unassigned_mentions( $wok_recipe ), 'term', 'id' );
+$found = $hits();
+$ok( 'title with ending matches', isset( $found[ $wok->get_id() ] ) );
+$ok( 'match term matches, ignoring case', 'ZZ Pürierstab' === ( $found[ $mixer->get_id() ] ?? '' ) );
+
+( new Mixmymeals_Recipe( $wok_recipe ) )->set_equipment( array( $wok->get_id() ) );
+$found = $hits();
+$ok( 'listed piece is not reported', ! isset( $found[ $wok->get_id() ] ) && isset( $found[ $mixer->get_id() ] ) );
+
+$mixer->set_match_terms( array() );
+$ok( 'empty match terms delete the row', '' === get_post_meta( $mixer->get_id(), Mixmymeals_Equipment::META_MATCH_TERMS, true ) );
+$ok( 'without the term the mixer is not found', ! isset( $hits()[ $mixer->get_id() ] ) );
+
+( new Mixmymeals_Recipe( $wok_recipe ) )->set_equipment( array() );
+( new Mixmymeals_Recipe( $wok_recipe ) )->set_steps(
+	array( array( 'title' => 'Garen', 'description' => 'In einer Pfanne oder im ZZ Wok garen.', 'ingredients' => array() ) )
+);
+$ok( 'a sentence with "oder" does not count', ! isset( $hits()[ $wok->get_id() ] ) );
+
+( new Mixmymeals_Recipe( $wok_recipe ) )->set_steps(
+	array(
+		array( 'title' => 'Ansetzen', 'description' => 'Öl im ZZ Wok oder in einer Pfanne erhitzen.', 'ingredients' => array() ),
+		array( 'title' => 'Garen', 'description' => 'Gemüse in den ZZ Wok geben.', 'ingredients' => array() ),
+	)
+);
+$ok( 'a choice offered once rules the piece out for the whole recipe', ! isset( $hits()[ $wok->get_id() ] ) );
+
+( new Mixmymeals_Recipe( $wok_recipe ) )->set_steps(
+	array( array( 'title' => 'Garen', 'description' => 'Im ZZ Wokladen kaufen.', 'ingredients' => array() ) )
+);
+$ok( 'more than three letters of ending is another word', ! isset( $hits()[ $wok->get_id() ] ) );
+
+// Through the box's callback, as the edit screen posts it.
+$_POST = array(
+	'mmm_equipment_match_terms_nonce' => wp_create_nonce( 'mmm_equipment_match_terms_meta_box' ),
+	'mmm_equipment_match_terms'       => "ZZ Pürierstab\nZZ Zauberstab",
+);
+$meta->save_equipment_match_terms_meta( $mixer->get_id() );
+$_POST = array();
+$ok( 'meta box round trip', array( 'ZZ Pürierstab', 'ZZ Zauberstab' ) === $mixer->get_match_terms() );
+$_POST = array( 'mmm_equipment_match_terms' => '' );
+$meta->save_equipment_match_terms_meta( $mixer->get_id() );
+$_POST = array();
+$ok( 'without its nonce the box changes nothing', 2 === count( $mixer->get_match_terms() ) );
+
+// Through /audit and the REST field.
+$req = new WP_REST_Request( 'POST', '/mixmymeals/v1/equipment/' . $mixer->get_id() );
+$req->set_param( 'match_terms', array( 'ZZ Pürierstab' ) );
+$res = rest_get_server()->dispatch( $req );
+$ok( 'REST writes and answers match_terms', array( 'ZZ Pürierstab' ) === ( $res->get_data()['match_terms'] ?? null ) );
+
+( new Mixmymeals_Recipe( $wok_recipe ) )->set_steps(
+	array( array( 'title' => 'Pürieren', 'description' => 'Mit dem ZZ Pürierstab pürieren.', 'ingredients' => array() ) )
+);
+$audit = rest_get_server()->dispatch( new WP_REST_Request( 'GET', '/mixmymeals/v1/audit' ) )->get_data();
+$entry = array_values( array_filter( $audit['groups']['recipes_equipment_unassigned'] ?? array(), static fn( $e ) => $e['id'] === $wok_recipe ) );
+$ok( 'audit lists the recipe with the piece', $entry && $mixer->get_id() === ( $entry[0]['equipment'][0]['id'] ?? 0 ) );
+$ok( 'audit: the group is always present', array_key_exists( 'recipes_equipment_unassigned', $audit['counts'] ) );
+
+wp_delete_post( $wok_recipe, true );
+wp_delete_post( $wok->get_id(), true );
+wp_delete_post( $mixer->get_id(), true );
+
 /*
  * Clean up only what this run made. Deleting every mmm_equipment whose title
  * matches "ZZ" was how an earlier version quietly ate the fixtures another
@@ -204,7 +371,7 @@ $made = array_merge(
 	array( $pan->get_id(), $pot->get_id(), $fresh->get_id() ),
 	array_map( 'intval', $steamer ),
 	array_map( 'intval', $new ),
-	array( $added )
+	array( $added, $grater->get_id(), $unused->get_id() )
 );
 
 foreach ( array_unique( $made ) as $id ) {

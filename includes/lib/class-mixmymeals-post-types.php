@@ -877,7 +877,9 @@ class Mixmymeals_Post_Types {
 			'singular_name' => __( 'Equipment', 'mixmymeals' ),
 			'add_new_item'  => __( 'Add New Piece Of Equipment', 'mixmymeals' ),
 			'edit_item'     => __( 'Edit Piece Of Equipment', 'mixmymeals' ),
-			'all_items'     => __( 'Equipment', 'mixmymeals' ),
+			'menu_name'     => __( 'Equipment', 'mixmymeals' ),
+			'all_items'     => __( 'All Equipment', 'mixmymeals' ),
+			'add_new'       => __( 'New Piece Of Equipment', 'mixmymeals' ),
 		);
 
 		/*
@@ -902,14 +904,14 @@ class Mixmymeals_Post_Types {
 			'show_ui'             => true,
 
 			/*
-			 * Unter Rezepte statt als eigener Hauptpunkt. Geräte sind ein
-			 * Detail des Kochens — eine Liste von rund zwanzig Einträgen, die
-			 * ein Redakteur selten anfasst, stand neben den drei Dingen, mit
-			 * denen er täglich arbeitet, und machte die Seitenleiste um ein
-			 * Viertel länger. Vom Rezept aus sind sie ohnehin erreichbar: die
-			 * Box „Benötigte Ausstattung“ legt neue Geräte selbst an.
+			 * Ein eigener Hauptpunkt wie Zutaten (4.21.0). Bis dahin hingen
+			 * die Geräte unter Rezepte, wo Liste und Kategorien zwischen den
+			 * Rezeptpunkten kaum zu finden waren und die Kategorien einen
+			 * Eintrag von Hand brauchten. Position 34 ist die freie zwischen
+			 * dem Social-Add-on (33) und den Einstellungen (35).
 			 */
-			'show_in_menu'        => 'edit.php?post_type=mmm_recipe',
+			'show_in_menu'        => true,
+			'menu_position'       => 34,
 			'show_in_nav_menus'   => true,
 			'show_in_admin_bar'   => false,
 			'show_in_rest'        => true,

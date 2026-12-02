@@ -222,6 +222,36 @@ class Mixmymeals_Shortcodes {
 			'mmm_equipment_index',
 			array( $this, 'mmm_equipment_index_callback' )
 		);
+
+		// Equipment: parts for archive and single templates (4.21.0).
+		add_shortcode(
+			'mmm_equipment_archive_description',
+			array( $this, 'mmm_equipment_archive_description_callback' )
+		);
+		add_shortcode(
+			'mmm_equipment_count',
+			array( $this, 'mmm_equipment_count_callback' )
+		);
+		add_shortcode(
+			'mmm_equipment_category_nav',
+			array( $this, 'mmm_equipment_category_nav_callback' )
+		);
+		add_shortcode(
+			'mmm_equipment_popular',
+			array( $this, 'mmm_equipment_popular_callback' )
+		);
+		add_shortcode(
+			'mmm_equipment_recipe_count',
+			array( $this, 'mmm_equipment_recipe_count_callback' )
+		);
+		add_shortcode(
+			'mmm_equipment_categories',
+			array( $this, 'mmm_equipment_categories_callback' )
+		);
+		add_shortcode(
+			'mmm_equipment_used_with',
+			array( $this, 'mmm_equipment_used_with_callback' )
+		);
 	}
 
 	/**
@@ -9129,6 +9159,18 @@ class Mixmymeals_Shortcodes {
 				),
 				'required' => array( 'count' ),
 			),
+			'equipment_count'          => array(
+				'group'    => 'ingredient',
+				'label'    => __( 'Number of pieces of equipment', 'mixmymeals' ),
+				'note'     => __( 'Printed by [mmm_equipment_count] on the equipment archive.', 'mixmymeals' ),
+				/* translators: chip wording. {count} a number, {unit} piece/pieces of equipment. */
+				'default'  => __( '{count} {unit}', 'mixmymeals' ),
+				'tokens'   => array_merge(
+					array( 'count' => __( 'the number of pieces of equipment', 'mixmymeals' ) ),
+					$unit_token
+				),
+				'required' => array( 'count' ),
+			),
 
 			// --- Cards and archives ------------------------------------
 			'category'                 => array(
@@ -14856,7 +14898,9 @@ class Mixmymeals_Shortcodes {
 		}
 
 		$title        = get_the_title( $equipment_id );
-		$recipe_count = count( $this->recipes_using_equipment( $equipment_id ) );
+		$equipment    = new Mixmymeals_Equipment( $equipment_id );
+		$recipe_count = $equipment->count_recipes();
+		$categories   = $equipment->get_categories();
 
 		ob_start();
 		?>
@@ -14866,18 +14910,12 @@ class Mixmymeals_Shortcodes {
 
 			<div class="mmm-plan-hero__meta">
 				<?php if ( $recipe_count > 0 ) : ?>
-					<?php
-					$mmm_recipes_chip = self::chip_text(
-						'equipment_recipes',
-						array(
-							'count' => number_format_i18n( $recipe_count ),
-							/* translators: the word after a number of recipes. */
-							'unit'  => _n( 'recipe', 'recipes', $recipe_count, 'mixmymeals' ),
-						)
-					);
-					?>
+					<?php $mmm_recipes_chip = self::equipment_recipes_text( $recipe_count ); ?>
 					<span class="mmm-chip mmm-chip--stat"><i class="mmm-icon fa-solid fa-utensils" aria-hidden="true"></i><?php echo esc_html( $mmm_recipes_chip ); ?></span>
 				<?php endif; ?>
+				<?php foreach ( $categories as $mmm_category ) : ?>
+					<span class="mmm-chip mmm-chip--category"><i class="mmm-icon fa-solid fa-tag" aria-hidden="true"></i><?php echo esc_html( $mmm_category->name ); ?></span>
+				<?php endforeach; ?>
 			</div>
 		</section>
 		<?php
@@ -14901,7 +14939,10 @@ class Mixmymeals_Shortcodes {
 			return '';
 		}
 
-		$recipes = $this->recipes_using_equipment( $equipment_id );
+		$recipes = $this->recipes_using_equipment(
+			$equipment_id,
+			Mixmymeals_Equipment::limit_setting( 'recipes', Mixmymeals_Equipment::RECIPES_LIMIT_DEFAULT )
+		);
 		if ( empty( $recipes ) ) {
 			return '';
 		}
@@ -14988,58 +15029,75 @@ class Mixmymeals_Shortcodes {
 	}
 
 	/**
-	 * Shortcode [mmm_equipment_index]. Lists all published equipment grouped by
-	 * equipment category, mirroring the ingredients index.
+	 * Shortcode [mmm_equipment_index counts="" hide_unused="" category=""].
+	 * Lists published equipment grouped by equipment category, mirroring the
+	 * ingredients index.
 	 *
-	 * @param array|string $atts Unused.
+	 * `counts` and `hide_unused` take 1/0 and default to the Equipment tab's
+	 * settings; `category` limits the index to a comma list of category IDs
+	 * or slugs (an unknown one prints nothing for visitors and a note for
+	 * editors). Each group carries an id, the target of
+	 * [mmm_equipment_category_nav].
+	 *
+	 * @param array|string $atts Shortcode attributes.
 	 * @return string
 	 */
 	public function mmm_equipment_index_callback( $atts = array() ): string {
 
-		$ids = get_posts(
-			array_merge(
-				Mixmymeals_Equipment::index_args(),
-				array(
-					'posts_per_page' => -1,
-					'fields'         => 'ids',
-					'no_found_rows'  => true,
-				)
-			)
+		$atts = shortcode_atts(
+			array(
+				'counts'      => '',
+				'hide_unused' => '',
+				'category'    => '',
+			),
+			$atts,
+			'mmm_equipment_index'
 		);
 
-		if ( empty( $ids ) ) {
+		$term_ids = Mixmymeals_Equipment::resolve_categories( (string) $atts['category'] );
+
+		if ( null === $term_ids ) {
+			return self::embed_missing( __( 'Equipment index: unknown equipment category.', 'mixmymeals' ) );
+		}
+
+		$counts = self::equipment_flag( (string) $atts['counts'], Mixmymeals_Equipment::index_shows_counts() );
+		$groups = Mixmymeals_Equipment::index_groups(
+			self::equipment_flag( (string) $atts['hide_unused'], Mixmymeals_Equipment::index_hides_unused() ),
+			$term_ids
+		);
+
+		if ( empty( $groups ) ) {
 			return '';
 		}
 
-		$groups        = array();
-		$uncategorized = array();
-
-		foreach ( $ids as $id ) {
-			$terms = get_the_terms( $id, 'mmm_equipment_category' );
-
-			if ( empty( $terms ) || is_wp_error( $terms ) ) {
-				$uncategorized[] = (int) $id;
-				continue;
-			}
-
-			$groups[ $terms[0]->name ][] = (int) $id;
-		}
-
-		ksort( $groups, SORT_NATURAL | SORT_FLAG_CASE );
-
-		if ( ! empty( $uncategorized ) ) {
-			$groups[ __( 'Other', 'mixmymeals' ) ] = $uncategorized;
-		}
+		$usage = $counts ? Mixmymeals_Equipment::usage_counts() : array();
 
 		ob_start();
-		echo '<div class="mmm-ingredients-index mmm-equipment-index">';
-		foreach ( $groups as $cat_name => $cat_ids ) {
-			echo '<section class="mmm-ingredients-index__group">';
-			echo '<h2 class="mmm-ingredients-index__cat">' . esc_html( (string) $cat_name ) . '</h2>';
+		echo '<div class="mmm-ingredients-index mmm-equipment-index' . ( $counts ? ' mmm-equipment-index--counts' : '' ) . '">';
+		foreach ( $groups as $group ) {
+			echo '<section class="mmm-ingredients-index__group" id="' . esc_attr( $group['anchor'] ) . '">';
+			echo '<h2 class="mmm-ingredients-index__cat">' . esc_html( $group['name'] ) . '</h2>';
 			echo '<ul class="mmm-ingredients-index__list">';
-			foreach ( $cat_ids as $id ) {
+			foreach ( $group['ids'] as $id ) {
+
+				$title = get_the_title( $id );
+				$count = (int) ( $usage[ $id ] ?? 0 );
+
+				if ( $counts && $count > 0 ) {
+					/* translators: 1: name of a piece of equipment, 2: e.g. "Used in 8 recipes". */
+					$label = sprintf( __( '%1$s, %2$s', 'mixmymeals' ), $title, self::equipment_recipes_text( $count ) );
+
+					echo '<li class="mmm-ingredients-index__item"><a href="' . esc_url( (string) get_permalink( $id ) ) . '" aria-label="' . esc_attr( $label ) . '">'
+						. esc_html( $title )
+						. ' <span class="mmm-equipment-index__count" aria-hidden="true">'
+						/* translators: %s: number of recipes, printed beside a piece of equipment in the index. */
+						. esc_html( sprintf( _x( '(%s)', 'equipment index count', 'mixmymeals' ), number_format_i18n( $count ) ) )
+						. '</span></a></li>';
+					continue;
+				}
+
 				echo '<li class="mmm-ingredients-index__item"><a href="' . esc_url( (string) get_permalink( $id ) ) . '">'
-					. esc_html( get_the_title( $id ) ) . '</a></li>';
+					. esc_html( $title ) . '</a></li>';
 			}
 			echo '</ul>';
 			echo '</section>';
@@ -15047,6 +15105,289 @@ class Mixmymeals_Shortcodes {
 		echo '</div>';
 
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Reads a 1/0 shortcode switch; empty = the setting.
+	 *
+	 * @param string $value    Attribute as given.
+	 * @param bool   $fallback The setting.
+	 * @return bool
+	 */
+	private static function equipment_flag( string $value, bool $fallback ): bool {
+
+		$value = strtolower( trim( $value ) );
+
+		if ( '' === $value ) {
+			return $fallback;
+		}
+
+		return in_array( $value, array( '1', 'yes', 'true', 'on' ), true );
+	}
+
+	/**
+	 * "Used in 8 recipes" — the chip text `equipment_recipes`, the one wording
+	 * of a piece's recipe count (hero chip, index, popular list, text tag).
+	 *
+	 * @param int $count Number of recipes.
+	 * @return string Plain text.
+	 */
+	public static function equipment_recipes_text( int $count ): string {
+
+		return self::chip_text(
+			'equipment_recipes',
+			array(
+				'count' => number_format_i18n( $count ),
+				/*
+				 * Own context: the chip reads "in 3 recipes", and German
+				 * needs the dative there ("in 3 Rezepten", "in 1 Rezept"),
+				 * which the plain plural ("3 Rezepte") is not. Until 4.21.1
+				 * the translation wrote "Rezepten" into the pattern and
+				 * printed "In 1 Rezepten".
+				 */
+				/* translators: the word after "used in" and a number of recipes; in German the dative. */
+				'unit'  => _nx( 'recipe', 'recipes', $count, 'used in N recipes', 'mixmymeals' ),
+			)
+		);
+	}
+
+	/**
+	 * The piece of equipment a single-page shortcode is about: `post_id`, else
+	 * the current post; 0 when that is not equipment.
+	 *
+	 * @param mixed $post_id Attribute value.
+	 * @return int
+	 */
+	private static function equipment_target( $post_id ): int {
+
+		$id = absint( $post_id );
+
+		if ( 0 === $id ) {
+			$id = (int) get_the_ID();
+		}
+
+		return Mixmymeals_Equipment::exists_by_id( $id ) ? $id : 0;
+	}
+
+	/**
+	 * Shortcode [mmm_equipment_archive_description]. The equipment archive's
+	 * introduction from the Equipment tab; '' while it is empty.
+	 *
+	 * @return string
+	 */
+	public function mmm_equipment_archive_description_callback(): string {
+
+		$text = trim( (string) get_option( 'mixmymeals_all_equipment_description', '' ) );
+
+		if ( '' === $text ) {
+			return '';
+		}
+
+		return '<div class="mmm-archive-description mmm-equipment-description">' . wp_kses_post( wpautop( $text ) ) . '</div>';
+	}
+
+	/**
+	 * Shortcode [mmm_equipment_count hide_unused=""]. How many pieces the
+	 * index lists, as plain text ("15 pieces of equipment", chip text
+	 * `equipment_count`); '' when there are none.
+	 *
+	 * @param array|string $atts Shortcode attributes.
+	 * @return string
+	 */
+	public function mmm_equipment_count_callback( $atts = array() ): string {
+
+		$atts   = shortcode_atts( array( 'hide_unused' => '' ), $atts, 'mmm_equipment_count' );
+		$groups = Mixmymeals_Equipment::index_groups(
+			self::equipment_flag( (string) $atts['hide_unused'], Mixmymeals_Equipment::index_hides_unused() )
+		);
+		$count  = array_sum( array_map( static fn( array $g ): int => count( $g['ids'] ), $groups ) );
+
+		if ( 0 === $count ) {
+			return '';
+		}
+
+		return esc_html(
+			self::chip_text(
+				'equipment_count',
+				array(
+					'count' => number_format_i18n( $count ),
+					/* translators: the word after a number of pieces of equipment. */
+					'unit'  => _n( 'piece of equipment', 'pieces of equipment', $count, 'mixmymeals' ),
+				)
+			)
+		);
+	}
+
+	/**
+	 * Shortcode [mmm_equipment_category_nav hide_unused=""]. Jump links to the
+	 * groups of [mmm_equipment_index], from the same grouping; '' with fewer
+	 * than two groups (one link to the only group is no navigation).
+	 *
+	 * @param array|string $atts Shortcode attributes.
+	 * @return string
+	 */
+	public function mmm_equipment_category_nav_callback( $atts = array() ): string {
+
+		$atts   = shortcode_atts( array( 'hide_unused' => '' ), $atts, 'mmm_equipment_category_nav' );
+		$groups = Mixmymeals_Equipment::index_groups(
+			self::equipment_flag( (string) $atts['hide_unused'], Mixmymeals_Equipment::index_hides_unused() )
+		);
+
+		if ( count( $groups ) < 2 ) {
+			return '';
+		}
+
+		$html = '<nav class="mmm-equipment-nav" aria-label="' . esc_attr__( 'Equipment categories', 'mixmymeals' ) . '"><ul class="mmm-equipment-nav__list">';
+
+		foreach ( $groups as $group ) {
+			$html .= '<li class="mmm-equipment-nav__item"><a class="mmm-equipment-nav__link" href="#' . esc_attr( $group['anchor'] ) . '">'
+				. esc_html( $group['name'] )
+				. ' <span class="mmm-equipment-nav__count">' . esc_html( number_format_i18n( count( $group['ids'] ) ) ) . '</span></a></li>';
+		}
+
+		return $html . '</ul></nav>';
+	}
+
+	/**
+	 * Shortcode [mmm_equipment_popular limit=""]. The equipment most recipes
+	 * need, with the number; `limit` defaults to the Equipment tab's setting.
+	 * '' when no recipe names any equipment.
+	 *
+	 * @param array|string $atts Shortcode attributes.
+	 * @return string
+	 */
+	public function mmm_equipment_popular_callback( $atts = array() ): string {
+
+		$atts  = shortcode_atts( array( 'limit' => '' ), $atts, 'mmm_equipment_popular' );
+		$limit = absint( $atts['limit'] );
+		$limit = $limit > 0
+			? min( $limit, Mixmymeals_Equipment::LIMIT_MAX )
+			: Mixmymeals_Equipment::limit_setting( 'popular', Mixmymeals_Equipment::POPULAR_LIMIT_DEFAULT );
+
+		$ranked = Mixmymeals_Equipment::popular( $limit );
+
+		if ( empty( $ranked ) ) {
+			return '';
+		}
+
+		$html = '<ol class="mmm-equipment-popular">';
+
+		foreach ( $ranked as $id => $count ) {
+			$html .= '<li class="mmm-equipment-popular__item"><a class="mmm-equipment-popular__link" href="' . esc_url( (string) get_permalink( $id ) ) . '">'
+				. '<span class="mmm-equipment-popular__name">' . esc_html( get_the_title( $id ) ) . '</span>'
+				. '<span class="mmm-equipment-popular__count">' . esc_html( self::equipment_recipes_text( $count ) ) . '</span>'
+				. '</a></li>';
+		}
+
+		return $html . '</ol>';
+	}
+
+	/**
+	 * Shortcode [mmm_equipment_recipe_count post_id=""]. "Used in 8 recipes"
+	 * as plain text, the hero chip's figure; '' at zero.
+	 *
+	 * @param array|string $atts Shortcode attributes.
+	 * @return string
+	 */
+	public function mmm_equipment_recipe_count_callback( $atts = array() ): string {
+
+		$atts = shortcode_atts( array( 'post_id' => 0 ), $atts, 'mmm_equipment_recipe_count' );
+		$id   = self::equipment_target( $atts['post_id'] );
+
+		if ( 0 === $id ) {
+			return '';
+		}
+
+		$count = ( new Mixmymeals_Equipment( $id ) )->count_recipes();
+
+		return $count > 0 ? esc_html( self::equipment_recipes_text( $count ) ) : '';
+	}
+
+	/**
+	 * Shortcode [mmm_equipment_categories post_id=""]. The piece's equipment
+	 * categories as chips. Not links: the categories have no public pages.
+	 * '' without a category.
+	 *
+	 * @param array|string $atts Shortcode attributes.
+	 * @return string
+	 */
+	public function mmm_equipment_categories_callback( $atts = array() ): string {
+
+		$atts = shortcode_atts( array( 'post_id' => 0 ), $atts, 'mmm_equipment_categories' );
+		$id   = self::equipment_target( $atts['post_id'] );
+
+		if ( 0 === $id ) {
+			return '';
+		}
+
+		$terms = ( new Mixmymeals_Equipment( $id ) )->get_categories();
+
+		if ( empty( $terms ) ) {
+			return '';
+		}
+
+		$html = '<ul class="mmm-equipment-categories">';
+
+		foreach ( $terms as $term ) {
+			$html .= '<li class="mmm-chip mmm-equipment-categories__item">' . esc_html( $term->name ) . '</li>';
+		}
+
+		return $html . '</ul>';
+	}
+
+	/**
+	 * Shortcode [mmm_equipment_used_with post_id="" limit=""]. Other equipment
+	 * the recipes needing this piece also need, most shared recipes first
+	 * (Mixmymeals_Equipment::used_with()); `limit` defaults to the Equipment
+	 * tab's setting. '' when there is none.
+	 *
+	 * @param array|string $atts Shortcode attributes.
+	 * @return string
+	 */
+	public function mmm_equipment_used_with_callback( $atts = array() ): string {
+
+		$atts = shortcode_atts(
+			array(
+				'post_id' => 0,
+				'limit'   => '',
+			),
+			$atts,
+			'mmm_equipment_used_with'
+		);
+
+		$id = self::equipment_target( $atts['post_id'] );
+
+		if ( 0 === $id ) {
+			return '';
+		}
+
+		$limit = absint( $atts['limit'] );
+		$limit = $limit > 0
+			? min( $limit, Mixmymeals_Equipment::LIMIT_MAX )
+			: Mixmymeals_Equipment::limit_setting( 'used_with', Mixmymeals_Equipment::USED_WITH_LIMIT_DEFAULT );
+
+		$shared = ( new Mixmymeals_Equipment( $id ) )->used_with( $limit );
+
+		if ( empty( $shared ) ) {
+			return '';
+		}
+
+		$html = '<ul class="mmm-equipment-used-with">';
+
+		foreach ( $shared as $other => $count ) {
+			$html .= '<li class="mmm-equipment-used-with__item"><a class="mmm-equipment-used-with__link" href="' . esc_url( (string) get_permalink( $other ) ) . '">'
+				. '<span class="mmm-equipment-used-with__name">' . esc_html( get_the_title( $other ) ) . '</span>'
+				. '<span class="mmm-equipment-used-with__count">' . esc_html(
+					sprintf(
+						/* translators: %s: number of recipes needing both pieces of equipment. */
+						_n( 'together in %s recipe', 'together in %s recipes', $count, 'mixmymeals' ),
+						number_format_i18n( $count )
+					)
+				) . '</span>'
+				. '</a></li>';
+		}
+
+		return $html . '</ul>';
 	}
 
 	/**

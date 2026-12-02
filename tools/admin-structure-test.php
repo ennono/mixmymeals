@@ -122,7 +122,7 @@ $check( false !== strpos( Mixmymeals_Settings::settings_url( 'mixmymeals-languag
 
 // --- Das Menue ---
 $equipment = get_post_type_object( 'mmm_equipment' );
-$check( 'edit.php?post_type=mmm_recipe' === $equipment->show_in_menu, 'Menue: Kuechengeraete haengen unter Rezepte' );
+$check( true === $equipment->show_in_menu, 'Menue: Kuechengeraete sind seit 4.21.0 ein eigener Hauptpunkt' );
 
 $author = get_taxonomy( 'mmm_author' );
 $check( false === $author->show_in_menu, 'Menue: Autoren stehen nicht zweimal' );
@@ -133,14 +133,10 @@ $subs = get_post_type_object( 'mmm_subscription' );
 $check( 'mixmymeals_settings' === $subs->show_in_menu, 'Menue: Abos haengen unter MixMyMeals' );
 
 $positions = array();
-foreach ( array( 'mmm_recipe', 'mmm_ingredient', 'mmm_meal_plan' ) as $pt ) {
+foreach ( array( 'mmm_recipe', 'mmm_ingredient', 'mmm_meal_plan', 'mmm_equipment' ) as $pt ) {
 	$positions[ $pt ] = get_post_type_object( $pt )->menu_position;
 }
-$check( count( array_unique( $positions ) ) === 3, 'Menue: drei verschiedene Positionen (' . implode( ',', $positions ) . ')' );
-
-$eq_cat = get_taxonomy( 'mmm_equipment_category' );
-$rc_cat = get_taxonomy( 'mmm_recipe_category' );
-$check( $eq_cat->labels->menu_name !== $rc_cat->labels->menu_name, 'Menue: zwei Kategorien unter Rezepte heissen verschieden' );
+$check( count( array_unique( $positions ) ) === 4, 'Menue: vier verschiedene Positionen (' . implode( ',', $positions ) . ')' );
 
 // --- Die Einstellungen ---
 $tabs = array_keys( $settings->settings );
@@ -185,6 +181,8 @@ $at   = static fn( string $slug ) => array_search( $slug, $tops, true );
 
 $check( $at( 'edit.php?post_type=mmm_recipe' ) < $at( 'edit.php?post_type=mmm_ingredient' ), 'Reihenfolge: Rezepte vor Zutaten' );
 $check( $at( 'edit.php?post_type=mmm_ingredient' ) < $at( 'edit.php?post_type=mmm_meal_plan' ), 'Reihenfolge: Zutaten vor Essensplaenen' );
+$check( $at( 'edit.php?post_type=mmm_meal_plan' ) < $at( 'edit.php?post_type=mmm_equipment' ), 'Reihenfolge: Kuechengeraete nach Essensplaenen' );
+$check( $at( 'edit.php?post_type=mmm_equipment' ) < $at( 'mixmymeals_settings' ), 'Reihenfolge: Kuechengeraete vor MixMyMeals' );
 $check( $at( 'edit.php?post_type=mmm_meal_plan' ) < $at( 'mixmymeals_settings' ), 'Reihenfolge: MixMyMeals nach den Inhalten' );
 $check( $at( 'mixmymeals_settings' ) < $at( 'themes.php' ), 'Reihenfolge: MixMyMeals vor Design' );
 
@@ -206,10 +204,16 @@ $check(
 		'edit-tags.php?taxonomy=mmm_recipe_category&post_type=mmm_recipe',
 		'edit-tags.php?taxonomy=mmm_recipe_tag&post_type=mmm_recipe',
 		'edit-tags.php?taxonomy=mmm_author&post_type=mmm_recipe',
+	),
+	'Untermenue Rezepte: Liste, Neu, Kategorien, Tags, Autoren (' . implode( ' | ', $subs_of( 'edit.php?post_type=mmm_recipe' ) ) . ')'
+);
+$check(
+	$subs_of( 'edit.php?post_type=mmm_equipment' ) === array(
 		'edit.php?post_type=mmm_equipment',
+		'post-new.php?post_type=mmm_equipment',
 		'edit-tags.php?taxonomy=mmm_equipment_category&post_type=mmm_equipment',
 	),
-	'Untermenue Rezepte: Liste, Neu, Kategorien, Tags, Autoren, Geraete, Geraetekategorien (' . implode( ' | ', $subs_of( 'edit.php?post_type=mmm_recipe' ) ) . ')'
+	'Untermenue Kuechengeraete: Liste, Neu, Kategorien (' . implode( ' | ', $subs_of( 'edit.php?post_type=mmm_equipment' ) ) . ')'
 );
 $check(
 	$subs_of( 'edit.php?post_type=mmm_ingredient' ) === array(
@@ -244,7 +248,7 @@ $check(
  */
 $check( 'mixmymeals_settings' === ( $subs_of( 'mixmymeals_settings' )[0] ?? '' ), 'MixMyMeals oeffnet die Einstellungen' );
 
-$check( false === get_taxonomy( 'mmm_equipment_category' )->show_in_menu, 'Geraetekategorien: nur der eine Eintrag von Hand' );
+$check( true === get_taxonomy( 'mmm_equipment_category' )->show_in_menu, 'Geraetekategorien: listet core unter Kuechengeraete' );
 
 // Die Taxonomie-Eintraege tragen &amp; wie die von core, sonst markiert das
 // Menue den offenen Eintrag nicht.
@@ -254,16 +258,12 @@ foreach ( (array) $submenu['edit.php?post_type=mmm_recipe'] as $item ) {
 	}
 }
 
-// Auf dem Bildschirm der Geraetekategorien bleibt Rezepte offen.
-$GLOBALS['current_screen']           = WP_Screen::get( 'edit-mmm_equipment_category' ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- test harness.
-$GLOBALS['current_screen']->taxonomy = 'mmm_equipment_category';
-$check( 'edit.php?post_type=mmm_recipe' === apply_filters( 'parent_file', 'edit.php?post_type=mmm_equipment' ), 'Geraetekategorien: Rezepte bleibt markiert' );
-set_current_screen( 'dashboard' );
 
 // --- Reiter: Reihenfolge und Zuordnung ---
 $host_tabs = array(
 	'mixmymeals-general',
 	'mixmymeals-recipes',
+	'mixmymeals-equipment',
 	'mixmymeals-ingredients',
 	'mixmymeals-meal-plans',
 	'mixmymeals-email',
@@ -272,12 +272,13 @@ $host_tabs = array(
 	'mixmymeals-matomo',
 );
 $check( array_slice( $tabs, 0, count( $host_tabs ) ) === $host_tabs, 'Reiter: Reihenfolge des Hosts (' . implode( ', ', $tabs ) . ')' );
-$check( ! in_array( 'mixmymeals-equipment', $tabs, true ), 'Reiter: Kuechengeraete stehen unter Rezepte, kein eigener Reiter' );
 
 foreach ( array(
 	'author_slug'          => 'mixmymeals-recipes',
-	'equipment_slug'       => 'mixmymeals-recipes',
-	'affiliate_disclosure' => 'mixmymeals-recipes',
+	'equipment_slug'       => 'mixmymeals-equipment',
+	'affiliate_disclosure' => 'mixmymeals-equipment',
+	'all_equipment_description' => 'mixmymeals-equipment',
+	'equipment_used_with_limit' => 'mixmymeals-equipment',
 	'meal_slug'            => 'mixmymeals-meal-plans',
 	'matomo_plan_event'    => 'mixmymeals-matomo',
 	'matomo_cook_mode_event_value' => 'mixmymeals-matomo',
@@ -293,7 +294,7 @@ $slug_in_general = array_filter(
 $check( ! $slug_in_general, 'Einstellungen: unter Allgemein steht kein Slug mehr' );
 
 // --- Reiter: Aufloesung ---
-$check( 'mixmymeals-recipes' === $settings->resolve_tab( 'mixmymeals-equipment' ), 'Reiter: alter Schluessel Kuechengeraete fuehrt zu Rezepte' );
+$check( 'mixmymeals-equipment' === $settings->resolve_tab( 'mixmymeals-equipment' ), 'Reiter: Kuechengeraete haben seit 4.21.0 wieder einen eigenen Reiter' );
 $check( 'mixmymeals-general' === $settings->resolve_tab( 'gibt-es-nicht' ), 'Reiter: unbekannter Schluessel fuehrt zum ersten Reiter' );
 $check( 'mixmymeals-general' === $settings->resolve_tab( '' ), 'Reiter: ohne Schluessel der erste' );
 $check( 'mixmymeals-language' === $settings->resolve_tab( 'mixmymeals-language' ), 'Reiter: bekannter Schluessel bleibt' );
@@ -312,7 +313,7 @@ $check( false !== strpos( Mixmymeals_Photos::admin_page_url(), 'post_type=mmm_me
  * Ein Link ohne Nonce — so wie der Unterpunkt „Einstellungen“ des Add-ons —
  * markiert den Reiter, den er öffnet, und rendert dessen Felder.
  */
-$_GET['tab']                     = 'mixmymeals-equipment'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- test harness.
+$_GET['tab']                     = 'mixmymeals-visitors'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- test harness.
 $GLOBALS['wp_settings_sections'] = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- test harness.
 $GLOBALS['wp_settings_fields']   = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- test harness.
 $settings->register_settings();
@@ -321,10 +322,10 @@ $settings->settings_page();
 $old_tab_html = ob_get_clean();
 unset( $_GET['tab'] );
 
-$check( (bool) preg_match( '/tab=mixmymeals-recipes"[^>]*class="nav-tab nav-tab-active"/', $old_tab_html ), 'Reiter: alter Link markiert Rezepte' );
+$check( (bool) preg_match( '/tab=mixmymeals-meal-plans"[^>]*class="nav-tab nav-tab-active"/', $old_tab_html ), 'Reiter: alter Link markiert Essensplaene' );
 $check( 1 === substr_count( $old_tab_html, 'nav-tab-active' ), 'Reiter: genau einer markiert' );
-$check( false !== strpos( $old_tab_html, 'mixmymeals_affiliate_disclosure' ), 'Reiter: und zeigt die Kuechengeraete-Felder' );
-$check( false !== strpos( $old_tab_html, 'name="tab" value="mixmymeals-recipes"' ), 'Reiter: Speichern bleibt im aufgeloesten Reiter' );
+$check( false !== strpos( $old_tab_html, 'mixmymeals_meal_slug' ), 'Reiter: und zeigt die Felder von Essensplaene' );
+$check( false !== strpos( $old_tab_html, 'name="tab" value="mixmymeals-meal-plans"' ), 'Reiter: Speichern bleibt im aufgeloesten Reiter' );
 $check( false === strpos( $old_tab_html, 'settings_nonce' ), 'Reiter: Links ohne Nonce' );
 
 echo "\n$pass bestanden, $fails fehlgeschlagen\n";

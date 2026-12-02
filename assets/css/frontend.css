@@ -611,6 +611,30 @@ body.mmm-cook-mode-open {
     margin: 0;
 }
 
+/* Equipment parts (4.21.0): rows of links and chips, no bullets. */
+.mmm-equipment-nav__list,
+.mmm-equipment-categories,
+.mmm-equipment-used-with,
+.mmm-equipment-popular {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5em;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.mmm-equipment-used-with__link,
+.mmm-equipment-popular__link {
+    display: flex;
+    flex-direction: column;
+}
+
+.mmm-equipment-index__count,
+.mmm-equipment-nav__count {
+    font-variant-numeric: tabular-nums;
+}
+
 /* ==========================================================
    Disclosure label ([mmm_disclosure_label]) – structural basics.
    Design lives in the theme, but deliberately NOT the visibility:

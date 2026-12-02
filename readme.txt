@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.20.1
+Stable tag: 4.21.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,52 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.21.2 =
+
+Changed:
+* The equipment hero shows the piece's categories as chips beside the recipe
+  count, so they wrap in one row instead of standing below the hero.
+
+= 4.21.1 =
+
+Changed:
+* The equipment index prints each recipe count in brackets: "Bräter (1)".
+
+Fixed:
+* German: the equipment chip read "In 1 Rezepten"; it now says "In 1 Rezept"
+  and "In 3 Rezepten".
+
+= 4.21.0 =
+
+Changed:
+* Equipment is a top-level admin menu of its own, like Ingredients: All
+  Equipment, New Piece Of Equipment, Categories. It used to hang under
+  Recipes.
+
+Added:
+* `/audit` group `recipes_equipment_unassigned`: recipes whose steps name a
+  piece of equipment they do not list, with the matching word and sentence.
+  Each piece can carry further names ("Pürierstab" for the hand blender) in
+  the new box "Names in recipe texts" and as REST `match_terms`. A piece
+  offered as a choice anywhere in the recipe ("pan or wok") does not count.
+* Equipment has its own settings tab again (Settings → Equipment): address,
+  archive introduction, recipe counts in the index, hiding unused equipment,
+  how many recipes and related pieces an equipment page lists, the affiliate
+  disclosure. Option names are unchanged.
+* Shortcodes for equipment templates: `[mmm_equipment_archive_description]`
+  (the archive introduction, stored for years but never printed),
+  `[mmm_equipment_count]`, `[mmm_equipment_category_nav]`,
+  `[mmm_equipment_popular]`, `[mmm_equipment_recipe_count]`,
+  `[mmm_equipment_categories]` and `[mmm_equipment_used_with]` (other
+  equipment the same recipes need). `[mmm_equipment_index]` takes `counts`,
+  `hide_unused` and `category`, and its groups carry anchors.
+
+Fixed:
+* The recipe count in the equipment hero stopped at 24.
+* An equipment page could list fewer recipes than its count said: the list
+  searched the serialized meta (missing IDs stored as strings, at most 100
+  recipes, cached for an hour). List and count now read the same pass.
 
 = 4.20.1 =
 

@@ -153,11 +153,8 @@ msgstr "Rezepte"
 
 #: includes/class-mixmymeals-settings.php:354
 msgid ""
-"Everything listed under Recipes in the menu: recipe addresses and archive, "
-"the cooking steps, authors and equipment."
-msgstr ""
-"Alles, was im Menü unter Rezepte steht: Adressen und Archiv der Rezepte, die"
-" Zubereitungsschritte, Autoren und Küchengeräte."
+"Everything listed under Recipes in the menu except the equipment, which has a tab of its own: recipe addresses and archive, the cooking steps, authors and ratings."
+msgstr "Alles, was im Menü unter Rezepte steht, außer den Küchengeräten mit eigenem Reiter: Adressen und Archiv der Rezepte, die Zubereitungsschritte, Autoren und Bewertungen."
 
 #: includes/class-mixmymeals-settings.php:360
 #: includes/class-mixmymeals-settings.php:516
@@ -3512,6 +3509,40 @@ msgstr "Produkt bearbeiten"
 msgid "Add New Piece Of Equipment"
 msgstr "Neues Küchengerät hinzufügen"
 
+#: includes/lib/class-mixmymeals-post-types.php:881
+msgid "All Equipment"
+msgstr "Alle Küchengeräte"
+
+#: includes/lib/class-mixmymeals-post-types.php:882
+msgid "New Piece Of Equipment"
+msgstr "Neues Küchengerät"
+
+#. translators: the word after "used in" and a number of recipes; in German the dative.
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgctxt "used in N recipes"
+msgid "recipe"
+msgid_plural "recipes"
+msgstr[0] "Rezept"
+msgstr[1] "Rezepten"
+
+#. translators: %s: number of recipes, printed beside a piece of equipment in the index.
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgctxt "equipment index count"
+msgid "(%s)"
+msgstr "(%s)"
+
+#: includes/lib/class-mixmymeals-post-meta.php
+msgid "Names in recipe texts"
+msgstr "Bezeichnungen in Rezepttexten"
+
+#: includes/lib/class-mixmymeals-post-meta.php
+msgid "Other words the steps of a recipe use for this piece, one per line. The title always counts."
+msgstr "Weitere Wörter, mit denen die Zubereitungsschritte dieses Gerät nennen, eines pro Zeile. Der Titel zählt immer."
+
+#: includes/lib/class-mixmymeals-post-meta.php
+msgid "The audit lists recipes whose steps use one of these words without the recipe listing this piece. A sentence with \"or\" does not count."
+msgstr "Das Audit nennt Rezepte, deren Schritte eines dieser Wörter verwenden, ohne dass das Rezept dieses Gerät aufführt. Ein Satz mit „oder“ zählt nicht."
+
 #: includes/lib/class-mixmymeals-post-types.php:774
 msgid "Edit Piece Of Equipment"
 msgstr "Küchengerät bearbeiten"
@@ -4946,7 +4977,7 @@ msgstr "Rezepte mit einer Ausstattung"
 #. translators: chip wording. {count} a number, {unit} recipe/recipes.
 #: includes/lib/class-mixmymeals-shortcodes.php:5809
 msgid "Used in {count} {unit}"
-msgstr "In {count} Rezepten"
+msgstr "In {count} {unit}"
 
 #: includes/lib/class-mixmymeals-shortcodes.php:5820
 msgid "Category"
@@ -8700,3 +8731,94 @@ msgstr "Dichte (g/ml)"
 #: includes/lib/class-mixmymeals-post-meta.php
 msgid "Density: only for ingredients bought by volume (water, milk, oil, cream, vinegar), e.g. 0.92 for oil, 1 for water. Shopping lists and Bring! then show millilitres or litres instead of grams. Empty means grams."
 msgstr "Dichte: nur für Zutaten, die man nach Volumen kauft (Wasser, Milch, Öl, Sahne, Essig), z. B. 0,92 für Öl, 1 für Wasser. Einkaufslisten und Bring! zeigen dann Milliliter oder Liter statt Gramm. Leer heißt Gramm."
+
+#: includes/class-mixmymeals-settings.php
+msgid "Equipment address, archive, the equipment pages and their shop links."
+msgstr "Adresse, Archiv und Einzelseiten der Küchengeräte samt Shop-Links."
+
+#: includes/class-mixmymeals-settings.php
+msgid "Introduction to the equipment archive, printed by [mmm_equipment_archive_description]."
+msgstr "Einleitung des Küchengeräte-Archivs, ausgegeben von [mmm_equipment_archive_description]."
+
+#: includes/class-mixmymeals-settings.php
+msgid "Recipe counts in the index"
+msgstr "Rezeptanzahl im Verzeichnis"
+
+#: includes/class-mixmymeals-settings.php
+msgid "Show beside each piece of equipment in how many recipes it is needed."
+msgstr "Neben jedem Gerät anzeigen, in wie vielen Rezepten es gebraucht wird."
+
+#: includes/class-mixmymeals-settings.php
+msgid "Hide unused equipment"
+msgstr "Ungenutzte Geräte ausblenden"
+
+#: includes/class-mixmymeals-settings.php
+msgid "Leave equipment that no published recipe needs out of the index, its count and its category links. The pages themselves stay reachable."
+msgstr "Geräte, die kein veröffentlichtes Rezept braucht, im Verzeichnis, in der Anzahl und in den Kategorie-Sprungmarken weglassen. Ihre Seiten bleiben erreichbar."
+
+#: includes/class-mixmymeals-settings.php
+msgid "Most used equipment"
+msgstr "Am häufigsten gebraucht"
+
+#: includes/class-mixmymeals-settings.php
+msgid "How many pieces [mmm_equipment_popular] lists. Empty: 8."
+msgstr "Wie viele Geräte [mmm_equipment_popular] zeigt. Leer: 8."
+
+#: includes/class-mixmymeals-settings.php
+msgid "Equipment pages"
+msgstr "Geräteseiten"
+
+#: includes/class-mixmymeals-settings.php
+msgid "Recipes listed"
+msgstr "Angezeigte Rezepte"
+
+#: includes/class-mixmymeals-settings.php
+msgid "How many recipes [mmm_recipes_for_a_single_equipment] lists on an equipment page. Empty: 24."
+msgstr "Wie viele Rezepte [mmm_recipes_for_a_single_equipment] auf einer Geräteseite zeigt. Leer: 24."
+
+#: includes/class-mixmymeals-settings.php
+msgid "Often used together"
+msgstr "Oft zusammen gebraucht"
+
+#: includes/class-mixmymeals-settings.php
+msgid "How many other pieces [mmm_equipment_used_with] lists – those the same recipes need, most shared recipes first. Empty: 6."
+msgstr "Wie viele andere Geräte [mmm_equipment_used_with] zeigt – die, die dieselben Rezepte brauchen, die mit den meisten gemeinsamen Rezepten zuerst. Leer: 6."
+
+#: includes/class-mixmymeals-settings.php
+msgid "Shop links"
+msgstr "Shop-Links"
+
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "Number of pieces of equipment"
+msgstr "Anzahl der Küchengeräte"
+
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "Printed by [mmm_equipment_count] on the equipment archive."
+msgstr "Ausgegeben von [mmm_equipment_count] im Küchengeräte-Archiv."
+
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "the number of pieces of equipment"
+msgstr "die Anzahl der Küchengeräte"
+
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "Equipment index: unknown equipment category."
+msgstr "Küchengeräte-Verzeichnis: unbekannte Gerätekategorie."
+
+#. translators: 1: name of a piece of equipment, 2: e.g. "Used in 8 recipes".
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "%1$s, %2$s"
+msgstr "%1$s, %2$s"
+
+#. translators: the word after a number of pieces of equipment.
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "piece of equipment"
+msgid_plural "pieces of equipment"
+msgstr[0] "Küchengerät"
+msgstr[1] "Küchengeräte"
+
+#. translators: %s: number of recipes needing both pieces of equipment.
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "together in %s recipe"
+msgid_plural "together in %s recipes"
+msgstr[0] "zusammen in %s Rezept"
+msgstr[1] "zusammen in %s Rezepten"

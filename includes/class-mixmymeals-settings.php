@@ -56,7 +56,6 @@ class Mixmymeals_Settings {
 	 * @var array<string, string>
 	 */
 	const TAB_ALIASES = array(
-		'mixmymeals-equipment'     => 'mixmymeals-recipes',
 		'mixmymeals-visitors'      => 'mixmymeals-meal-plans',
 		'mixmymeals-subscriptions' => 'mixmymeals-email',
 		'mixmymeals-chips'         => 'mixmymeals-language',
@@ -93,7 +92,10 @@ class Mixmymeals_Settings {
 			'edit-tags.php?taxonomy=mmm_recipe_category&post_type=mmm_recipe',
 			'edit-tags.php?taxonomy=mmm_recipe_tag&post_type=mmm_recipe',
 			'edit-tags.php?taxonomy=mmm_author&post_type=mmm_recipe',
+		),
+		'edit.php?post_type=mmm_equipment'  => array(
 			'edit.php?post_type=mmm_equipment',
+			'post-new.php?post_type=mmm_equipment',
 			'edit-tags.php?taxonomy=mmm_equipment_category&post_type=mmm_equipment',
 		),
 		'edit.php?post_type=mmm_ingredient' => array(
@@ -364,7 +366,7 @@ class Mixmymeals_Settings {
 		$settings['mixmymeals-recipes'] = array(
 			'title'       => __( 'Recipes', 'mixmymeals' ),
 			'description' => __(
-				'Everything listed under Recipes in the menu: recipe addresses and archive, the cooking steps, authors and equipment.',
+				'Everything listed under Recipes in the menu except the equipment, which has a tab of its own: recipe addresses and archive, the cooking steps, authors and ratings.',
 				'mixmymeals'
 			),
 			'fields'      => array(
@@ -410,20 +412,6 @@ class Mixmymeals_Settings {
 					),
 					'default'     => '',
 					'placeholder' => '',
-					'callback'    => array(
-						$this,
-						'slug_callback',
-					),
-				),
-				array(
-					'id'          => 'equipment_slug',
-					'label'       => __( 'Equipment Slug', 'mixmymeals' ),
-					'description' => __(
-						'Set the prefix for equipment in the URL. Changing it flushes the permalinks.',
-						'mixmymeals'
-					),
-					'default'     => 'equipment',
-					'placeholder' => 'equipment',
 					'callback'    => array(
 						$this,
 						'slug_callback',
@@ -494,16 +482,43 @@ class Mixmymeals_Settings {
 					'placeholder' => '',
 					'callback'    => array( $this, 'textarea_callback' ),
 				),
+				...$this->nutrition_table_fields( array( 'recipe' ) ),
+			),
+		);
+
+		$settings['mixmymeals-equipment'] = array(
+			'title'       => __( 'Equipment', 'mixmymeals' ),
+			'description' => __( 'Equipment address, archive, the equipment pages and their shop links.', 'mixmymeals' ),
+			'fields'      => array(
 				array(
-					'id'    => 'recipes_group_equipment',
+					'id'    => 'equipment_group_slugs',
 					'type'  => 'heading',
-					'label' => __( 'Equipment', 'mixmymeals' ),
+					'label' => __( 'URL Slugs', 'mixmymeals' ),
+				),
+				array(
+					'id'          => 'equipment_slug',
+					'label'       => __( 'Equipment Slug', 'mixmymeals' ),
+					'description' => __(
+						'Set the prefix for equipment in the URL. Changing it flushes the permalinks.',
+						'mixmymeals'
+					),
+					'default'     => 'equipment',
+					'placeholder' => 'equipment',
+					'callback'    => array(
+						$this,
+						'slug_callback',
+					),
+				),
+				array(
+					'id'    => 'equipment_group_archive',
+					'type'  => 'heading',
+					'label' => __( 'Archive', 'mixmymeals' ),
 				),
 				array(
 					'id'          => 'all_equipment_description',
 					'label'       => __( 'Equipment Archive Description', 'mixmymeals' ),
 					'description' => __(
-						'This description will be used by the corresponding shortcode.',
+						'Introduction to the equipment archive, printed by [mmm_equipment_archive_description].',
 						'mixmymeals'
 					),
 					'default'     => '',
@@ -514,6 +529,56 @@ class Mixmymeals_Settings {
 					),
 				),
 				array(
+					'id'          => 'equipment_index_counts',
+					'label'       => __( 'Recipe counts in the index', 'mixmymeals' ),
+					'description' => __( 'Show beside each piece of equipment in how many recipes it is needed.', 'mixmymeals' ),
+					'default'     => 'on',
+					'placeholder' => '',
+					'callback'    => array( $this, 'checkbox_callback' ),
+				),
+				array(
+					'id'          => 'equipment_index_hide_unused',
+					'label'       => __( 'Hide unused equipment', 'mixmymeals' ),
+					'description' => __( 'Leave equipment that no published recipe needs out of the index, its count and its category links. The pages themselves stay reachable.', 'mixmymeals' ),
+					'default'     => '',
+					'placeholder' => '',
+					'callback'    => array( $this, 'checkbox_callback' ),
+				),
+				array(
+					'id'          => 'equipment_popular_limit',
+					'label'       => __( 'Most used equipment', 'mixmymeals' ),
+					'description' => __( 'How many pieces [mmm_equipment_popular] lists. Empty: 8.', 'mixmymeals' ),
+					'default'     => '',
+					'placeholder' => (string) Mixmymeals_Equipment::POPULAR_LIMIT_DEFAULT,
+					'callback'    => array( $this, 'equipment_limit_callback' ),
+				),
+				array(
+					'id'    => 'equipment_group_single',
+					'type'  => 'heading',
+					'label' => __( 'Equipment pages', 'mixmymeals' ),
+				),
+				array(
+					'id'          => 'equipment_recipes_limit',
+					'label'       => __( 'Recipes listed', 'mixmymeals' ),
+					'description' => __( 'How many recipes [mmm_recipes_for_a_single_equipment] lists on an equipment page. Empty: 24.', 'mixmymeals' ),
+					'default'     => '',
+					'placeholder' => (string) Mixmymeals_Equipment::RECIPES_LIMIT_DEFAULT,
+					'callback'    => array( $this, 'equipment_limit_callback' ),
+				),
+				array(
+					'id'          => 'equipment_used_with_limit',
+					'label'       => __( 'Often used together', 'mixmymeals' ),
+					'description' => __( 'How many other pieces [mmm_equipment_used_with] lists – those the same recipes need, most shared recipes first. Empty: 6.', 'mixmymeals' ),
+					'default'     => '',
+					'placeholder' => (string) Mixmymeals_Equipment::USED_WITH_LIMIT_DEFAULT,
+					'callback'    => array( $this, 'equipment_limit_callback' ),
+				),
+				array(
+					'id'    => 'equipment_group_shop',
+					'type'  => 'heading',
+					'label' => __( 'Shop links', 'mixmymeals' ),
+				),
+				array(
 					'id'          => 'affiliate_disclosure',
 					'label'       => __( 'Affiliate disclosure', 'mixmymeals' ),
 					'description' => __( 'Shown below the shop links on equipment pages. Affiliate links must be labelled as advertising; leave empty to use the built-in wording.', 'mixmymeals' ),
@@ -521,7 +586,6 @@ class Mixmymeals_Settings {
 					'placeholder' => '',
 					'callback'    => array( $this, 'textarea_callback' ),
 				),
-				...$this->nutrition_table_fields( array( 'recipe' ) ),
 			),
 		);
 
@@ -2539,6 +2603,20 @@ class Mixmymeals_Settings {
 	 */
 	public function max_items_in_cart_callback( mixed $input ): int {
 		return absint( $input );
+	}
+
+	/**
+	 * Sanitizes a count setting of the Equipment tab: a whole number up to
+	 * Mixmymeals_Equipment::LIMIT_MAX, or '' (the default applies).
+	 *
+	 * @param mixed $input Raw input value.
+	 * @return string
+	 */
+	public function equipment_limit_callback( mixed $input ): string {
+
+		$value = absint( $input );
+
+		return $value > 0 ? (string) min( $value, Mixmymeals_Equipment::LIMIT_MAX ) : '';
 	}
 
 	/**

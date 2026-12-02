@@ -405,6 +405,9 @@ class Mixmymeals_Admin_API {
 				break;
 
 			case 'max_items_in_cart':
+			case 'equipment_popular_limit':
+			case 'equipment_recipes_limit':
+			case 'equipment_used_with_limit':
 				$html .= '<input min="1" max="100" type="number" name="'
 						. esc_attr( $option_name ) . '" '
 						. 'id="' . esc_attr( $field['id'] )
@@ -429,6 +432,8 @@ class Mixmymeals_Admin_API {
 			case 'disable_wp_emoji':
 			case 'show_recipe_steps':
 			case 'delete_data_on_uninstall':
+			case 'equipment_index_counts':
+			case 'equipment_index_hide_unused':
 				$checked = '';
 				if ( $data && 'on' === $data ) {
 					$checked = 'checked="checked"';

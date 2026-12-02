@@ -2069,6 +2069,12 @@ class Mixmymeals_Rest_Api {
 						'type'     => 'array',
 						'items'    => array( 'type' => 'object' ),
 					),
+					'match_terms'     => array(
+						'required'    => false,
+						'type'        => 'array',
+						'items'       => array( 'type' => 'string' ),
+						'description' => 'Words recipe texts name the piece by besides its title (e.g. "Pürierstab"); read by the recipes_equipment_unassigned group of /audit. Replaces the list; [] clears it.',
+					),
 					'featured_image'  => array(
 						'required' => false,
 						'type'     => 'integer',
@@ -2114,6 +2120,12 @@ class Mixmymeals_Rest_Api {
 						'required' => false,
 						'type'     => 'array',
 						'items'    => array( 'type' => 'object' ),
+					),
+					'match_terms'     => array(
+						'required'    => false,
+						'type'        => 'array',
+						'items'       => array( 'type' => 'string' ),
+						'description' => 'Words recipe texts name the piece by besides its title (e.g. "Pürierstab"); read by the recipes_equipment_unassigned group of /audit. Replaces the list; [] clears it.',
 					),
 					'content'         => array(
 						'required' => false,
@@ -4324,6 +4336,7 @@ class Mixmymeals_Rest_Api {
 				$equipment->get_categories()
 			),
 			'affiliate_links' => $equipment->get_affiliate_links(),
+			'match_terms'     => $equipment->get_match_terms(),
 			'recipe_count'    => $equipment->count_recipes(),
 		);
 	}
@@ -4387,6 +4400,10 @@ class Mixmymeals_Rest_Api {
 
 		if ( $request->has_param( 'affiliate_links' ) ) {
 			$equipment->set_affiliate_links( (array) $request->get_param( 'affiliate_links' ) );
+		}
+
+		if ( $request->has_param( 'match_terms' ) ) {
+			$equipment->set_match_terms( (array) $request->get_param( 'match_terms' ) );
 		}
 
 		if ( $request->has_param( 'featured_image' ) ) {
@@ -6572,9 +6589,9 @@ class Mixmymeals_Rest_Api {
 		$placeholder = $this->placeholder_image_id();
 
 		$groups = array(
-			'recipes_placeholder_image' => array(),
-			'recipes_without_image'     => array(),
-			'recipes_without_nutrition' => array(),
+			'recipes_placeholder_image'    => array(),
+			'recipes_without_image'        => array(),
+			'recipes_without_nutrition'    => array(),
 
 			/*
 			 * Recipes whose figures are built from only part of the dish. They
@@ -6584,10 +6601,22 @@ class Mixmymeals_Rest_Api {
 			 * value counts as 0 in the sum. Each entry carries the share of
 			 * the weight that is covered and the ingredients that are not.
 			 */
-			'recipes_partial_nutrition' => array(),
-			'recipes_without_category'  => array(),
-			'recipes_without_excerpt'   => array(),
+			'recipes_partial_nutrition'    => array(),
+			'recipes_without_category'     => array(),
+			'recipes_without_excerpt'      => array(),
+
+			/*
+			 * Recipes whose steps name a piece of equipment the recipe does
+			 * not list ("im Wok erhitzen" without the Wok ticked). Matched by
+			 * the piece's title and match terms; a sentence offering a choice
+			 * ("Pfanne oder Wok") does not count — see
+			 * Mixmymeals_Equipment::unassigned_mentions(). Each entry lists
+			 * the pieces with the word that matched and the sentence.
+			 */
+			'recipes_equipment_unassigned' => array(),
 		);
+
+		$equipment_patterns = Mixmymeals_Equipment::mention_patterns();
 
 		$recipe_ids = get_posts(
 			array(
@@ -6648,6 +6677,11 @@ class Mixmymeals_Rest_Api {
 
 			if ( '' === trim( (string) get_post_field( 'post_excerpt', $recipe_id ) ) ) {
 				$groups['recipes_without_excerpt'][] = $this->audit_entry( $recipe_id );
+			}
+
+			$mentions = Mixmymeals_Equipment::unassigned_mentions( $recipe_id, $equipment_patterns );
+			if ( $mentions ) {
+				$groups['recipes_equipment_unassigned'][] = $this->audit_entry( $recipe_id ) + array( 'equipment' => $mentions );
 			}
 		}
 
