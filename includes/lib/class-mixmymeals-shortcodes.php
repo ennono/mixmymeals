@@ -2966,9 +2966,17 @@ class Mixmymeals_Shortcodes {
 	}
 
 	/**
-	 * A meal's figures, scaled to its own servings: per serving, per 100 g and
-	 * the weight of one serving. Shared by the meal's nutrition table and its
-	 * traffic light, so the two cannot rate different numbers.
+	 * A meal's figures: per serving, per 100 g and the weight of one serving.
+	 * Shared by the meal's nutrition table, its traffic light and its hero,
+	 * so they cannot state different numbers.
+	 *
+	 * The dish as the recipe describes it, cooked as the meal's diet says
+	 * (get_recipe()) — the same per-serving figures the plan adds up in
+	 * calc_nutrition(), the mails and the meta description state. Not the
+	 * amounts scaled to the meal's servings: those snap to whole units, so 3
+	 * servings of a 4-serving recipe came out a little different (until
+	 * 4.21.3 the table said 488 kcal where the plan said 486), and the figure
+	 * moved with ?mmm_persons_to_add, which per serving must not.
 	 *
 	 * @param Mixmymeals_Meal $meal The meal.
 	 * @return array{per_serving:array<string,float>, per_100g:array<string,float>, weight_per_serving:float, cooked:array<int, array{name:string, factor:float}>}|null
@@ -2976,93 +2984,22 @@ class Mixmymeals_Shortcodes {
 	 */
 	private function meal_nutrition_figures( Mixmymeals_Meal $meal ): ?array {
 
-		$recipe_id = $meal->get_recipe_id();
-		$recipe    = $meal->get_recipe();
+		$recipe = $meal->get_recipe();
 
-		$recipe_servings = max( 1.0, floatval( $recipe->get_servings() ) );
-		$meal_servings   = max( 1.0, floatval( $meal->get_shown_servings() ) );
-		$factor          = $meal_servings / $recipe_servings;
-
-		$ingredients = $recipe->get_ingredients_scaled( $factor );
-
-		if ( empty( $ingredients ) ) {
+		if ( ! $recipe->is_valid() || empty( $recipe->get_ingredients_scaled( 1.0 ) ) ) {
 			return null;
 		}
 
-		$totals           = array_fill_keys( Mixmymeals_Meal_Plan::NUTRITION_KEYS, 0 );
-		$totals['weight'] = 0;
-		$cooked           = array();
-
-		foreach ( $ingredients as $ing ) {
-
-			if ( empty( $ing['id'] ) || empty( $ing['weight_g'] ) ) {
-				continue;
-			}
-
-			$ingredient_obj = new Mixmymeals_Ingredient( $ing['id'] );
-
-			if ( ! $ingredient_obj->is_valid() ) {
-				continue;
-			}
-
-			// The packet this row is made of, where it names one.
-			$pinned    = (int) ( $ing['product_id'] ?? 0 );
-			$nutrition = $ingredient_obj->get_nutrition_pinned( $pinned );
-			$weight    = floatval( $ing['weight_g'] );
-
-			if ( $weight <= 0 ) {
-				continue;
-			}
-
-			// Cooked weight for what the portion weighs, raw for its nutrients.
-			$cooked_weight     = $ingredient_obj->cooked_weight( $weight, $pinned );
-			$totals['weight'] += $cooked_weight;
-
-			if ( abs( $cooked_weight - $weight ) > 0.0001 ) {
-				$mmm_factor = (float) $ingredient_obj->get_cooking_factor_pinned( $pinned );
-
-				// By ingredient and factor: one ingredient pinned to two
-				// packets in two steps can carry two factors, and each is named.
-				$cooked[ (int) $ing['id'] . '|' . $mmm_factor ] = array(
-					'name'   => get_the_title( (int) $ing['id'] ),
-					'factor' => $mmm_factor,
-				);
-			}
-
-			foreach ( Mixmymeals_Ingredient::NUTRITION_KEY_MAP as $sum_key => $own_key ) {
-				$totals[ $sum_key ] += (float) ( $nutrition[ $own_key ] ?? 0 ) * $weight / 100;
-			}
-		}
-
-		$per_serving = array();
-		foreach ( $totals as $key => $value ) {
-			if ( $key === 'weight' ) {
-				continue;
-			}
-			$per_serving[ $key ] = $meal_servings > 0 ? $value / $meal_servings
-				: 0;
-		}
-
-		$weight_per_serving = $meal_servings > 0
-			? $totals['weight'] / $meal_servings
-			: 0;
-
-		$per_100g = array();
-		foreach ( $totals as $key => $value ) {
-			if ( $key === 'weight' ) {
-				continue;
-			}
-			$per_100g[ $key ] = $totals['weight'] > 0
-				? ( $value / $totals['weight'] ) * 100
-				: 0;
-		}
+		$per_serving        = $recipe->calculate_nutrition_per_serving();
+		$weight_per_serving = (float) ( $per_serving['weight_per_serving'] ?? 0.0 );
+		unset( $per_serving['weight_per_serving'] );
 
 		return array(
 			'per_serving'        => $per_serving,
-			'per_100g'           => $per_100g,
+			'per_100g'           => $weight_per_serving > 0 ? $recipe->calculate_nutrition_per_100g() : array_fill_keys( array_keys( $per_serving ), 0 ),
 			'weight_per_serving' => $weight_per_serving,
 			// Ingredients whose cooking factor moved the weight, with the factor.
-			'cooked'             => array_values( $cooked ),
+			'cooked'             => $recipe->get_cooked_ingredients(),
 		);
 	}
 
@@ -9960,13 +9897,10 @@ class Mixmymeals_Shortcodes {
 		$servings       = (int) $meal->get_servings();
 		$servings_delta = (int) $meal->get_shown_servings() - $servings;
 
-		// The meal's own figures, as its nutrition table prints them: the
-		// amounts scaled to its servings and snapped to their units, not the
-		// recipe as written (4 servings of it differ from 3 of the meal).
 		$kcal = 0;
 		if ( $recipe->is_valid() ) {
-			$figures = $this->meal_nutrition_figures( $meal );
-			$kcal    = (int) round( $figures['per_serving']['calories'] ?? 0 );
+			$nutrition = $recipe->calculate_nutrition_per_serving();
+			$kcal      = (int) round( $nutrition['calories'] ?? 0 );
 		}
 
 		$has_steps = $recipe->is_valid() && ! empty( $recipe->get_steps() );

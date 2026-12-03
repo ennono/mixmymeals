@@ -209,11 +209,12 @@ try {
 	$r->set_steps( $r->get_steps() );
 
 	/*
-	 * Kopf-Chip der Mahlzeit = Energie ihrer Tabelle: beide aus den auf die
-	 * Portionen der Mahlzeit skalierten, auf Einheiten gerundeten Mengen —
-	 * nicht das Rezept wie geschrieben (bis 4.21.2: 486 im Kopf, 488 in der Tabelle).
+	 * Mahlzeit = Rezept pro Portion, überall: Kopf-Chip, Tabelle und Plan
+	 * rechnen das Gericht, wie das Rezept es beschreibt, nicht die auf die
+	 * Portionen der Mahlzeit gerundeten Mengen (bis 4.21.3 sagte die Tabelle
+	 * 488 kcal, der Plan 486; 4.21.3 zog den Kopf-Chip auf die Tabelle).
 	 */
-	echo "\n=== 3b. Kopf-Chip der Mahlzeit ===\n";
+	echo "\n=== 3b. Mahlzeit = Rezept pro Portion ===\n";
 
 	$oil = mmm_cf_post( array( 'post_type' => 'mmm_ingredient', 'post_title' => 'ZZ Öl' ) );
 	( new Mixmymeals_Ingredient( $oil ) )->set_nutrition( array( 'calories_100' => 900, 'fat' => 100 ) );
@@ -243,8 +244,8 @@ try {
 	$m3->set_servings( 3 );
 	$m3->set_day( 1 );
 
-	// Rezept: (30 g Öl × 9 + 400 g × 0,5) ÷ 4 = 117,5. Mahlzeit: 3 × ¾ EL = 2,25 → 2 EL,
-	// (20 g × 9 + 300 g × 0,5) ÷ 3 = 110.
+	// Rezept: (30 g Öl × 9 + 400 g × 0,5) ÷ 4 = 117,5. Auf 3 Portionen gerundet
+	// wären es 2 EL statt 2,25: (20 g × 9 + 300 g × 0,5) ÷ 3 = 110 — die falsche Zahl.
 	mmm_cf_assert( 118 === (int) round( $r4->calculate_nutrition_per_serving()['calories'] ), 'Rezept wie geschrieben: 118 kcal' );
 
 	$GLOBALS['post'] = get_post( $meal3 ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- hero and table read the current post.
@@ -255,8 +256,20 @@ try {
 
 	$chip_110 = Mixmymeals_Shortcodes::chip_text( 'energy', array( 'kcal' => number_format_i18n( 110 ) ) );
 	$chip_118 = Mixmymeals_Shortcodes::chip_text( 'energy', array( 'kcal' => number_format_i18n( 118 ) ) );
-	mmm_cf_assert( false !== strpos( $hero, $chip_110 ) && false === strpos( $hero, $chip_118 ), 'Kopf-Chip: 110 kcal der Mahlzeit, nicht 118 des Rezepts' );
-	mmm_cf_assert( 1 === preg_match( '/>\s*110 kcal\s*</u', $table ), 'Tabelle der Mahlzeit: dieselben 110 kcal pro Portion' );
+	mmm_cf_assert( false !== strpos( $hero, $chip_118 ) && false === strpos( $hero, $chip_110 ), 'Kopf-Chip: 118 kcal pro Portion wie das Rezept' );
+	mmm_cf_assert( 1 === preg_match( '/>\s*118 kcal\s*</u', $table ) && 0 === preg_match( '/>\s*110 kcal\s*</u', $table ), 'Tabelle der Mahlzeit: dieselben 118 kcal' );
+
+	// Der Tag: Spaghetti (2 Portionen) und diese Mahlzeit (3 Portionen) zu 117,5 kcal.
+	$day = ( new Mixmymeals_Meal_Plan( $plan ) )->calc_nutrition( 1 );
+	mmm_cf_assert( mmm_cf_near( $r->calculate_nutrition_per_serving()['calories'] * 2 + 117.5 * 3, (float) $day['totals']['calories'] ), 'Plan rechnet dieselbe Portion' );
+
+	$_GET['mmm_persons_to_add'] = '2';
+	$GLOBALS['post']            = get_post( $meal3 ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the table reads the current post.
+	setup_postdata( $GLOBALS['post'] );
+	$table = do_shortcode( '[mmm_meal_nutrition_table_for_a_single_meal]' );
+	wp_reset_postdata();
+	unset( $_GET['mmm_persons_to_add'] );
+	mmm_cf_assert( 1 === preg_match( '/>\s*118 kcal\s*</u', $table ), 'mehr Portionen ändern pro Portion nicht' );
 
 	echo "\n=== 4. Bulk und Lückenliste ===\n";
 

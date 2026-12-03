@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.21.3
+Stable tag: 4.21.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,15 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.21.4 =
+
+Fixed:
+* A meal's nutrition table, traffic light and hero state the recipe's figures
+  per serving, as the plan, the mails and the meta description do. The table
+  no longer scales the amounts to the meal's servings, whose rounding to
+  whole units gave slightly different figures (488 instead of 486 kcal) that
+  also moved with the servings parameter. Reverts the hero change of 4.21.3.
 
 = 4.21.3 =
 

@@ -288,6 +288,8 @@ Child of a plan. Meta: `recipe_id`, `servings`, `mmm_meal_type` (breakfast/lunch
 
 **Short text** in `post_excerpt` (`get_text()` / `set_text()`): why this planning ("cook double, freeze half"). **Never falls back to the recipe's excerpt.** `supports` omits `excerpt` on purpose (core's box would be a second control for one value). Edited in Meal Details (`mmm_meal_text`), REST `text` on `/meals`, `/meals/{id}`, `meals[]` of `/meal-plans/build` and `/meals/bulk`; MCP `mmm_update_meal`, `mmm_build_meal_plan`, `mmm_add_meals`. **Visitors cannot set one**: the cart's per-item `note` transfer stays commented out (`tools/meal-text-test.php` checks the comment-stripped source). `migrate_notes()` (`mixmymeals_meal_text_version`) moved the old `note` meta, leaving it as a way back. Rendered as `.mmm-recipe-card__note` in `[mmm_meals_in_a_single_meal_plan]` and `.mmm-plan-hero__lead` in `[mmm_meal_hero]`.
 
+**Figures per serving are the recipe's**: `meal_nutrition_figures()` (table, light, hero) reads `get_recipe()`'s `calculate_nutrition_per_serving()` / `_per_100g()`, like `calc_nutrition()`. Never scale to the meal's servings — the unit snap made 3 servings of a 4-serving recipe read 488 kcal where the plan said 486 (until 4.21.4). Only the meal's ingredient list is scaled.
+
 **Credit**: a meal has no author, image credit or disclosure of its own — every crediting feature (author box, `[mmm_image_credit]`, disclosure, keeping chip, the theme's `mmm_inject_author_social_links()`) resolves through `Mixmymeals_Meal::resolve_credit_source()` (meal → recipe).
 
 **Edited in the plan's Meals box** (`render_meal_plan_overview_meta_box()` / `save_plan_meals()` / `apply_meal_row()`, own nonce and hook), a row per meal:
