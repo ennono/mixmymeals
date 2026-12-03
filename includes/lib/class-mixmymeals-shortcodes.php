@@ -9960,10 +9960,13 @@ class Mixmymeals_Shortcodes {
 		$servings       = (int) $meal->get_servings();
 		$servings_delta = (int) $meal->get_shown_servings() - $servings;
 
+		// The meal's own figures, as its nutrition table prints them: the
+		// amounts scaled to its servings and snapped to their units, not the
+		// recipe as written (4 servings of it differ from 3 of the meal).
 		$kcal = 0;
 		if ( $recipe->is_valid() ) {
-			$nutrition = $recipe->calculate_nutrition_per_serving();
-			$kcal      = (int) round( $nutrition['calories'] ?? 0 );
+			$figures = $this->meal_nutrition_figures( $meal );
+			$kcal    = (int) round( $figures['per_serving']['calories'] ?? 0 );
 		}
 
 		$has_steps = $recipe->is_valid() && ! empty( $recipe->get_steps() );

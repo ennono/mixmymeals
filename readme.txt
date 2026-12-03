@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.21.2
+Stable tag: 4.21.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,13 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.21.3 =
+
+Fixed:
+* A meal's energy chip in the hero reads the meal's own figures, scaled to its
+  servings like its nutrition table, instead of the recipe as written. Both
+  now show the same kcal per serving (before: 486 in the hero, 488 below).
 
 = 4.21.2 =
 

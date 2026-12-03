@@ -208,6 +208,56 @@ try {
 	$ing->set_cooking_factor( 2.5 );
 	$r->set_steps( $r->get_steps() );
 
+	/*
+	 * Kopf-Chip der Mahlzeit = Energie ihrer Tabelle: beide aus den auf die
+	 * Portionen der Mahlzeit skalierten, auf Einheiten gerundeten Mengen —
+	 * nicht das Rezept wie geschrieben (bis 4.21.2: 486 im Kopf, 488 in der Tabelle).
+	 */
+	echo "\n=== 3b. Kopf-Chip der Mahlzeit ===\n";
+
+	$oil = mmm_cf_post( array( 'post_type' => 'mmm_ingredient', 'post_title' => 'ZZ Öl' ) );
+	( new Mixmymeals_Ingredient( $oil ) )->set_nutrition( array( 'calories_100' => 900, 'fat' => 100 ) );
+	$spoon = mmm_cf_post( array( 'post_type' => 'mmm_ingr_unit', 'post_title' => 'EL', 'post_parent' => $oil ) );
+	update_post_meta( $spoon, '_mmm_ingr_unit_weight', 10 );
+	update_post_meta( $spoon, '_mmm_unit_divisor', 1 );
+
+	$recipe4 = mmm_cf_post( array( 'post_type' => 'mmm_recipe', 'post_title' => 'ZZ Ölsauce' ) );
+	update_post_meta( $recipe4, '_mmm_servings', 4 );
+	$r4 = new Mixmymeals_Recipe( $recipe4 );
+	$r4->set_steps(
+		array(
+			array(
+				'title'       => 'S',
+				'description' => 'x',
+				'ingredients' => array(
+					array( 'id' => $oil, 'amount' => 3, 'amount_id' => $spoon ),
+					array( 'id' => $sauce, 'amount' => 400, 'amount_id' => 0 ),
+				),
+			),
+		)
+	);
+
+	$meal3 = mmm_cf_post( array( 'post_type' => 'mmm_meal', 'post_title' => 'ZZ Mahlzeit 3', 'post_parent' => $plan ) );
+	$m3    = new Mixmymeals_Meal( $meal3 );
+	$m3->set_recipe_id( $recipe4 );
+	$m3->set_servings( 3 );
+	$m3->set_day( 1 );
+
+	// Rezept: (30 g Öl × 9 + 400 g × 0,5) ÷ 4 = 117,5. Mahlzeit: 3 × ¾ EL = 2,25 → 2 EL,
+	// (20 g × 9 + 300 g × 0,5) ÷ 3 = 110.
+	mmm_cf_assert( 118 === (int) round( $r4->calculate_nutrition_per_serving()['calories'] ), 'Rezept wie geschrieben: 118 kcal' );
+
+	$GLOBALS['post'] = get_post( $meal3 ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- hero and table read the current post.
+	setup_postdata( $GLOBALS['post'] );
+	$hero  = ( new Mixmymeals_Shortcodes() )->mmm_meal_hero_callback();
+	$table = do_shortcode( '[mmm_meal_nutrition_table_for_a_single_meal]' );
+	wp_reset_postdata();
+
+	$chip_110 = Mixmymeals_Shortcodes::chip_text( 'energy', array( 'kcal' => number_format_i18n( 110 ) ) );
+	$chip_118 = Mixmymeals_Shortcodes::chip_text( 'energy', array( 'kcal' => number_format_i18n( 118 ) ) );
+	mmm_cf_assert( false !== strpos( $hero, $chip_110 ) && false === strpos( $hero, $chip_118 ), 'Kopf-Chip: 110 kcal der Mahlzeit, nicht 118 des Rezepts' );
+	mmm_cf_assert( 1 === preg_match( '/>\s*110 kcal\s*</u', $table ), 'Tabelle der Mahlzeit: dieselben 110 kcal pro Portion' );
+
 	echo "\n=== 4. Bulk und Lückenliste ===\n";
 
 	$res = mmm_cf_call( 'POST', '/bulk-update', array( 'items' => array(
