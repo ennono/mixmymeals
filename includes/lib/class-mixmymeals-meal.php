@@ -43,6 +43,15 @@ class Mixmymeals_Meal {
 	 */
 	const META_EATER_PORTIONS = '_mmm_eater_portions';
 
+	/**
+	 * Query parameter of the meal page: the servings this one page shows,
+	 * as a count. Unlike ?mmm_persons_to_add it is no difference to the
+	 * plan — nothing else follows it (shopping list, Bring!, plan page) —
+	 * and it knows no floor from the plan's eaters: one serving is the
+	 * least. Nothing is written.
+	 */
+	const SERVINGS_QUERY_VAR = 'mmm_servings';
+
 	/** Option guarding the one-off move of `note` meta into the text. */
 	const TEXT_MIGRATION_OPTION  = 'mixmymeals_meal_text_version';
 	const TEXT_MIGRATION_VERSION = '1';
@@ -367,9 +376,11 @@ class Mixmymeals_Meal {
 	}
 
 	/**
-	 * The servings the meal page shows: the stored ones, or — under
-	 * ?mmm_persons_to_add, carried over from the plan page — those of the same meal in
-	 * the plan with that difference applied.
+	 * The servings the meal page shows: its own count under ?mmm_servings
+	 * (requested_own_servings(), this page only, below the eaters too),
+	 * else the stored ones, or — under ?mmm_persons_to_add, carried over
+	 * from the plan page — those of the same meal in the plan with that
+	 * difference applied.
 	 *
 	 * Asks the plan rather than adding the number itself, because the rule
 	 * (at least one, the cap on additions, which values are valid on which
@@ -381,6 +392,21 @@ class Mixmymeals_Meal {
 	 */
 	public function get_shown_servings(): int {
 
+		$own = $this->requested_own_servings();
+
+		return null !== $own ? $own : $this->get_planned_shown_servings();
+	}
+
+	/**
+	 * The servings the plan gives this meal on the current request: the
+	 * stored ones, or under ?mmm_persons_to_add those of the plan with that
+	 * difference. What the meal page shows when it has no count of its own
+	 * (?mmm_servings), and where its field returns to.
+	 *
+	 * @return int
+	 */
+	public function get_planned_shown_servings(): int {
+
 		$plan_id = (int) $this->get_parent_plan_id();
 
 		if ( $plan_id <= 0 || ! Mixmymeals_Meal_Plan::has_servings_param() ) {
@@ -388,6 +414,50 @@ class Mixmymeals_Meal {
 		}
 
 		return $this->servings_with_offset( ( new Mixmymeals_Meal_Plan( $plan_id ) )->requested_servings_offset() );
+	}
+
+	/**
+	 * The count ?mmm_servings asks this meal's page to show, null when there
+	 * is none or it is invalid.
+	 *
+	 * The one reader of the parameter. Digits only, 1 to
+	 * Mixmymeals_Meal_Plan::SERVINGS_MEAL_MAX (or the meal's own servings
+	 * where those are higher). Applies only to the meal whose page this is:
+	 * on any other single page it is ignored, so a stray parameter on a
+	 * plan page does not reach the plan's meal cards.
+	 *
+	 * @return int|null
+	 */
+	public function requested_own_servings(): ?int {
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only view parameter, digits only.
+		$raw = isset( $_GET[ self::SERVINGS_QUERY_VAR ] ) ? wp_unslash( $_GET[ self::SERVINGS_QUERY_VAR ] ) : '';
+
+		if ( ! is_string( $raw ) || ! preg_match( '/^\d{1,3}$/', trim( $raw ) ) ) {
+			return null;
+		}
+
+		if ( is_singular() && (int) get_queried_object_id() !== $this->post_id ) {
+			return null;
+		}
+
+		$count = (int) trim( $raw );
+
+		if ( $count < 1 || $count > $this->own_servings_max() ) {
+			return null;
+		}
+
+		return $count;
+	}
+
+	/**
+	 * The most servings ?mmm_servings may ask for on this meal's page.
+	 *
+	 * @return int
+	 */
+	public function own_servings_max(): int {
+
+		return max( Mixmymeals_Meal_Plan::SERVINGS_MEAL_MAX, $this->get_servings() );
 	}
 
 	/**

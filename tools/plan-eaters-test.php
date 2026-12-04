@@ -710,6 +710,35 @@ try {
 	$saved = (string) $reflect->invoke( $shortcodes, $pp, 'p2' );
 	$ok( 'planner table = plan page table for person 2, byte for byte', '' !== $saved && $saved === ( $json['data']['table'] ?? null ) );
 
+	// The row under the day is everybody's: a span from the one who eats
+	// least to the one who eats most, whichever person the switch shows.
+	$day_cal = array_map(
+		static fn( $id ) => (float) ( $pp->for_eater( $id )->calc_day_ratings()[1]['figures']['calories'] ?? 0.0 ),
+		array( 'p1', 'p2' )
+	);
+	$span    = Mixmymeals_Meal_Plan::format_nutrition_range( 'calories', min( $day_cal ), max( $day_cal ) );
+	$row_p1  = (string) ( $ajax( 'mmm_planner_nutrition', array( 'eater' => 'p1' ) )['data']['days'][1] ?? '' );
+	$ok( 'the people eat differently on day 1', Mixmymeals_Meal_Plan::format_nutrition_value( 'calories', $day_cal[0] ) !== Mixmymeals_Meal_Plan::format_nutrition_value( 'calories', $day_cal[1] ) );
+	$ok( 'day total: a span of both, "' . $span . '"', false !== strpos( $span, '–' ) && false !== strpos( (string) ( $json['data']['days'][1] ?? '' ), esc_html( $span ) ) );
+	$ok( 'day total: the same whoever the switch shows', ( $json['data']['days'][1] ?? null ) === $row_p1 );
+	$ok( 'day total: one figure where both eat alike', Mixmymeals_Meal_Plan::format_nutrition_value( 'salt', 1.234 ) === Mixmymeals_Meal_Plan::format_nutrition_range( 'salt', 1.231, 1.234 ) );
+
+	$render_day = new ReflectionMethod( Mixmymeals_Shortcodes::class, 'render_planner_day_nutrition' );
+	$render_day->setAccessible( true );
+	$fake = array(
+		1 => array(
+			'min'     => array( 'calories' => 1800.0 ),
+			'max'     => array( 'calories' => 2700.0 ),
+			'ratings' => array(
+				'calories' => array( 'over' => array( Mixmymeals_Meal_Plan::eater_label( 2 ) ) ),
+				'salt'     => array( 'over' => array() ),
+			),
+		),
+	);
+	$row  = (string) $render_day->invoke( $shortcodes, $fake, 1 );
+	$ok( 'a rating for some names them', 1 === preg_match( '/data-key="calories">.*mmm-day-rating--over.*mmm-day-rating__who">\(' . preg_quote( Mixmymeals_Meal_Plan::eater_label( 2 ), '/' ) . '\)/U', $row ) );
+	$ok( 'a rating for all names nobody', 1 === preg_match( '/data-key="salt">[^\n]*mmm-day-rating--over" data-rating="over">[^<]*<\/span><\/li>/U', $row ) );
+
 	$_POST = array( 'index' => 0, 'portions' => wp_slash( wp_json_encode( array( 'p2' => '2', 'zz' => '1' ) ) ) );
 	$ajax( 'mmm_update_cart_item', $_POST );
 	$ok( 'the planner writes an item\'s portions, unknown people dropped', array( 'p2' => 2.0 ) === ( ( new Mixmymeals_Cart() )->get_items()[0]['portions'] ?? null ) );

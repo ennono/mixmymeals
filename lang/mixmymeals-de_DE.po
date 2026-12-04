@@ -7232,6 +7232,13 @@ msgctxt "day rating"
 msgid "too little"
 msgstr "zu wenig"
 
+#. translators: %s: the people a day rating holds for, "Person 2 and Person 3".
+#: includes/lib/class-mixmymeals-shortcodes.php
+#, php-format
+msgctxt "day rating for some people"
+msgid "(%s)"
+msgstr "(%s)"
+
 #: includes/lib/class-mixmymeals-meal-plan.php
 #, php-format
 msgctxt "day rating limit"
@@ -7861,6 +7868,13 @@ msgstr "Eine Portion weniger"
 
 msgid "One serving more"
 msgstr "Eine Portion mehr"
+
+#. translators: %s: number of servings the plan gives this meal.
+#, php-format
+msgid "As in the plan: %s serving"
+msgid_plural "As in the plan: %s servings"
+msgstr[0] "Wie im Plan: %s Portion"
+msgstr[1] "Wie im Plan: %s Portionen"
 
 msgid "For %s serving"
 msgid_plural "For %s servings"

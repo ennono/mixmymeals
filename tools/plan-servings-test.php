@@ -515,24 +515,53 @@ try {
 	};
 	$html = $meal_html();
 	$ok( 'a meal page has a servings field with its own count', false !== strpos( $html, 'mmm-plan-servings--meal' ) && false !== strpos( $html, '<output class="mmm-plan-servings__value">3</output>' ) );
-	$ok( 'its + leads to +1 on the meal page', false !== strpos( $html, 'mmm_persons_to_add=1#mmm-meal-servings-' . $meal_id ) );
-	$ok( 'its − leads to −1', false !== strpos( $html, 'mmm_persons_to_add=-1#mmm-meal-servings-' . $meal_id ) );
+	$ok( 'its + asks this page for 4 servings', false !== strpos( $html, 'mmm_servings=4#mmm-meal-servings-' . $meal_id ) );
+	$ok( 'its − for 2', false !== strpos( $html, 'mmm_servings=2#mmm-meal-servings-' . $meal_id ) );
+	$ok( 'neither touches the plan\'s difference', false === strpos( $html, 'mmm_persons_to_add' ) );
+	$ok( 'no way back while the page shows the plan\'s count', false === strpos( $html, 'mmm-plan-servings__reset' ) );
 	$ok( 'the meal answers each step through the plan', 5 === ( new Mixmymeals_Meal( $meal_id ) )->servings_with_offset( 2 ) && 1 === ( new Mixmymeals_Meal( $meal_id ) )->servings_with_offset( -9 ) );
 
-	$_GET[ Mixmymeals_Meal_Plan::SERVINGS_QUERY_VAR ] = '-5';
+	// ?mmm_servings: this page only, below the eaters too.
+	$mmm_eaters_before = $mixed->get_eaters();
+	$mixed->set_eaters( array( array( 'portions' => 1 ), array( 'portions' => 1 ), array( 'portions' => 1 ) ) );
+	$ok( 'with three people the meal stores 3 and cannot go lower through the plan', 3 === ( new Mixmymeals_Meal( $meal_id ) )->get_servings() && 3 === ( new Mixmymeals_Meal( $meal_id ) )->servings_with_offset( -2 ) );
+	$_GET[ Mixmymeals_Meal::SERVINGS_QUERY_VAR ] = '1';
+	$meal = new Mixmymeals_Meal( $meal_id );
+	$ok( '?mmm_servings=1 shows one serving all the same', 1 === $meal->get_shown_servings() && 3 === $meal->get_planned_shown_servings() );
 	$html = $meal_html();
-	$ok( 'at one serving the field shows 1', false !== strpos( $html, '<output class="mmm-plan-servings__value">1</output>' ) );
-	$ok( 'and offers no − that changes nothing', false !== strpos( $html, 'mmm-plan-servings__step--down is-disabled' ) );
-	$ok( 'its + is the difference that gives 2 (−1), not −4', false !== strpos( $html, 'mmm_persons_to_add=-1#' ) && false === strpos( $html, 'mmm_persons_to_add=-4' ) );
+	$ok( 'the field shows 1', false !== strpos( $html, '<output class="mmm-plan-servings__value">1</output>' ) );
+	$ok( 'its − is disabled at one', false !== strpos( $html, 'mmm-plan-servings__step--down is-disabled' ) );
+	$ok( 'its + asks for 2', false !== strpos( $html, 'mmm_servings=2#' ) );
+	$ok( 'a link leads back to the plan\'s 3', false !== strpos( $html, 'mmm-plan-servings__reset' ) && false !== strpos( $html, '3' ) );
+	$ok( 'the ingredient list is scaled to one serving', $html !== $shortcodes->mmm_meal_ingredients_callback( array( 'meal_id' => $meal_id, 'servings_control' => '0' ) ) );
+	$ok( 'nothing was written', 3 === ( new Mixmymeals_Meal( $meal_id ) )->get_servings() );
+	$ok( 'the plan\'s shopping list does not follow it', serialize( $mixed->calc_shopping_list() ) === serialize( ( new Mixmymeals_Meal_Plan( $mixed_id ) )->calc_shopping_list() ) );
+
+	$_GET[ Mixmymeals_Meal::SERVINGS_QUERY_VAR ] = '2';
+	$ok( 'a step back onto the plan\'s count drops the parameter', false !== strpos( $meal_html(), 'href="' . esc_url( get_permalink( $meal_id ) ) . '#mmm-meal-servings-' ) );
+	foreach ( array( '0', '-1', 'zwei', '999' ) as $bad ) {
+		$_GET[ Mixmymeals_Meal::SERVINGS_QUERY_VAR ] = $bad;
+		$ok( "an invalid ?mmm_servings=$bad shows the plan's count", 3 === ( new Mixmymeals_Meal( $meal_id ) )->get_shown_servings() );
+	}
+
+	// With the plan's difference: the field starts there and keeps it.
+	$_GET[ Mixmymeals_Meal_Plan::SERVINGS_QUERY_VAR ] = '2';
+	$_GET[ Mixmymeals_Meal::SERVINGS_QUERY_VAR ]      = '2';
+	$html = $meal_html();
+	$ok( 'under +2 the plan gives 5, the page shows 2', 5 === ( new Mixmymeals_Meal( $meal_id ) )->get_planned_shown_servings() && false !== strpos( $html, '<output class="mmm-plan-servings__value">2</output>' ) );
+	$ok( 'its links keep the plan\'s difference', false !== strpos( $html, 'mmm_persons_to_add=2' ) && false !== strpos( $html, 'mmm_servings=3' ) );
+	unset( $_GET[ Mixmymeals_Meal::SERVINGS_QUERY_VAR ], $_GET[ Mixmymeals_Meal_Plan::SERVINGS_QUERY_VAR ] );
+	$mixed->set_eaters( $mmm_eaters_before );
 
 	$_GET[ Mixmymeals_Meal_Plan::SERVINGS_QUERY_VAR ] = '1';
 	$html = $meal_html();
-	$ok( 'under +1 the field shows 4 and − returns to the plain address', false !== strpos( $html, '<output class="mmm-plan-servings__value">4</output>' ) && false === strpos( $html, 'mmm_persons_to_add=0' ) );
+	$ok( 'under +1 the field shows 4 and asks this page for 3 or 5', false !== strpos( $html, '<output class="mmm-plan-servings__value">4</output>' ) && false !== strpos( $html, 'mmm_servings=3' ) && false !== strpos( $html, 'mmm_servings=5' ) );
 	$ok( 'and the list is scaled with it', false !== strpos( $html, 'mmm-ingredient' ) );
-
-	$_GET[ Mixmymeals_Meal_Plan::SERVINGS_QUERY_VAR ] = '20';
-	$ok( 'at the plan\'s upper bound + is disabled', false !== strpos( $meal_html(), 'mmm-plan-servings__step--up is-disabled' ) );
 	unset( $_GET[ Mixmymeals_Meal_Plan::SERVINGS_QUERY_VAR ] );
+
+	$_GET[ Mixmymeals_Meal::SERVINGS_QUERY_VAR ] = (string) Mixmymeals_Meal_Plan::SERVINGS_MEAL_MAX;
+	$ok( 'at the upper bound + is disabled', false !== strpos( $meal_html(), 'mmm-plan-servings__step--up is-disabled' ) );
+	unset( $_GET[ Mixmymeals_Meal::SERVINGS_QUERY_VAR ] );
 
 	$ok( 'servings_control="0" leaves the list alone', false === strpos( $shortcodes->mmm_meal_ingredients_callback( array( 'meal_id' => $meal_id, 'servings_control' => '0' ) ), 'mmm-plan-servings' ) );
 	wp_update_post( array( 'ID' => $mixed_id, 'post_status' => 'draft' ) );
@@ -545,7 +574,7 @@ try {
 	$ok( 'and no day labels on its rail', false === strpos( $shortcodes->mmm_meals_in_a_single_meal_plan_callback( array( 'meal_plan_id' => $tins_id ) ), 'mmm-rail-day__servings' ) );
 
 } finally {
-	unset( $_GET[ Mixmymeals_Meal_Plan::SERVINGS_QUERY_VAR ] );
+	unset( $_GET[ Mixmymeals_Meal_Plan::SERVINGS_QUERY_VAR ], $_GET[ Mixmymeals_Meal::SERVINGS_QUERY_VAR ] );
 	foreach ( $trash as $id ) {
 		foreach ( get_children( array( 'post_parent' => $id, 'post_type' => 'mmm_meal', 'post_status' => 'any' ) ) as $child ) {
 			wp_delete_post( $child->ID, true );

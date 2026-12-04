@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.21.4
+Stable tag: 4.22.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,21 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.22.0 =
+
+Added:
+* A meal page's servings field sets the servings of that page only
+  (?mmm_servings), also below what the plan's people eat, down to one. The
+  shopping list, Bring! and the plan page keep the plan's amounts; nothing is
+  saved. While the page shows its own number, "As in the plan: 4 servings"
+  leads back. A difference brought from the plan page is kept.
+
+Changed:
+* The planner's day total no longer shows only the person chosen above the
+  figures. Where the people eat differently it is a span from the one who eats
+  least to the one who eats most ("1,800–2,700 kcal"), and a rating that does
+  not hold for everybody names whom it holds for ("too much (Person 2)").
 
 = 4.21.4 =
 

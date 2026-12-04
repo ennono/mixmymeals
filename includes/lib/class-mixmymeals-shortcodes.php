@@ -3201,10 +3201,11 @@ class Mixmymeals_Shortcodes {
 	 * One day rating, as plain markup in the traffic light's shape: the word,
 	 * and the verdict as a modifier for the theme.
 	 *
-	 * @param string $verdict over, under or ''.
+	 * @param string   $verdict over, under or ''.
+	 * @param string[] $who     The people it holds for, where not everybody.
 	 * @return string '' for none.
 	 */
-	private function day_rating_markup( string $verdict ): string {
+	private function day_rating_markup( string $verdict, array $who = array() ): string {
 
 		$label = Mixmymeals_Meal_Plan::day_rating_label( $verdict );
 
@@ -3212,10 +3213,23 @@ class Mixmymeals_Shortcodes {
 			return '';
 		}
 
+		$whom = '';
+
+		if ( $who ) {
+			$whom = ' <span class="mmm-day-rating__who">' . esc_html(
+				sprintf(
+					/* translators: %s: the people a day rating holds for, "Person 2 and Person 3". */
+					_x( '(%s)', 'day rating for some people', 'mixmymeals' ),
+					wp_sprintf( '%l', array_map( 'strval', $who ) )
+				)
+			) . '</span>';
+		}
+
 		return sprintf(
-			'<span class="mmm-day-rating mmm-day-rating--%1$s" data-rating="%1$s">%2$s</span>',
+			'<span class="mmm-day-rating mmm-day-rating--%1$s" data-rating="%1$s">%2$s%3$s</span>',
 			esc_attr( $verdict ),
-			esc_html( $label )
+			esc_html( $label ),
+			$whom
 		);
 	}
 
@@ -5683,10 +5697,9 @@ class Mixmymeals_Shortcodes {
 			$days_with_items[ intval( $item['day'] ?? 0 ) ] = true;
 		}
 
-		// The cart as a plan, for the figures under each day — the first
-		// person's where the planner lists several, as the box above starts.
-		$mmm_first_eater = (string) ( $mmm_cart_plan->eater_ids()[0] ?? '' );
-		$mmm_day_ratings = $this->planner_day_ratings( $mmm_cart_plan, $mmm_first_eater );
+		// The cart as a plan, for the figures under each day — everybody's,
+		// as a span where they eat differently.
+		$mmm_day_ratings = $this->planner_day_ratings( $mmm_cart_plan );
 
 		// …and for the preparation due on each weekday.
 		$mmm_prep = $this->planner_prep_notes( $items );
@@ -6961,18 +6974,19 @@ class Mixmymeals_Shortcodes {
 	 * (render_servings_control()) for one meal, with its markup and classes,
 	 * so it reads and looks the same.
 	 *
-	 * It writes the same ?mmm_persons_to_add the plan page does: a difference
-	 * applied to the plan, of which this page shows its own meal
-	 * (Mixmymeals_Meal::servings_with_offset()). That keeps one parameter
-	 * with one meaning — the link back to the plan carries it, and the plan
-	 * then shows its list for the servings chosen here. The field states
-	 * the meal's count ("For − 5 + servings"), and each step is the
-	 * difference that actually produces the next count, so − stops where
-	 * the meal's eaters stop it, not one click later.
+	 * It writes ?mmm_servings (Mixmymeals_Meal::SERVINGS_QUERY_VAR): a count
+	 * for this page only. The shopping list, Bring! and the plan page do not
+	 * follow it, and it may go below what the plan's eaters eat — down to
+	 * one serving, up to own_servings_max(). A ?mmm_persons_to_add the
+	 * reader brought from the plan page stays on the address: it is what the
+	 * field starts from (get_planned_shown_servings()) and what the link
+	 * back to the plan carries. A step that lands on that count drops
+	 * ?mmm_servings again, and while the page shows its own count a link
+	 * "As in the plan: 4 servings" leads back.
 	 *
 	 * − and + are links that reload the page: on a meal page the amount
-	 * changes the ingredients, the steps, the nutrition table and the
-	 * calculator alike, and all of them are rendered from it on the server.
+	 * changes the ingredients, the steps and the calculator alike, and all
+	 * of them are rendered from it on the server.
 	 *
 	 * @param Mixmymeals_Meal $meal The meal.
 	 * @return string '' for a meal without a published plan.
@@ -6986,22 +7000,26 @@ class Mixmymeals_Shortcodes {
 			return '';
 		}
 
-		$plan   = new Mixmymeals_Meal_Plan( $plan_id );
-		$stored = $meal->get_servings();
-		$shown  = $meal->get_shown_servings();
-		$page   = (string) get_permalink( $meal_id );
-		$anchor = 'mmm-meal-servings-' . $meal_id;
+		$plan    = new Mixmymeals_Meal_Plan( $plan_id );
+		$planned = $meal->get_planned_shown_servings();
+		$shown   = $meal->get_shown_servings();
+		$max     = $meal->own_servings_max();
+		$anchor  = 'mmm-meal-servings-' . $meal_id;
+		// The page's address with the plan's difference kept and no count of its own.
+		$page = $plan->add_servings_arg( (string) get_permalink( $meal_id ), $plan->requested_servings_offset() );
 
-		$step = static function ( int $to, string $dir ) use ( $meal, $plan, $stored, $page, $anchor ): string {
+		$url = static function ( int $to ) use ( $page, $planned, $anchor ): string {
+			$base = $to === $planned ? $page : add_query_arg( Mixmymeals_Meal::SERVINGS_QUERY_VAR, $to, $page );
 
-			$class  = 'mmm-plan-servings__step mmm-plan-servings__step--' . $dir;
-			$glyph  = 'down' === $dir ? "\u{2212}" : '+';
-			$offset = $to - $stored;
+			return $base . '#' . $anchor;
+		};
 
-			// Offered only where the plan accepts the difference and it
-			// really gives this count — a floor or the cap would otherwise
-			// make a step that changes nothing.
-			if ( $to < 1 || null === $plan->parse_servings_value( (string) $offset ) || $meal->servings_with_offset( $offset ) !== $to ) {
+		$step = static function ( int $to, string $dir ) use ( $max, $url ): string {
+
+			$class = 'mmm-plan-servings__step mmm-plan-servings__step--' . $dir;
+			$glyph = 'down' === $dir ? "\u{2212}" : '+';
+
+			if ( $to < 1 || $to > $max ) {
 				return '<span class="' . esc_attr( $class ) . ' is-disabled" aria-hidden="true">' . esc_html( $glyph ) . '</span>';
 			}
 
@@ -7010,7 +7028,7 @@ class Mixmymeals_Shortcodes {
 				: __( 'One serving more', 'mixmymeals' );
 
 			return '<a class="' . esc_attr( $class ) . '" rel="nofollow"'
-				. ' href="' . esc_url( $plan->add_servings_arg( $page, $offset ) . '#' . $anchor ) . '"'
+				. ' href="' . esc_url( $url( $to ) ) . '"'
 				. ' aria-label="' . esc_attr( $label ) . '">' . esc_html( $glyph ) . '</a>';
 		};
 
@@ -7025,9 +7043,17 @@ class Mixmymeals_Shortcodes {
 			. '<span class="mmm-plan-servings__controls" role="group" aria-label="' . esc_attr__( 'Number of servings', 'mixmymeals' ) . '">' . $controls . '</span>'
 			. ( isset( $parts[1] ) && '' !== trim( $parts[1] ) ? '<span class="mmm-plan-servings__text">' . esc_html( trim( $parts[1] ) ) . '</span>' : '' );
 
+		$reset = '';
+		if ( $shown !== $planned ) {
+			/* translators: %s: number of servings the plan gives this meal. */
+			$text  = sprintf( _n( 'As in the plan: %s serving', 'As in the plan: %s servings', $planned, 'mixmymeals' ), number_format_i18n( $planned ) );
+			$reset = '<a class="mmm-plan-servings__reset" rel="nofollow" href="' . esc_url( $url( $planned ) ) . '">' . esc_html( $text ) . '</a>';
+		}
+
 		return '<div class="mmm-plan-servings mmm-plan-servings--uniform mmm-plan-servings--meal"'
-			. ' id="' . esc_attr( $anchor ) . '" data-offset="' . esc_attr( (string) ( $shown - $stored ) ) . '">'
+			. ' id="' . esc_attr( $anchor ) . '" data-offset="' . esc_attr( (string) ( $shown - $meal->get_servings() ) ) . '">'
 			. '<span class="mmm-plan-servings__line">' . $line . '</span>'
+			. $reset
 			. '</div>';
 	}
 
@@ -10585,11 +10611,12 @@ class Mixmymeals_Shortcodes {
 		$plan  = $cart->as_plan();
 
 		// Whose figures: the person chosen in the switch, the first one for
-		// anything else. The shopping list and the notes are everybody's.
+		// anything else. The rows under the days, the shopping list and the
+		// notes are everybody's.
 		$eater = $plan->resolve_eater( isset( $_POST['eater'] ) ? sanitize_key( wp_unslash( $_POST['eater'] ) ) : '' );
 
 		$days    = array();
-		$ratings = $this->planner_day_ratings( $plan, $eater );
+		$ratings = $this->planner_day_ratings( $plan );
 
 		foreach ( range( 1, 7 ) as $day ) {
 			$days[ $day ] = $this->render_planner_day_nutrition( $ratings, $day );
@@ -10814,8 +10841,13 @@ class Mixmymeals_Shortcodes {
 	 * (Mixmymeals_Meal_Plan::calc_day_ratings()), which is where a single
 	 * salty day shows that the plan's average hides.
 	 *
-	 * @param array $ratings From Mixmymeals_Meal_Plan::calc_day_ratings(),
-	 *                       computed once for all seven days.
+	 * With several people who eat differently the figure is a span from the
+	 * one who eats least to the one who eats most ("1.800–2.700 kcal"), never
+	 * one person's figure: the row stands under the day, not under the person
+	 * chosen above. A rating that does not hold for everybody who eats that
+	 * day names whom it holds for ("too much (Person 2)").
+	 *
+	 * @param array $ratings From planner_day_ratings(), all seven days.
 	 * @param int   $day     Weekday, 1-7.
 	 * @return string '' for a day without meals.
 	 */
@@ -10831,15 +10863,31 @@ class Mixmymeals_Shortcodes {
 
 		foreach ( Mixmymeals_Meal_Plan::nutrition_labels() as $key => $label ) {
 
-			$verdict = (string) ( $info['ratings'][ $key ] ?? '' );
+			$min   = (float) ( $info['min'][ $key ] ?? 0.0 );
+			$max   = (float) ( $info['max'][ $key ] ?? 0.0 );
+			$value = Mixmymeals_Meal_Plan::format_nutrition_range( $key, $min, $max );
+			$range = Mixmymeals_Meal_Plan::format_nutrition_value( $key, $max ) !== $value;
+
+			$classes = $range ? ' mmm-plan-day-nutrition__item--range' : '';
+			$marks   = '';
+
+			foreach ( (array) ( $info['ratings'][ $key ] ?? array() ) as $verdict => $who ) {
+
+				$mark = $this->day_rating_markup( (string) $verdict, (array) $who );
+
+				if ( '' !== $mark ) {
+					$classes .= ' mmm-plan-day-nutrition__item--' . sanitize_html_class( (string) $verdict );
+					$marks   .= ' ' . $mark;
+				}
+			}
 
 			$items .= sprintf(
 				'<li class="mmm-plan-day-nutrition__item%1$s" data-key="%2$s"><span class="mmm-plan-day-nutrition__label">%3$s</span> <span class="mmm-plan-day-nutrition__value">%4$s</span>%5$s</li>',
-				'' === $verdict ? '' : ' mmm-plan-day-nutrition__item--' . esc_attr( $verdict ),
+				esc_attr( $classes ),
 				esc_attr( $key ),
 				esc_html( Mixmymeals_Ingredient::nutrition_label( $key ) ),
-				esc_html( Mixmymeals_Meal_Plan::format_nutrition_value( $key, (float) ( $info['figures'][ $key ] ?? 0.0 ) ) ),
-				'' === $verdict ? '' : ' ' . $this->day_rating_markup( $verdict )
+				esc_html( $value ),
+				$marks
 			);
 		}
 
@@ -10877,21 +10925,72 @@ class Mixmymeals_Shortcodes {
 	}
 
 	/**
-	 * The day ratings (calc_day_ratings()) of one person of the planner, with their profile in
-	 * force: the row under each day of the builder is what that person eats.
+	 * The day rows of the planner for everybody in it: per weekday the
+	 * lowest and highest figure among the people who eat that day, and per
+	 * figure each verdict with the people it holds for — an empty list where
+	 * it holds for all of them. Each person is rated by
+	 * Mixmymeals_Meal_Plan::calc_day_ratings() on for_eater(), with their own
+	 * profile in force; nothing is computed here but min and max.
 	 *
-	 * @param Mixmymeals_Meal_Plan $plan  The planner as a plan.
-	 * @param string               $eater Eater id.
-	 * @return array
+	 * A planner of one person (also one at other portions) gives that
+	 * person's figures with min = max, as before.
+	 *
+	 * @param Mixmymeals_Meal_Plan $plan The planner as a plan.
+	 * @return array<int, array{min:array<string,float>, max:array<string,float>, ratings:array<string,array<string,string[]>>}>
 	 */
-	private function planner_day_ratings( Mixmymeals_Meal_Plan $plan, string $eater ): array {
+	private function planner_day_ratings( Mixmymeals_Meal_Plan $plan ): array {
 
-		$eater = $plan->resolve_eater( $eater );
+		$people = array();
 
-		return Mixmymeals_Meal_Plan::with_reference_profile(
-			$plan->eater_profile( $eater ),
-			static fn() => $plan->for_eater( $eater )->calc_day_ratings()
-		);
+		foreach ( $plan->get_eaters() as $person ) {
+			$people[ $person['label'] ] = Mixmymeals_Meal_Plan::with_reference_profile(
+				$person['profile'],
+				static fn() => $plan->for_eater( $person['id'] )->calc_day_ratings()
+			);
+		}
+
+		$out = array();
+
+		foreach ( $people as $label => $days ) {
+			foreach ( $days as $day => $info ) {
+
+				$row = $out[ $day ] ?? array(
+					'min'     => array(),
+					'max'     => array(),
+					'eaters'  => array(),
+					'ratings' => array(),
+				);
+
+				$row['eaters'][] = $label;
+
+				foreach ( (array) $info['figures'] as $key => $value ) {
+					$row['min'][ $key ] = isset( $row['min'][ $key ] ) ? min( $row['min'][ $key ], (float) $value ) : (float) $value;
+					$row['max'][ $key ] = isset( $row['max'][ $key ] ) ? max( $row['max'][ $key ], (float) $value ) : (float) $value;
+				}
+
+				foreach ( (array) $info['ratings'] as $key => $verdict ) {
+					if ( '' !== (string) $verdict ) {
+						$row['ratings'][ $key ][ (string) $verdict ][] = $label;
+					}
+				}
+
+				$out[ $day ] = $row;
+			}
+		}
+
+		// A verdict everybody of the day shares names nobody.
+		foreach ( $out as $day => $row ) {
+			foreach ( $row['ratings'] as $key => $verdicts ) {
+				foreach ( $verdicts as $verdict => $who ) {
+					if ( count( $who ) === count( $row['eaters'] ) ) {
+						$out[ $day ]['ratings'][ $key ][ $verdict ] = array();
+					}
+				}
+			}
+			unset( $out[ $day ]['eaters'] );
+		}
+
+		return $out;
 	}
 
 	/**

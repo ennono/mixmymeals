@@ -2502,19 +2502,55 @@ class Mixmymeals_Meal_Plan {
 	 */
 	public static function format_nutrition_value( string $key, float $value ): string {
 
+		return self::nutrition_with_unit( $key, self::format_nutrition_number( $key, $value ) );
+	}
+
+	/**
+	 * Two figures as a span with one unit, "1.800–2.700 kcal" — for what
+	 * several people eat on one day. Where both ends print alike it is the
+	 * single figure, exactly as format_nutrition_value() prints it.
+	 *
+	 * @param string $key Nutrition key.
+	 * @param float  $min Lower end.
+	 * @param float  $max Upper end.
+	 * @return string
+	 */
+	public static function format_nutrition_range( string $key, float $min, float $max ): string {
+
+		$low  = self::format_nutrition_number( $key, min( $min, $max ) );
+		$high = self::format_nutrition_number( $key, max( $min, $max ) );
+
+		return self::nutrition_with_unit( $key, $low === $high ? $high : $low . '–' . $high );
+	}
+
+	/**
+	 * A figure's number as printed, without its unit.
+	 *
+	 * @param string $key   Nutrition key.
+	 * @param float  $value Absolute value.
+	 * @return string
+	 */
+	private static function format_nutrition_number( string $key, float $value ): string {
+
+		return number_format_i18n( self::round_nutrition_value( $key, $value ), self::nutrition_decimals( $key ) );
+	}
+
+	/**
+	 * A printed number with its unit: kcal for energy, grams otherwise.
+	 *
+	 * @param string $key    Nutrition key.
+	 * @param string $number Number as printed (or a span of two).
+	 * @return string
+	 */
+	private static function nutrition_with_unit( string $key, string $number ): string {
+
 		if ( 'calories' === $key ) {
-			return sprintf(
-				/* translators: %s: kilocalories. */
-				__( '%s kcal', 'mixmymeals' ),
-				number_format_i18n( self::round_nutrition_value( $key, $value ) )
-			);
+			/* translators: %s: kilocalories. */
+			return sprintf( __( '%s kcal', 'mixmymeals' ), $number );
 		}
 
-		return sprintf(
-			/* translators: %s: an amount in grams. */
-			__( '%s g', 'mixmymeals' ),
-			number_format_i18n( self::round_nutrition_value( $key, $value ), self::nutrition_decimals( $key ) )
-		);
+		/* translators: %s: an amount in grams. */
+		return sprintf( __( '%s g', 'mixmymeals' ), $number );
 	}
 
 	/**
