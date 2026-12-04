@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.24.0
+Stable tag: 4.25.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,29 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.25.2 =
+
+Changed:
+* The notes block under the page ([mmm_nutrition_notes]) also explains the
+  mark of the product comparison ("³ Das Rezept geht von diesem Produkt
+  aus." / "Der Plan …"), in number order with the table's notes, wherever
+  the comparison stands on the page.
+
+= 4.25.1 =
+
+Fixed:
+* Two footnote marks on one heading ("¹,²"): the comma between them stands
+  at the height of the digits (raised with <sup>), not above them; the cell
+  labels of the phone layout use a thin space instead.
+
+= 4.25.0 =
+
+Changed:
+* Footnote marks are superscript numbers (¹, ², ³) instead of asterisks,
+  counted once for the whole page: the notes under the nutrition table and
+  the mark in the product comparison no longer share a sign. The theme's
+  legend under the comparison takes its number from the mark.
 
 = 4.24.0 =
 

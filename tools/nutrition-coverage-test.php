@@ -559,7 +559,7 @@ mmm_nc_assert(
 /*
  * Die Fußnoten der Tabelle (Ampel, Referenzmenge, Garfaktor …) lassen sich
  * mit notes="0" zurückhalten und mit [mmm_nutrition_notes] weiter unten
- * ausgeben — beim Hinweis. Die Sternchen bleiben an der Tabelle, sonst
+ * ausgeben — beim Hinweis. Die Fußnotenzeichen bleiben an der Tabelle, sonst
  * verwiese nichts auf die Fußnote.
  */
 $mmm_nc_inline   = do_shortcode( '[mmm_nutrition_table_for_a_single_ingredient id="' . $disc_ing . '"]' );
@@ -568,7 +568,7 @@ $mmm_nc_notes    = do_shortcode( '[mmm_nutrition_notes]' );
 
 mmm_nc_assert( false !== strpos( $mmm_nc_inline, 'mmm-nutri-note' ), 'ohne Attribut: Fußnoten unter der Tabelle wie bisher' );
 mmm_nc_assert( false === strpos( $mmm_nc_deferred, 'mmm-nutri-note' ), 'notes="0": keine Fußnote unter der Tabelle' );
-mmm_nc_assert( false !== strpos( $mmm_nc_deferred, '*' ), 'notes="0": das Sternchen bleibt am Spaltenkopf' );
+mmm_nc_assert( 1 === preg_match( '/<th[^>]*>[^<]*[¹²³⁴⁵⁶⁷⁸⁹⁰]</u', $mmm_nc_deferred ), 'notes="0": das Fußnotenzeichen bleibt am Spaltenkopf' );
 mmm_nc_assert(
 	0 === strpos( $mmm_nc_notes, '<div class="mmm-nutri-notes" data-nutri-notes>' ),
 	'[mmm_nutrition_notes] druckt sie im eigenen Block'

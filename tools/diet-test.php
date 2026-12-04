@@ -298,6 +298,37 @@ $other = array_values( array_filter( $group['products'], fn( $r ) => ! $r['is_an
 t( 'Differenz zum anderen Produkt', '70',
    (string) (int) round( (float) ( $other[0]['deltas']['calories'] ?? 0 ) ) );
 
+// Fußnotenzeichen (4.25.0): Tabelle und Produktvergleich einer Seite
+// zählen gemeinsam, hochgestellt — keines steht für zwei Hinweise.
+Mixmymeals_Nutrition_Table::reset_note_numbers();
+$mmm_fn_table  = do_shortcode( '[mmm_nutrition_table_for_a_single_recipe post_id="' . $r_ref . '"]' );
+$mmm_fn_impact = do_shortcode( '[mmm_recipe_product_impact id=' . $r_ref . ']' );
+preg_match_all( '/mmm-nutri-note--[a-z]+">\s*([¹²³⁴⁵⁶⁷⁸⁹⁰]+) /u', $mmm_fn_table, $mmm_fn_notes );
+preg_match( '/mmm-product-impact__ref-mark" data-note="(\d+)">([^<]+)</u', $mmm_fn_impact, $mmm_fn_ref );
+t( 'Tabelle: Fußnoten mit hochgestellten Ziffern', '1', (string) (int) ( count( $mmm_fn_notes[1] ) > 0 && '¹' === $mmm_fn_notes[1][0] ) );
+t( 'Produktvergleich: Zeichen ist die nächste Ziffer', Mixmymeals_Nutrition_Table::superscript( count( $mmm_fn_notes[1] ) + 1 ), (string) ( $mmm_fn_ref[2] ?? '' ) );
+// Der Hinweisblock unten erklärt das Zeichen des Produktvergleichs mit,
+// in der Reihenfolge der Ziffern — auch wenn er vor dem Vergleich steht.
+$mmm_fn_block = do_shortcode( '[mmm_nutrition_notes]' );
+t( 'Hinweisblock: Satz zum Produkt mit seiner Ziffer', '1',
+   (string) (int) str_contains( $mmm_fn_block, 'mmm-nutri-note--product">' . ( $mmm_fn_ref[2] ?? 'x' ) . ' Das Rezept geht von diesem Produkt aus.' ) );
+Mixmymeals_Nutrition_Table::reset_note_numbers();
+$mmm_fn_post     = $GLOBALS['post'] ?? null;
+$GLOBALS['post'] = get_post( $r_ref );
+$GLOBALS['wp_query']->queried_object    = $GLOBALS['post'];
+$GLOBALS['wp_query']->queried_object_id = $r_ref;
+$GLOBALS['wp_query']->is_singular       = true;
+$mmm_fn_rp    = new ReflectionProperty( 'Mixmymeals_Shortcodes', 'deferred_notes' );
+$mmm_fn_rp->setAccessible( true );
+$mmm_fn_rp->setValue( null, array() );
+$mmm_fn_first = do_shortcode( '[mmm_nutrition_notes]' );
+t( 'Hinweisblock vor Tabelle und Vergleich: Produkt-Hinweis trotzdem da', '1',
+   (string) (int) str_contains( $mmm_fn_first, 'Das Rezept geht von diesem Produkt aus.' ) );
+$GLOBALS['wp_query']->is_singular = false;
+$GLOBALS['post']                  = $mmm_fn_post;
+$mmm_fn_rp->setValue( null, array() );
+t( 'keine Sternchen mehr', '0', (string) (int) ( str_contains( $mmm_fn_table, '*' ) || str_contains( $mmm_fn_impact, '>*<' ) ) );
+
 // Halb entschiedener Plan: bleibt drin, aber ohne Produktanker — die
 // Differenzen gehen gegen die gewichtete Mischung beider Packungen.
 $mixed   = ( new Mixmymeals_Meal_Plan( $plan3 ) )->calc_product_impact();

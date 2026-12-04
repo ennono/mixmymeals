@@ -188,8 +188,8 @@ try {
 	mmm_es_assert( false !== strpos( $eaten[0]['eaten'], '20 ml' ) && false !== strpos( $eaten[0]['amount'], '200 ml' ), 'mit 20 ml von 200 ml' );
 
 	$table = do_shortcode( '[mmm_nutrition_table_for_a_single_recipe post_id="' . $recipe . '"]' );
-	mmm_es_assert( 1 === preg_match( '/mmm-nutri-note--eaten">\s*\*+ [^<]*T Frittieröl[^<]*20 ml[^<]*200 ml/u', $table ), 'Rezepttabelle: Fußnote nennt Öl, 20 ml von 200 ml' );
-	mmm_es_assert( 1 === preg_match( '/mmm-nutri-table__col--label">[^<]*\*/u', $table ), 'Zeichen an der ersten Spalte' );
+	mmm_es_assert( 1 === preg_match( '/mmm-nutri-note--eaten">\s*[¹²³⁴⁵⁶⁷⁸⁹⁰]+ [^<]*T Frittieröl[^<]*20 ml[^<]*200 ml/u', $table ), 'Rezepttabelle: Fußnote nennt Öl, 20 ml von 200 ml' );
+	mmm_es_assert( 1 === preg_match( '/mmm-nutri-table__col--label">[^<]*[¹²³⁴⁵⁶⁷⁸⁹⁰]</u', $table ), 'Zeichen an der ersten Spalte' );
 
 	$mmm_es_option = get_option( Mixmymeals_Nutrition_Table::OPTION_PREFIX . 'recipe', false );
 	update_option( Mixmymeals_Nutrition_Table::OPTION_PREFIX . 'recipe', Mixmymeals_Nutrition_Table::sanitize( 'recipe', array( 'cooked_note' => '1', 'columns' => array( 'serving' => array( 'show' => '1' ), 'per_100g' => array( 'show' => '1' ) ) ) ) );
@@ -202,6 +202,18 @@ try {
 	} else {
 		update_option( Mixmymeals_Nutrition_Table::OPTION_PREFIX . 'recipe', $mmm_es_option );
 	}
+
+	// Zwei Hinweise an einer Spalte: hochgestellt getrennt, kein Grundlinien-Komma.
+	Mixmymeals_Nutrition_Table::reset_note_numbers();
+	$mmm_es_fn = Mixmymeals_Nutrition_Table::footnotes(
+		array( 'columns' => array( 'per_100g' => 'x' ), 'cooked_note' => true ),
+		array( array( 'name' => 'T', 'factor' => 2.0 ) ),
+		array( 'light' => 'Ampel' )
+	);
+	mmm_es_assert( '¹,²' === ( $mmm_es_fn['marks']['per_100g'] ?? '' ), 'zwei Zeichen an einer Spalte: „¹,²“' );
+	mmm_es_assert( 'x¹<sup class="mmm-nutri-mark-sep">,</sup>²' === Mixmymeals_Nutrition_Table::heading_html( 'x¹,²' ), 'Spaltenkopf: Komma hochgestellt' );
+	mmm_es_assert( "x¹\u{2009}²" === Mixmymeals_Nutrition_Table::heading_attr( 'x¹,²' ), 'data-label: schmales Leerzeichen statt Komma' );
+	mmm_es_assert( 'Pro 100 g, gegart¹' === Mixmymeals_Nutrition_Table::heading_html( 'Pro 100 g, gegart¹' ), 'Komma im Text bleibt unten' );
 
 	$r->set_steps( $steps( 0 ) );
 	$eaten = $r->get_eaten_ingredients();

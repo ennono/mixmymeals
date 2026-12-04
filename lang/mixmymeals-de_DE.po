@@ -8884,3 +8884,11 @@ msgid "Only the part eaten is counted (%s)."
 msgid_plural "Only the parts eaten are counted (%s)."
 msgstr[0] "Gezählt ist nur der verzehrte Teil (%s)."
 msgstr[1] "Gezählt sind nur die verzehrten Teile (%s)."
+
+#: includes/lib/class-mixmymeals-shortcodes.php:14688
+msgid "The plan assumes this product."
+msgstr "Der Plan geht von diesem Produkt aus."
+
+#: includes/lib/class-mixmymeals-shortcodes.php:14740
+msgid "The recipe assumes this product."
+msgstr "Das Rezept geht von diesem Produkt aus."

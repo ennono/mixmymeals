@@ -237,7 +237,7 @@ final class Mixmymeals_Nutrition_Table {
 			 * the default was until 3.62.1 and a stored option may still
 			 * hold) would point at whichever note happens to come first.
 			 */
-			$title = rtrim( rtrim( $title, '*' ) );
+			$title = rtrim( (string) preg_replace( '/[*⁰¹²³⁴⁵⁶⁷⁸⁹,ʼ]+$/u', '', rtrim( $title ) ) );
 
 			$columns[ $key ] = $title;
 		}
@@ -255,10 +255,121 @@ final class Mixmymeals_Nutrition_Table {
 	}
 
 	/**
+	 * Footnote numbers handed out in this request: note key → number.
+	 *
+	 * One count for the whole page (4.25.0), so the notes of a nutrition
+	 * table and the mark of the product comparison below it never carry the
+	 * same sign for two different things. Keyed by what the note says: a
+	 * table rendered twice in one request (deferred notes, Elementor's
+	 * order) gets the same numbers both times.
+	 *
+	 * @var array<string,int>
+	 */
+	private static array $note_numbers = array();
+
+	/**
+	 * Between two marks on one heading ("¹,²"). Unicode has no superscript
+	 * comma: a plain one sits on the baseline, U+02BC sits above the digits.
+	 * So the text carries a plain comma, heading_html() raises it with <sup>
+	 * and heading_attr() swaps it for a thin space where no markup can go.
+	 *
+	 * @var string
+	 */
+	const MARK_SEPARATOR = ',';
+
+	/**
+	 * Pattern of a separator between two marks.
+	 *
+	 * @var string
+	 */
+	const MARK_SEPARATOR_PATTERN = '/(?<=[⁰¹²³⁴⁵⁶⁷⁸⁹]),(?=[⁰¹²³⁴⁵⁶⁷⁸⁹])/u';
+
+	/**
+	 * A heading carrying marks, escaped, for a table cell: the comma between
+	 * two marks raised to their height.
+	 *
+	 * @param string $heading Heading with marks.
+	 * @return string HTML.
+	 */
+	public static function heading_html( string $heading ): string {
+
+		return (string) preg_replace( self::MARK_SEPARATOR_PATTERN, '<sup class="mmm-nutri-mark-sep">,</sup>', esc_html( $heading ) );
+	}
+
+	/**
+	 * A heading carrying marks for an attribute (data-label), unescaped:
+	 * a thin space between two marks instead of a comma on the baseline.
+	 *
+	 * @param string $heading Heading with marks.
+	 * @return string
+	 */
+	public static function heading_attr( string $heading ): string {
+
+		return (string) preg_replace( self::MARK_SEPARATOR_PATTERN, "\u{2009}", $heading );
+	}
+
+	/**
+	 * The page-wide number of a footnote, handed out on first use.
+	 *
+	 * @param string $key What the note is: its kind and text, or a fixed key
+	 *                    such as `product_impact`.
+	 * @return int From 1.
+	 */
+	public static function note_number( string $key ): int {
+
+		if ( ! isset( self::$note_numbers[ $key ] ) ) {
+			self::$note_numbers[ $key ] = count( self::$note_numbers ) + 1;
+		}
+
+		return self::$note_numbers[ $key ];
+	}
+
+	/**
+	 * The mark of a footnote as printed: its number in superscript digits.
+	 *
+	 * @param string $key See note_number().
+	 * @return string E.g. "³".
+	 */
+	public static function note_mark( string $key ): string {
+
+		return self::superscript( self::note_number( $key ) );
+	}
+
+	/**
+	 * A number in Unicode superscript digits ("12" → "¹²").
+	 *
+	 * Characters, not <sup>: the marks go into headings that the phone layout
+	 * repeats from data-label attributes, where markup cannot stand.
+	 *
+	 * @param int $number Number.
+	 * @return string
+	 */
+	public static function superscript( int $number ): string {
+
+		return str_replace(
+			array( '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' ),
+			array( '⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹' ),
+			(string) $number
+		);
+	}
+
+	/**
+	 * Starts the page-wide count again. For a request that renders a page
+	 * part on its own (tests).
+	 *
+	 * @return void
+	 */
+	public static function reset_note_numbers(): void {
+
+		self::$note_numbers = array();
+	}
+
+	/**
 	 * The notes under a table and the marks that tie them to its headings.
 	 *
-	 * Marks are handed out in the order the notes print — "*", "**", … — and
-	 * only to notes that actually print, so whichever switches are on, each
+	 * Marks are superscript numbers from the page-wide count (note_number()),
+	 * handed out in the order the notes print and only to notes that
+	 * actually print, so whichever switches are on, each
 	 * mark in a heading has exactly one note below and each note at least one
 	 * heading above. A note whose columns are all switched off is not printed:
 	 * a footnote nothing refers to explains nothing.
@@ -281,7 +392,7 @@ final class Mixmymeals_Nutrition_Table {
 	 * @param array<string,string> $explain `rating`, `light`, `open` and/or `eaten` note texts,
 	 *                                      given by the caller only where the
 	 *                                      table carries ratings or lights.
-	 * @return array{notes:array<int,array{mark:string,kind:string,text:string}>, marks:array<string,string>}
+	 * @return array{notes:array<int,array{mark:string,number:int,kind:string,text:string}>, marks:array<string,string>}
 	 */
 	public static function footnotes( array $config, array $cooked = array(), array $explain = array() ): array {
 
@@ -332,17 +443,19 @@ final class Mixmymeals_Nutrition_Table {
 		$notes = array();
 		$marks = array();
 
-		foreach ( $wanted as $i => list( $kind, $text, $cols ) ) {
+		foreach ( $wanted as list( $kind, $text, $cols ) ) {
 
-			$mark    = str_repeat( '*', $i + 1 );
+			$number  = self::note_number( $kind . '|' . $text );
+			$mark    = self::superscript( $number );
 			$notes[] = array(
-				'mark' => $mark,
-				'kind' => $kind,
-				'text' => $text,
+				'mark'   => $mark,
+				'number' => $number,
+				'kind'   => $kind,
+				'text'   => $text,
 			);
 
 			foreach ( $cols as $col ) {
-				$marks[ $col ] = ( $marks[ $col ] ?? '' ) . ( isset( $marks[ $col ] ) ? ' ' : '' ) . $mark;
+				$marks[ $col ] = ( $marks[ $col ] ?? '' ) . ( isset( $marks[ $col ] ) ? self::MARK_SEPARATOR : '' ) . $mark;
 			}
 		}
 

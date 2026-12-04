@@ -173,23 +173,25 @@ try {
 	mmm_cf_assert( 1 === preg_match( '/\(450 g \S+\)/u', $table ), 'Mahlzeit nennt das gegarte Portionsgewicht, gekennzeichnet' );
 	mmm_cf_assert( false !== strpos( $table, 'mmm-nutri-note--cooked' ) && false !== strpos( $table, 'ZZ Nudeln' ), 'Mahlzeit: Hinweis unter der Tabelle nennt die Zutat' );
 
+	Mixmymeals_Nutrition_Table::reset_note_numbers(); // Wie eine frische Seite.
 	$table = do_shortcode( '[mmm_nutrition_table_for_a_single_recipe post_id="' . $recipe . '"]' );
 	mmm_cf_assert( false !== strpos( $table, 'mmm-nutri-note--cooked' ), 'Rezept: Hinweis vorhanden' );
 
 	/*
 	 * Fußnotenzeichen: ohne RM-Spalte (Standard beim Rezept) ist der
-	 * Garhinweis der erste und bekommt "*", Portion und pro 100 g tragen es.
+	 * Garhinweis der erste und bekommt "¹", Portion und pro 100 g tragen es.
 	 */
-	mmm_cf_assert( 1 === preg_match( '/\(450 g [^)]+\)\*</u', $table ), 'Rezept: Portionsspalte trägt das Zeichen des Garhinweises' );
-	mmm_cf_assert( 1 === preg_match( '/mmm-nutri-note--cooked">\s*\* /u', $table ), 'Rezept: Garhinweis beginnt mit genau einem *' );
+	mmm_cf_assert( 1 === preg_match( '/\(450 g [^)]+\)¹</u', $table ), 'Rezept: Portionsspalte trägt das Zeichen des Garhinweises' );
+	mmm_cf_assert( 1 === preg_match( '/mmm-nutri-note--cooked">\s*¹ /u', $table ), 'Rezept: Garhinweis beginnt mit ¹' );
 	mmm_cf_assert( array( array( 'name' => 'ZZ Nudeln', 'factor' => 2.5 ) ) === $r->get_cooked_ingredients(), 'Rezept: genau die Zutat mit Faktor, nicht die Sauce, mit dem Faktor' );
 	mmm_cf_assert( false !== strpos( $table, 'ZZ Nudeln: ' . number_format_i18n( 2.5, 1 ) ), 'Rezept: Hinweis nennt den Faktor hinter der Zutat' );
 
+	Mixmymeals_Nutrition_Table::reset_note_numbers();
 	$table = do_shortcode( '[mmm_nutrition_overview_for_a_single_meal_plan meal_plan_id="' . $plan . '"]' );
 	mmm_cf_assert( false !== strpos( $table, 'mmm-nutri-note--cooked' ), 'Plan: Hinweis vorhanden' );
 	// Beim Plan steht die RM-Spalte standardmäßig und trägt die Tagesbewertung;
-	// deren Fußnote ersetzt die zur Referenzmenge und bekommt *, das Garen **.
-	mmm_cf_assert( 1 === preg_match( '/mmm-nutri-note--rating">\s*\* /u', $table ) && 1 === preg_match( '/mmm-nutri-note--cooked">\s*\*\* /u', $table ), 'Plan: * für die Bewertung (statt Referenzmenge), ** für das Garen' );
+	// deren Fußnote ersetzt die zur Referenzmenge und bekommt ¹, das Garen ².
+	mmm_cf_assert( 1 === preg_match( '/mmm-nutri-note--rating">\s*¹ /u', $table ) && 1 === preg_match( '/mmm-nutri-note--cooked">\s*² /u', $table ), 'Plan: ¹ für die Bewertung (statt Referenzmenge), ² für das Garen' );
 	mmm_cf_assert( false === strpos( $table, 'mmm-nutri-note--ri"' ), 'Plan: keine zweite Fußnote zur Referenzmenge' );
 
 	$mmm_cf_option = get_option( Mixmymeals_Nutrition_Table::OPTION_PREFIX . 'recipe', false );

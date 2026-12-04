@@ -3321,18 +3321,18 @@ class Mixmymeals_Shortcodes {
 		<table class="mmm-nutrition-table mmm-nutri-table mmm-nutri-table--<?php echo esc_attr( $context ); ?>">
 			<thead>
 			<tr>
-				<th class="mmm-nutri-table__col mmm-nutri-table__col--label"><?php echo esc_html( $config['label'] ); ?></th>
+				<th class="mmm-nutri-table__col mmm-nutri-table__col--label"><?php echo Mixmymeals_Nutrition_Table::heading_html( $config['label'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped there. ?></th>
 				<?php foreach ( $config['columns'] as $col => $title ) : ?>
-					<th class="mmm-nutri-table__col mmm-nutri-table__col--<?php echo esc_attr( $col ); ?>"><?php echo esc_html( $title ); ?></th>
+					<th class="mmm-nutri-table__col mmm-nutri-table__col--<?php echo esc_attr( $col ); ?>"><?php echo Mixmymeals_Nutrition_Table::heading_html( $title ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped there. ?></th>
 				<?php endforeach; ?>
 			</tr>
 			</thead>
 			<tbody>
 			<?php foreach ( Mixmymeals_Meal_Plan::nutrition_labels() as $key => $label ) : ?>
 				<tr<?php echo in_array( $key, array( 'sugar', 'saturates' ), true ) ? ' class="mmm-nutri-table__sub mmm-nutrition-table__sub"' : ''; ?>>
-					<td data-label="<?php echo esc_attr( $config['label'] ); ?>"><?php echo esc_html( $label ); ?></td>
+					<td data-label="<?php echo esc_attr( Mixmymeals_Nutrition_Table::heading_attr( $config['label'] ) ); ?>"><?php echo esc_html( $label ); ?></td>
 					<?php foreach ( $config['columns'] as $col => $title ) : ?>
-						<td class="mmm-nutri-table__col--<?php echo esc_attr( $col ); ?>" data-label="<?php echo esc_attr( $title ); ?>"><?php
+						<td class="mmm-nutri-table__col--<?php echo esc_attr( $col ); ?>" data-label="<?php echo esc_attr( Mixmymeals_Nutrition_Table::heading_attr( $title ) ); ?>"><?php
 							$printed = $data[ $col ][ $key ] ?? null;
 							echo esc_html( null === $printed ? '–' : $printed );
 						if ( 'per_100g' === $col && isset( $lights[ $key ] ) ) {
@@ -3428,6 +3428,9 @@ class Mixmymeals_Shortcodes {
 
 		$notes = array_values( self::$deferred_notes );
 
+		// In the order of their numbers, whichever table was rendered first.
+		usort( $notes, static fn( $a, $b ) => (int) ( $a['number'] ?? 0 ) <=> (int) ( $b['number'] ?? 0 ) );
+
 		if ( $forget ) {
 			self::$deferred_notes = array();
 		}
@@ -3460,11 +3463,77 @@ class Mixmymeals_Shortcodes {
 	 */
 	public function mmm_nutrition_notes_callback(): string {
 
-		if ( ! self::$deferred_notes ) {
+		$kinds = array_column( self::$deferred_notes, 'kind' );
+
+		// The table's notes and the product comparison's are collected
+		// separately: either may have rendered after this block, or not at all.
+		if ( ! array_diff( $kinds, array( self::PRODUCT_IMPACT_NOTE ) ) ) {
 			$this->collect_page_nutrition_notes();
 		}
 
+		if ( ! in_array( self::PRODUCT_IMPACT_NOTE, $kinds, true ) ) {
+			$this->collect_page_product_impact_note();
+		}
+
 		return self::deferred_notes_html();
+	}
+
+	/**
+	 * Kind of the note explaining the product comparison's mark.
+	 *
+	 * @var string
+	 */
+	const PRODUCT_IMPACT_NOTE = 'product';
+
+	/**
+	 * Files the product comparison's note for [mmm_nutrition_notes]: the
+	 * mark's number and what it means (4.25.1). The comparison prints its
+	 * mark wherever it stands; the block under the page repeats the
+	 * explanation beside the table's notes, in number order.
+	 *
+	 * @param int    $number Footnote number of the mark.
+	 * @param string $text   What it means.
+	 * @return void
+	 */
+	private static function add_product_impact_note( int $number, string $text ): void {
+
+		if ( '' === $text ) {
+			return;
+		}
+
+		self::$deferred_notes[ self::PRODUCT_IMPACT_NOTE . '|' . $text ] = array(
+			'mark'   => Mixmymeals_Nutrition_Table::superscript( $number ),
+			'number' => $number,
+			'kind'   => self::PRODUCT_IMPACT_NOTE,
+			'text'   => $text,
+		);
+	}
+
+	/**
+	 * Renders the product comparison of the page being viewed and throws it
+	 * away, for its note — the counterpart of collect_page_nutrition_notes()
+	 * for a comparison that stands below the notes block or was rendered out
+	 * of order.
+	 *
+	 * @return void
+	 */
+	private function collect_page_product_impact_note(): void {
+
+		$post_id = is_singular() ? (int) get_queried_object_id() : (int) get_the_ID();
+
+		if ( ! $post_id || Mixmymeals_Post_Types::is_locked( $post_id ) ) {
+			return;
+		}
+
+		switch ( get_post_type( $post_id ) ) {
+			case 'mmm_recipe':
+			case 'mmm_meal':
+				$this->mmm_meal_product_impact_callback( array( 'id' => $post_id ) );
+				break;
+			case 'mmm_meal_plan':
+				$this->mmm_meal_plan_product_impact_callback( array( 'id' => $post_id ) );
+				break;
+		}
 	}
 
 	/**
@@ -11342,6 +11411,9 @@ class Mixmymeals_Shortcodes {
 			? self::with_deferred_notes( $defer, fn(): string => $this->render_plan_nutrition_overview( $plan, $eater, $page_url ) )
 			: '';
 
+		// The comparison before the notes: its mark's note goes with them.
+		$impact = $this->render_plan_product_impact( $plan, $eater );
+
 		wp_send_json_success(
 			array(
 				'eater' => $eater,
@@ -11350,7 +11422,7 @@ class Mixmymeals_Shortcodes {
 				'notes' => $defer ? self::deferred_notes_html( true ) : null,
 				'parts' => array(
 					'days'   => $this->render_plan_days_nutrition( $plan, 'per_person', $eater ),
-					'impact' => $this->render_plan_product_impact( $plan, $eater ),
+					'impact' => $impact,
 				),
 			)
 		);
@@ -14612,7 +14684,8 @@ class Mixmymeals_Shortcodes {
 				return $this->render_product_impact(
 					$plan->for_eater( $eater )->calc_product_impact(),
 					__( 'Per day and person', 'mixmymeals' ),
-					__( 'Nutrition per day and person over the whole plan, depending on which product is used for this ingredient.', 'mixmymeals' )
+					__( 'Nutrition per day and person over the whole plan, depending on which product is used for this ingredient.', 'mixmymeals' ),
+					__( 'The plan assumes this product.', 'mixmymeals' )
 				);
 			}
 		);
@@ -14663,7 +14736,8 @@ class Mixmymeals_Shortcodes {
 		return $this->render_product_impact(
 			$recipe->calc_product_impact(),
 			__( 'Per serving', 'mixmymeals' ),
-			__( 'Nutrition of one serving of this dish, depending on which product is used for this ingredient.', 'mixmymeals' )
+			__( 'Nutrition of one serving of this dish, depending on which product is used for this ingredient.', 'mixmymeals' ),
+			__( 'The recipe assumes this product.', 'mixmymeals' )
 		);
 	}
 
@@ -14677,10 +14751,13 @@ class Mixmymeals_Shortcodes {
 	 * would have meant two tables that drift apart in everything but the
 	 * arithmetic.
 	 *
-	 * The product currently supplying an ingredient's figures is marked with an
-	 * asterisk carrying the class mmm-product-impact__ref-mark. Explaining it is
-	 * the caller's job: a legend is page copy, and a caller can look for that
-	 * class to find out whether any table here earned one.
+	 * The product currently supplying an ingredient's figures is marked with a
+	 * superscript footnote number from the page-wide count
+	 * (Mixmymeals_Nutrition_Table::note_number( 'product_impact' ), also in
+	 * `data-note`) carrying the class mmm-product-impact__ref-mark. Its
+	 * explanation ($note) goes to [mmm_nutrition_notes] with the table's
+	 * notes; a theme without that block may print its own legend and can
+	 * look for the class to find out whether any table here earned one.
 	 *
 	 * Three things the table has to say about itself, because the numbers in
 	 * it belong to none of the words around them: the figures are the *dish's*
@@ -14696,9 +14773,11 @@ class Mixmymeals_Shortcodes {
 	 * @param array  $groups     From Mixmymeals_Product::impact_groups().
 	 * @param string $unit_label Heading of the nutrition column, e.g. "Per serving".
 	 * @param string $caption    One sentence saying what the figures are of.
+	 * @param string $note       What the mark means, for the notes block
+	 *                           ([mmm_nutrition_notes]) under the page.
 	 * @return string
 	 */
-	private function render_product_impact( array $groups, string $unit_label, string $caption = '' ): string {
+	private function render_product_impact( array $groups, string $unit_label, string $caption = '', string $note = '' ): string {
 
 		if ( empty( $groups ) ) {
 			return '';
@@ -14757,14 +14836,17 @@ class Mixmymeals_Shortcodes {
 												<?php
 												/*
 												 * A marker, not a sentence. What
-												 * it means is a legend under the
-												 * tables, which belongs to
-												 * whoever places this on a page —
-												 * the class is how they can tell
-												 * whether any table earned one.
+												 * it means stands in the notes
+												 * block, [mmm_nutrition_notes].
 												 */
 												?>
-												<span class="mmm-product-impact__ref-mark">*</span>
+												<?php
+												// A footnote number from the page-wide count,
+												// so it never repeats one of the nutrition notes.
+												$mmm_ref_number = Mixmymeals_Nutrition_Table::note_number( 'product_impact' );
+												?>
+												<span class="mmm-product-impact__ref-mark" data-note="<?php echo esc_attr( (string) $mmm_ref_number ); ?>"><?php echo esc_html( Mixmymeals_Nutrition_Table::superscript( $mmm_ref_number ) ); ?></span>
+												<?php self::add_product_impact_note( $mmm_ref_number, $note ); ?>
 											<?php endif; ?>
 										</div>
 										<?php if ( '' !== ( $mmm_row['brand'] ?? '' ) ) : ?>
