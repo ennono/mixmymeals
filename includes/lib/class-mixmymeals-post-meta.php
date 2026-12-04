@@ -1117,8 +1117,9 @@ class Mixmymeals_Post_Meta {
 		// One serving per person to start with; the field stays free, for
 		// leftovers and guests.
 		printf(
-			'<td><input type="number" min="1" step="1" name="mmm_plan_meals[new][servings]" value="" class="small-text" placeholder="%s"></td>',
-			esc_attr( (string) $plan->default_servings() )
+			'<td><input type="number" min="%2$s" step="%2$s" name="mmm_plan_meals[new][servings]" value="" class="small-text" placeholder="%1$s"></td>',
+			esc_attr( (string) $plan->default_servings() ),
+			esc_attr( (string) Mixmymeals_Meal_Plan::servings_step() )
 		);
 		echo '<td>' . self::meal_diet_select( 'mmm_plan_meals[new][diet]', null, '' ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the helper.
 		if ( $plan->has_eaters() ) {
@@ -1208,12 +1209,18 @@ class Mixmymeals_Post_Meta {
 		// Not below what its eaters eat; more is allowed and noted.
 		$surplus = $plan->has_eaters() ? Mixmymeals_Meal_Plan::servings_surplus_text( $meal_obj->servings_surplus() ) : '';
 
+		// `servings_shown` is what the field was printed with: a save that
+		// posts it unchanged leaves the servings to the eaters, who move
+		// them (Mixmymeals_Meal::follow_floor()) — else the old number,
+		// posted along with a smaller portion, would put them back.
 		$out .= sprintf(
-			'<td><input type="number" min="%1$s" step="1" name="%2$s" value="%3$s" class="small-text">%4$s</td>',
+			'<td><input type="number" min="%1$s" step="%5$s" name="%2$s" value="%3$s" class="small-text"><input type="hidden" name="%6$s" value="%3$s">%4$s</td>',
 			esc_attr( (string) $meal_obj->min_servings() ),
 			esc_attr( $field . '[servings]' ),
-			esc_attr( (string) max( 1, (int) $meal_obj->get_servings() ) ),
-			'' === $surplus ? '' : '<br><span class="description mmm-plan-meals__surplus">' . esc_html( $surplus ) . '</span>'
+			esc_attr( (string) $meal_obj->get_servings() ),
+			'' === $surplus ? '' : '<br><span class="description mmm-plan-meals__surplus">' . esc_html( $surplus ) . '</span>',
+			esc_attr( (string) Mixmymeals_Meal_Plan::servings_step() ),
+			esc_attr( $field . '[servings_shown]' )
 		);
 
 		$out .= '<td>' . self::meal_diet_select( $field . '[diet]', new Mixmymeals_Recipe( $meal_obj->get_recipe_id() ), $meal_obj->get_diet() ) . '</td>';
@@ -2180,11 +2187,18 @@ class Mixmymeals_Post_Meta {
 			$meal->set_eater_portions( is_array( $row['portions'] ?? null ) ? $row['portions'] : array() );
 		}
 
-		if ( isset( $row['servings'] ) && '' !== $row['servings'] ) {
-			$meal->set_servings( max( 1, absint( $row['servings'] ) ) );
-		} elseif ( ! empty( $row['token'] ) ) {
-			// The new row left empty: what its eaters eat of it together,
-			// rounded up (Mixmymeals_Meal_Plan::default_servings()).
+		// Only a number somebody changed: one posted as it was printed
+		// (`servings_shown`) leaves the servings where the eaters above
+		// just moved them.
+		$servings_posted = isset( $row['servings'] ) && '' !== $row['servings'];
+		$servings_same   = $servings_posted && isset( $row['servings_shown'] )
+			&& Mixmymeals_Meal_Plan::normalise_servings( $row['servings'] ) === Mixmymeals_Meal_Plan::normalise_servings( $row['servings_shown'] );
+
+		if ( $servings_posted && ! $servings_same ) {
+			$meal->set_servings( sanitize_text_field( (string) $row['servings'] ) );
+		} elseif ( ! $servings_posted && ! empty( $row['token'] ) ) {
+			// The new row left empty: what its eaters eat of it together
+			// (Mixmymeals_Meal_Plan::default_servings()).
 			$meal->set_servings( ( new Mixmymeals_Meal_Plan( (int) $meal->get_parent_plan_id() ) )->default_servings( $meal->get_eaters(), $meal->get_eater_portions_raw() ) );
 		}
 
@@ -3184,8 +3198,8 @@ class Mixmymeals_Post_Meta {
 		echo '<p><label><strong>' . esc_html__( 'Servings', 'mixmymeals' )
 			. '</strong></label><br>';
 		echo '<input type="number" name="servings" value="'
-			. esc_attr( $servings ?: 1 )
-			. '" min="1" step="1" style="width:100px;"></p>';
+			. esc_attr( (string) ( $servings ? $servings : 1 ) )
+			. '" min="' . esc_attr( (string) $meal_obj->min_servings() ) . '" step="' . esc_attr( (string) Mixmymeals_Meal_Plan::servings_step() ) . '" style="width:100px;"></p>';
 
 		/*
 		 * How the dish is cooked for this planning — only where the recipe
@@ -3265,7 +3279,7 @@ class Mixmymeals_Post_Meta {
 		}
 
 		if ( isset( $_POST['servings'] ) ) {
-			$meal_obj->set_servings( floatval( wp_unslash( $_POST['servings'] ) ) );
+			$meal_obj->set_servings( sanitize_text_field( wp_unslash( $_POST['servings'] ) ) );
 		}
 
 		if ( isset( $_POST['mmm_meal_text'] ) ) {

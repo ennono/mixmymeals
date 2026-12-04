@@ -250,28 +250,32 @@ class Mixmymeals_Meal {
 		$ids   = ( new Mixmymeals_Meal_Plan( (int) $this->get_parent_plan_id() ) )->eater_ids();
 		$clean = Mixmymeals_Meal_Plan::clean_eaters( $eaters, $ids );
 
+		$floor = $this->min_servings();
+
 		if ( array_values( $ids ) === $clean ) {
 			delete_post_meta( $this->post_id, self::META_EATERS );
 		} else {
 			update_post_meta( $this->post_id, self::META_EATERS, $clean );
 		}
 
-		$this->raise_servings_to_floor();
+		$this->follow_floor( (float) $floor );
 	}
 
 	/**
-	 * Raises the stored servings to what the eaters now eat, where they
-	 * fell below it: somebody ticked more, or a larger portion, is more
-	 * food cooked. Never lowers them — a surplus is the planner's to keep.
+	 * Moves the stored servings by as much as the floor moved since
+	 * $old_floor (Mixmymeals_Meal_Plan::follow_floor()): somebody ticked
+	 * more, or eats less, and the meal follows — a surplus somebody
+	 * planned stays. Set servings asked for in the same write after this.
 	 *
+	 * @param float $old_floor min_servings() before the change.
 	 * @return void
 	 */
-	private function raise_servings_to_floor(): void {
+	public function follow_floor( float $old_floor ): void {
 
-		$min = $this->min_servings();
+		$new = Mixmymeals_Meal_Plan::follow_floor( (float) $this->get_stored_servings(), $old_floor, (float) $this->min_servings() );
 
-		if ( $this->get_stored_servings() < $min ) {
-			update_post_meta( $this->post_id, 'servings', $min );
+		if ( abs( (float) $new - (float) $this->get_stored_servings() ) > 0.0001 ) {
+			update_post_meta( $this->post_id, 'servings', $new );
 		}
 	}
 
@@ -316,6 +320,7 @@ class Mixmymeals_Meal {
 
 		$plan  = new Mixmymeals_Meal_Plan( (int) $this->get_parent_plan_id() );
 		$clean = $plan->clean_portion_overrides( $portions, $this->get_eaters() );
+		$floor = $this->min_servings();
 
 		if ( ! $clean ) {
 			delete_post_meta( $this->post_id, self::META_EATER_PORTIONS );
@@ -323,15 +328,18 @@ class Mixmymeals_Meal {
 			update_post_meta( $this->post_id, self::META_EATER_PORTIONS, $clean );
 		}
 
-		$this->raise_servings_to_floor();
+		$this->follow_floor( (float) $floor );
 	}
 
 	/**
 	 * Returns the number of servings for the meal.
 	 *
-	 * @return int The number of servings (minimum 1).
+	 * In steps of Mixmymeals_Meal_Plan::servings_step(): an int where whole,
+	 * a float like 1.75 otherwise (servings_value()).
+	 *
+	 * @return int|float The number of servings, never below min_servings().
 	 */
-	public function get_servings(): int {
+	public function get_servings(): int|float {
 		return max( $this->min_servings(), $this->get_stored_servings() );
 	}
 
@@ -340,23 +348,20 @@ class Mixmymeals_Meal {
 	 * eaters. For Mixmymeals_Meal_Plan::get_meal_rows(), which applies the
 	 * floor itself from the eaters it has already read.
 	 *
-	 * @return int
+	 * @return int|float
 	 */
-	public function get_stored_servings(): int {
-		return max(
-			1,
-			intval( get_post_meta( $this->post_id, 'servings', true ) )
-		);
+	public function get_stored_servings(): int|float {
+		return Mixmymeals_Meal_Plan::normalise_servings( get_post_meta( $this->post_id, 'servings', true ) ) ?? 1;
 	}
 
 	/**
 	 * The fewest servings this meal may have: what its eaters eat of it
-	 * together, rounded up (Mixmymeals_Meal_Plan::min_servings()). One on a
-	 * plan without people.
+	 * together (Mixmymeals_Meal_Plan::min_servings()). One on a plan
+	 * without people.
 	 *
-	 * @return int
+	 * @return int|float
 	 */
-	public function min_servings(): int {
+	public function min_servings(): int|float {
 
 		$plan = new Mixmymeals_Meal_Plan( (int) $this->get_parent_plan_id() );
 
@@ -388,9 +393,9 @@ class Mixmymeals_Meal {
 	 * parse_servings_value(), and a meal page that applied it on its own
 	 * would sooner or later show another amount than the shopping list.
 	 *
-	 * @return int
+	 * @return int|float
 	 */
-	public function get_shown_servings(): int {
+	public function get_shown_servings(): int|float {
 
 		$own = $this->requested_own_servings();
 
@@ -403,9 +408,9 @@ class Mixmymeals_Meal {
 	 * difference. What the meal page shows when it has no count of its own
 	 * (?mmm_servings), and where its field returns to.
 	 *
-	 * @return int
+	 * @return int|float
 	 */
-	public function get_planned_shown_servings(): int {
+	public function get_planned_shown_servings(): int|float {
 
 		$plan_id = (int) $this->get_parent_plan_id();
 
@@ -457,7 +462,7 @@ class Mixmymeals_Meal {
 	 */
 	public function own_servings_max(): int {
 
-		return max( Mixmymeals_Meal_Plan::SERVINGS_MEAL_MAX, $this->get_servings() );
+		return max( Mixmymeals_Meal_Plan::SERVINGS_MEAL_MAX, (int) ceil( (float) $this->get_servings() ) );
 	}
 
 	/**
@@ -468,9 +473,9 @@ class Mixmymeals_Meal {
 	 * offers.
 	 *
 	 * @param int $offset Difference, as ?mmm_persons_to_add carries it.
-	 * @return int
+	 * @return int|float
 	 */
-	public function servings_with_offset( int $offset ): int {
+	public function servings_with_offset( int $offset ): int|float {
 
 		$plan_id = (int) $this->get_parent_plan_id();
 
@@ -480,7 +485,7 @@ class Mixmymeals_Meal {
 
 		foreach ( ( new Mixmymeals_Meal_Plan( $plan_id ) )->with_servings_offset( $offset )->get_meal_rows() as $row ) {
 			if ( (int) $row['meal_id'] === $this->post_id ) {
-				return (int) $row['servings'];
+				return Mixmymeals_Meal_Plan::servings_value( (float) $row['servings'] );
 			}
 		}
 
@@ -490,18 +495,27 @@ class Mixmymeals_Meal {
 	/**
 	 * Sets the number of servings for the meal.
 	 *
-	 * @param int $servings The number of servings to set.
+	 * Snapped to Mixmymeals_Meal_Plan::servings_step(); anything that is no
+	 * number of servings leaves them as they are.
+	 *
+	 * @param int|float|string $servings The number of servings to set.
 	 *
 	 * @return void
 	 */
-	public function set_servings( int $servings ): void {
+	public function set_servings( $servings ): void {
 		// Never below what its eaters eat; set the eaters and their portions
-		// first where both change, or this floors against the old ones (the
-		// read floors again either way).
+		// first where both change — they move the servings themselves
+		// (follow_floor()) and would move these too.
+		$value = Mixmymeals_Meal_Plan::normalise_servings( $servings );
+
+		if ( null === $value ) {
+			return;
+		}
+
 		update_post_meta(
 			$this->post_id,
 			'servings',
-			max( $this->min_servings(), $servings )
+			max( $this->min_servings(), $value )
 		);
 	}
 

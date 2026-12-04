@@ -707,9 +707,9 @@ class Mixmymeals_Yoast {
 	public static function value_meal_servings( $variable = '', $args = null ): string {
 
 		$meal     = self::meal( $args );
-		$servings = $meal ? (int) $meal->get_servings() : 0;
+		$servings = $meal ? (float) $meal->get_servings() : 0.0;
 
-		return $servings > 0 ? number_format_i18n( $servings ) : '';
+		return $servings > 0 ? Mixmymeals_Meal_Plan::format_portions( $servings ) : '';
 	}
 
 	/**
@@ -946,18 +946,14 @@ class Mixmymeals_Yoast {
 			return '';
 		}
 
-		$servings = (int) $meal->get_servings();
+		$servings = (float) $meal->get_servings();
 		$calories = self::value_calories( '', $args );
 
 		return self::join_facts(
 			array(
 				self::value_meal_type( '', $args ),
 				self::value_meal_day( '', $args ),
-				$servings > 0 ? sprintf(
-					/* translators: %s: number of servings. */
-					_n( '%s serving', '%s servings', $servings, 'mixmymeals' ),
-					number_format_i18n( $servings )
-				) : '',
+				$servings > 0 ? Mixmymeals_Meal_Plan::format_servings( $servings, $servings ) : '',
 				'' === $calories ? '' : sprintf(
 					/* translators: %s: energy, already formatted with its unit. */
 					__( '%s per serving', 'mixmymeals' ),

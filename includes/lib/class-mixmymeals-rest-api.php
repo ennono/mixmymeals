@@ -546,10 +546,12 @@ class Mixmymeals_Rest_Api {
 			'mmm_meal',
 			'servings',
 			array(
-				'type'              => 'integer',
+				// In the portion step, 1.75 too. Also what update_post_meta()
+				// runs every write through, so it must keep the fraction.
+				'type'              => 'number',
 				'single'            => true,
 				'show_in_rest'      => true,
-				'sanitize_callback' => 'absint',
+				'sanitize_callback' => static fn( $value ) => Mixmymeals_Meal_Plan::normalise_servings( $value ) ?? 1,
 				'auth_callback'     => $can_edit,
 			)
 		);
@@ -2165,8 +2167,8 @@ class Mixmymeals_Rest_Api {
 					),
 					'servings'       => array(
 						'required'    => false,
-						'type'        => 'integer',
-						'description' => 'Default and minimum: the portions of its eaters, summed and rounded up (min_servings).',
+						'type'        => 'number',
+						'description' => 'In the portion step (quarters by default). Default and minimum: the portions of its eaters, summed (min_servings).',
 					),
 					'type'           => array(
 						'required' => false,
@@ -2232,7 +2234,7 @@ class Mixmymeals_Rest_Api {
 					),
 					'servings'       => array(
 						'required' => false,
-						'type'     => 'integer',
+						'type'     => 'number',
 					),
 					'type'           => array(
 						'required' => false,
@@ -4461,7 +4463,7 @@ class Mixmymeals_Rest_Api {
 			$meal->set_eater_portions( (array) $request->get_param( 'eater_portions' ) );
 		}
 		// Unless stated, what its eaters eat of it together; free from there.
-		$meal->set_servings( $request->has_param( 'servings' ) ? absint( $request->get_param( 'servings' ) ) : ( new Mixmymeals_Meal_Plan( (int) $plan_id ) )->default_servings( $meal->get_eaters(), $meal->get_eater_portions_raw() ) );
+		$meal->set_servings( $request->has_param( 'servings' ) ? $request->get_param( 'servings' ) : ( new Mixmymeals_Meal_Plan( (int) $plan_id ) )->default_servings( $meal->get_eaters(), $meal->get_eater_portions_raw() ) );
 		if ( $request->has_param( 'type' ) ) {
 			$meal->set_type( $request->get_param( 'type' ) );
 		}
@@ -4506,9 +4508,6 @@ class Mixmymeals_Rest_Api {
 		if ( $request->has_param( 'recipe_id' ) ) {
 			$meal->set_recipe_id( absint( $request->get_param( 'recipe_id' ) ) );
 		}
-		if ( $request->has_param( 'servings' ) ) {
-			$meal->set_servings( absint( $request->get_param( 'servings' ) ) );
-		}
 		if ( $request->has_param( 'type' ) ) {
 			$meal->set_type( $request->get_param( 'type' ) );
 		}
@@ -4519,11 +4518,16 @@ class Mixmymeals_Rest_Api {
 			$meal->set_text( (string) $request->get_param( 'text' ) );
 		}
 		// After plan_id: set_eaters() checks the ids against the plan's people.
+		// Eaters and portions move the servings by as much as the floor
+		// (follow_floor()); servings given in the same request are set after.
 		if ( $request->has_param( 'eaters' ) ) {
 			$meal->set_eaters( array_map( 'strval', (array) $request->get_param( 'eaters' ) ) );
 		}
 		if ( $request->has_param( 'eater_portions' ) ) {
 			$meal->set_eater_portions( (array) $request->get_param( 'eater_portions' ) );
+		}
+		if ( $request->has_param( 'servings' ) ) {
+			$meal->set_servings( $request->get_param( 'servings' ) );
 		}
 		// After recipe_id: set_diet() checks the diet against the recipe, and
 		// a new recipe is settled on its first choice unless one is given.
@@ -4825,7 +4829,7 @@ class Mixmymeals_Rest_Api {
 				$meal->set_eater_portions( (array) $m['eater_portions'] );
 			}
 			// After the eaters: unless stated, what they eat of it together.
-			$meal->set_servings( isset( $m['servings'] ) ? max( 1, (int) $m['servings'] ) : $plan_obj->default_servings( $meal->get_eaters(), $meal->get_eater_portions_raw() ) );
+			$meal->set_servings( isset( $m['servings'] ) ? $m['servings'] : $plan_obj->default_servings( $meal->get_eaters(), $meal->get_eater_portions_raw() ) );
 			$created[] = $meal->get_id();
 		}
 

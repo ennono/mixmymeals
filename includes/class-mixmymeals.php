@@ -407,6 +407,9 @@ class Mixmymeals {
 				// A Matomo event a server redirect handed to this page
 				// (?mmm_ev=, Mixmymeals_Shortcodes::tracking_defer()).
 				'track'                 => Mixmymeals_Shortcodes::tracking_pending(),
+				// The step a meal's servings move in (the portion step):
+				// the planner dialog's field steps by it.
+				'servings_step'         => Mixmymeals_Meal_Plan::servings_step(),
 				'load_into_cart_dialog' => array(
 					'title'   => __( 'Adjust in the planner', 'mixmymeals' ),
 					'message' => __( 'The planner will be cleared and replaced with this meal plan. Continue?', 'mixmymeals' ),

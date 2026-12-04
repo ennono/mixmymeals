@@ -228,10 +228,13 @@ jQuery(function ($) {
 
         // On the planner itself, a new meal starts with what its people
         // usually eat together; the field stays free.
-        const plannerServings = parseInt($('.mmm-plan-builder').attr('data-default-servings'), 10) || 0;
+        const plannerServings = parseFloat($('.mmm-plan-builder').attr('data-default-servings')) || 0;
         if (plannerServings > 0) {
             defaultServings = plannerServings;
         }
+        // Servings move in the portion step (quarters by default), as the
+        // people's portions do.
+        const servingsStep = parseFloat(mixmymeals.servings_step) || 1;
 
         let typeOptions = '<option value="">' + (labels.no_type || '—') + '</option>';
         Object.keys(types).forEach(function (key) {
@@ -248,7 +251,7 @@ jQuery(function ($) {
                 '<div class="mmm-planner-dialog" role="dialog" aria-modal="true">' +
                     '<h4>' + (labels.title || '') + '</h4>' +
                     '<label>' + (labels.servings || '') +
-                        '<input type="number" min="1" class="mmm-planner-dialog-servings" value="' + defaultServings + '">' +
+                        '<input type="number" min="' + servingsStep + '" step="' + servingsStep + '" class="mmm-planner-dialog-servings" value="' + defaultServings + '">' +
                     '</label>' +
                     '<label class="mmm-planner-dialog-diet-field">' + (labels.diet || '') +
                         '<select class="mmm-planner-dialog-diet"></select>' +
@@ -299,7 +302,7 @@ jQuery(function ($) {
 
             mmmPost('mmm_add_to_cart', {
                 recipe_id: recipeId,
-                servings: parseInt(backdrop.find('.mmm-planner-dialog-servings').val(), 10) || 1,
+                servings: parseFloat(backdrop.find('.mmm-planner-dialog-servings').val()) || 1,
                 diet: backdrop.find('.mmm-planner-dialog-diet').val() || '',
                 type: backdrop.find('.mmm-planner-dialog-type').val() || '',
                 day: backdrop.find('.mmm-planner-dialog-day').val() || null,
@@ -786,7 +789,7 @@ jQuery(function ($) {
 
         function plan(day, $btn) {
             const msgBox = backdrop.find('.mmm-day-sheet__msg');
-            const plannerServings = parseInt($('.mmm-plan-builder').attr('data-default-servings'), 10) || 0;
+            const plannerServings = parseFloat($('.mmm-plan-builder').attr('data-default-servings')) || 0;
             const all = backdrop.find('button');
             all.prop('disabled', true);
             $btn.addClass('is-busy');
@@ -2406,7 +2409,7 @@ jQuery(function ($) {
         backdrop.on('click', '.mmm-picker__item', function () {
             const $btn = $(this);
             const title = $btn.attr('data-title') || '';
-            const plannerServings = parseInt($('.mmm-plan-builder').attr('data-default-servings'), 10) || 0;
+            const plannerServings = parseFloat($('.mmm-plan-builder').attr('data-default-servings')) || 0;
 
             backdrop.find('.mmm-picker__item').prop('disabled', true);
             $btn.addClass('is-busy');

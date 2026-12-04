@@ -239,7 +239,7 @@ class Mixmymeals_Cart {
 	 * it, and the surplus beyond what is eaten (servings_surplus()).
 	 *
 	 * @param array $item Cart item.
-	 * @return array{min:int, servings:int, surplus:float}
+	 * @return array{min:int|float, servings:int|float, surplus:float}
 	 */
 	public function item_servings( array $item ): array {
 
@@ -247,7 +247,7 @@ class Mixmymeals_Cart {
 		$eaters   = Mixmymeals_Meal_Plan::clean_eaters( (array) ( $item['eaters'] ?? array() ), $plan->eater_ids() );
 		$portions = $plan->resolve_portions( (array) ( $item['portions'] ?? array() ), $eaters );
 		$min      = $plan->min_servings( $eaters, (array) ( $item['portions'] ?? array() ) );
-		$servings = max( $min, (int) ( $item['servings'] ?? 1 ) );
+		$servings = max( $min, Mixmymeals_Meal_Plan::normalise_servings( $item['servings'] ?? 1 ) ?? 1 );
 
 		return array(
 			'min'      => $min,
@@ -301,19 +301,41 @@ class Mixmymeals_Cart {
 	}
 
 	/**
-	 * Servings as a visitor may set them: at least one, at most
+	 * Servings as a visitor may set them: in steps of
+	 * Mixmymeals_Meal_Plan::servings_step(), at least one step, at most
 	 * Mixmymeals_Meal_Plan::SERVINGS_MEAL_MAX — or what the item already
-	 * has, where a plan loaded into the planner came with more.
+	 * has, where a plan loaded into the planner came with more. Anything
+	 * that is no number is one serving. The floor of the item's eaters is
+	 * item_servings()'s.
 	 *
 	 * @param mixed $servings Raw value.
-	 * @param int   $current  Servings the item has now (0 = new).
-	 * @return int
+	 * @param float $current  Servings the item has now (0 = new).
+	 * @return int|float
 	 */
-	public static function clean_servings( $servings, int $current = 0 ): int {
+	public static function clean_servings( $servings, float $current = 0 ): int|float {
 
-		$cap = max( Mixmymeals_Meal_Plan::SERVINGS_MEAL_MAX, $current );
+		$cap   = max( (float) Mixmymeals_Meal_Plan::SERVINGS_MEAL_MAX, $current );
+		$value = Mixmymeals_Meal_Plan::normalise_servings( $servings ) ?? 1;
 
-		return max( 1, min( $cap, (int) $servings ) );
+		return Mixmymeals_Meal_Plan::servings_value( min( $cap, (float) $value ) );
+	}
+
+	/**
+	 * An item's servings after its floor moved from $old_floor — people
+	 * ticked or unticked, a portion changed: by as much as the floor
+	 * (Mixmymeals_Meal_Plan::follow_floor()), so a surplus stays.
+	 *
+	 * @param array $item      Item as it now is.
+	 * @param float $old_floor item_servings()['min'] before the change.
+	 * @return int|float
+	 */
+	public function follow_item_floor( array $item, float $old_floor ): int|float {
+
+		return Mixmymeals_Meal_Plan::follow_floor(
+			(float) ( Mixmymeals_Meal_Plan::normalise_servings( $item['servings'] ?? 1 ) ?? 1 ),
+			$old_floor,
+			(float) $this->item_servings( $item )['min']
+		);
 	}
 
 	/**
@@ -377,7 +399,7 @@ class Mixmymeals_Cart {
 	 */
 	public function add(
 		int $recipe_id,
-		?int $servings = null,
+		int|float|null $servings = null,
 		?string $type = null,
 		?int $day = null,
 		// ?string $note = null
@@ -551,6 +573,7 @@ class Mixmymeals_Cart {
 			return false;
 		}
 
+		$old_floor    = (float) $this->item_servings( $items[ $index ] )['min'];
 		$allowed_keys = array( 'servings', 'type', 'day', 'diet', 'eaters', 'portions' );
 
 		foreach ( $allowed_keys as $key ) {
@@ -570,8 +593,11 @@ class Mixmymeals_Cart {
 		// After the eaters: a figure for somebody who no longer eats it goes.
 		$items[ $index ]['portions'] = $this->clean_item_portions( $items[ $index ]['portions'] ?? array(), $items[ $index ]['eaters'] ?? array() );
 
-		// And the servings never below what the eaters now eat.
-		$items[ $index ]['servings'] = $this->item_servings( $items[ $index ] )['servings'];
+		// The servings follow the eaters where none were given, and are
+		// never below what the eaters now eat.
+		$items[ $index ]['servings'] = array_key_exists( 'servings', $data )
+			? $this->item_servings( $items[ $index ] )['servings']
+			: $this->follow_item_floor( $items[ $index ], $old_floor );
 
 		$this->save_items( $items );
 		return true;
@@ -715,7 +741,7 @@ class Mixmymeals_Cart {
 						'recipe'    => html_entity_decode( get_the_title( $recipe_id ), ENT_QUOTES, 'UTF-8' ),
 						'recipe_id' => $recipe_id,
 						'day'       => null === $day ? '' : (string) $day,
-						'servings'  => (int) $servings,
+						'servings'  => $servings,
 						'count'     => $count,
 						'source'    => $source,
 					)
@@ -843,8 +869,12 @@ class Mixmymeals_Cart {
 		$item = $items[ $index ];
 		unset( $item['note'] );
 
+		// The floor before this change: what eaters and portions move the
+		// servings by, where the servings themselves are not posted.
+		$old_floor = (float) $cart->item_servings( $item )['min'];
+
 		$item['servings'] = isset( $_POST['servings'] )
-			? self::clean_servings( sanitize_text_field( wp_unslash( $_POST['servings'] ) ), (int) ( $item['servings'] ?? 0 ) )
+			? self::clean_servings( sanitize_text_field( wp_unslash( $_POST['servings'] ) ), (float) ( $item['servings'] ?? 0 ) )
 			: $item['servings'] ?? 1;
 		$item['type']     = isset( $_POST['type'] )
 			? self::clean_type( sanitize_text_field( wp_unslash( $_POST['type'] ) ) )
@@ -866,9 +896,13 @@ class Mixmymeals_Cart {
 			$item['eaters']
 		);
 
-		// Never fewer servings than its eaters eat — ticking somebody more
-		// raises them — and the answer says so, with the note for a
-		// surplus, so the page can set both without computing anything.
+		// Ticking somebody or changing a portion moves the servings by as
+		// much as it moves the floor, so a surplus stays; never fewer than
+		// the eaters eat. The answer says so, with the note for a surplus,
+		// so the page can set both without computing anything.
+		if ( ! isset( $_POST['servings'] ) ) {
+			$item['servings'] = $cart->follow_item_floor( $item, $old_floor );
+		}
 		$mmm_servings     = $cart->item_servings( $item );
 		$item['servings'] = $mmm_servings['servings'];
 
@@ -993,7 +1027,7 @@ class Mixmymeals_Cart {
 
 			$cart->add(
 				$recipe_id,
-				max( 1, intval( $item['servings'] ?? 1 ) ),
+				self::clean_servings( $item['servings'] ?? 1, (float) ( $item['servings'] ?? 0 ) ),
 				self::clean_type( $item['type'] ?? '' ),
 				self::clean_day( $item['day'] ?? null ),
 				(string) ( $item['diet'] ?? '' ),
@@ -1061,7 +1095,7 @@ class Mixmymeals_Cart {
 		foreach ( $plan->with_servings_offset( $offset )->get_meal_rows() as $row ) {
 			$cart->add(
 				(int) $row['recipe_id'],
-				(int) $row['servings'],
+				$row['servings'],
 				(string) $row['type'],
 				$row['day'],
 				(string) ( $row['diet'] ?? '' ),
@@ -1141,6 +1175,10 @@ class Mixmymeals_Cart {
 			wp_send_json_error( array( 'code' => 'invalid_op' ), 400 );
 		}
 
+		// Each item's floor before the change: its servings move by as much
+		// as a person added, removed or eating more or less moves it.
+		$floors = array_map( static fn( $item ) => (float) $cart->item_servings( $item )['min'], $cart->get_items() );
+
 		$cart->save_eaters( $eaters );
 
 		// Every item keeps only people who are still listed.
@@ -1150,7 +1188,7 @@ class Mixmymeals_Cart {
 		foreach ( $items as $i => $item ) {
 			$items[ $i ]['eaters']   = self::clean_item_eaters( (array) ( $item['eaters'] ?? array() ), $ids );
 			$items[ $i ]['portions'] = $cart->clean_item_portions( (array) ( $item['portions'] ?? array() ), $items[ $i ]['eaters'] );
-			$items[ $i ]['servings'] = $cart->item_servings( $items[ $i ] )['servings'];
+			$items[ $i ]['servings'] = $cart->follow_item_floor( $items[ $i ], $floors[ $i ] ?? (float) $cart->item_servings( $items[ $i ] )['min'] );
 		}
 
 		$cart->save_items( $items );

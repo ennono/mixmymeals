@@ -4000,7 +4000,7 @@ class Mixmymeals_Shortcodes {
 							*/
 							$meal_disclosure = self::disclosure_chip( (int) $meal->get_id() );
 
-							$mmm_card_delta = (int) ( $mmm_changes['meals'][ (int) $meal->get_id() ] ?? 0 );
+							$mmm_card_delta = (float) ( $mmm_changes['meals'][ (int) $meal->get_id() ] ?? 0 );
 							?>
 						<a class="mmm-recipe-card<?php echo $thumb_id ? '' : ' mmm-recipe-card--noimg'; ?>" href="<?php echo esc_url( $meal_url ); ?>" data-meal-id="<?php echo esc_attr( (string) $meal->get_id() ); ?>">
 							<?php if ( $thumb_id ) : ?>
@@ -4039,7 +4039,7 @@ class Mixmymeals_Shortcodes {
 								<div class="mmm-recipe-card__meta">
 									<?php echo $meal_disclosure; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?>
 									<?php if ( $meal->get_servings() ) : ?>
-										<span class="mmm-chip mmm-chip--servings"><i class="mmm-icon fa-solid fa-users" aria-hidden="true"></i><?php echo esc_html( self::meal_servings_chip_text( (int) $meal->get_servings() ) ); ?><?php echo self::servings_delta_html( array_fill_keys( array( 'min', 'max' ), $mmm_card_delta ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?></span>
+										<span class="mmm-chip mmm-chip--servings"><i class="mmm-icon fa-solid fa-users" aria-hidden="true"></i><?php echo esc_html( self::meal_servings_chip_text( (float) $meal->get_servings() ) ); ?><?php echo self::servings_delta_html( array_fill_keys( array( 'min', 'max' ), $mmm_card_delta ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?></span>
 									<?php endif; ?>
 									<?php if ( $prep_time_string ) : ?>
 										<span class="mmm-chip"><i class="mmm-icon fa-solid fa-clock" aria-hidden="true"></i><?php echo esc_html( self::chip_text( 'prep_time', array( 'time' => $prep_time_string ) ) ); ?></span>
@@ -4368,10 +4368,13 @@ class Mixmymeals_Shortcodes {
 		};
 
 		if ( $base > 0 ) {
-			$count = max( 1, $base + $offset );
-			$value = number_format_i18n( $count );
+			// The rows already hold the floor; the plan with the offset
+			// says what every meal now has.
+			$count = (float) $plan->with_servings_offset( $offset )->servings_base();
+			$count = $count > 0 ? $count : max( 1, $base + $offset );
+			$value = Mixmymeals_Meal_Plan::format_portions( $count );
 			/* translators: %s: − the number of servings +. Keep the %s. */
-			$sentence = _n( 'For %s serving', 'For %s servings', $count, 'mixmymeals' );
+			$sentence = _n( 'For %s serving', 'For %s servings', Mixmymeals_Meal_Plan::servings_plural_n( $count ), 'mixmymeals' );
 		} else {
 			$value = 0 === $offset ? '±0' : Mixmymeals_Meal_Plan::format_servings_delta( $offset, $offset );
 			/* translators: %s: − the change +. Keep the %s. */
@@ -4523,17 +4526,17 @@ class Mixmymeals_Shortcodes {
 	/**
 	 * The servings chip of one meal: "4 Portionen", in the site's wording.
 	 *
-	 * @param int $servings Servings.
+	 * @param float $servings Servings, "1,75" where not whole.
 	 * @return string Plain text.
 	 */
-	private static function meal_servings_chip_text( int $servings ): string {
+	private static function meal_servings_chip_text( float $servings ): string {
 
 		return self::chip_text(
 			'servings',
 			array(
-				'count' => number_format_i18n( $servings ),
+				'count' => Mixmymeals_Meal_Plan::format_portions( $servings ),
 				/* translators: the word after a number of servings. */
-				'unit'  => _n( 'Serving', 'Servings', $servings, 'mixmymeals' ),
+				'unit'  => _n( 'Serving', 'Servings', Mixmymeals_Meal_Plan::servings_plural_n( $servings ), 'mixmymeals' ),
 			)
 		);
 	}
@@ -5506,7 +5509,7 @@ class Mixmymeals_Shortcodes {
 		$title     = get_the_title( $recipe_id );
 		$thumb     = get_the_post_thumbnail_url( $recipe_id, 'thumbnail' );
 		$type      = (string) ( $item['type'] ?? '' );
-		$servings  = (int) ( $item['servings'] ?? 2 );
+		$servings  = Mixmymeals_Meal_Plan::normalise_servings( $item['servings'] ?? 2 ) ?? 2;
 
 		// The floor its eaters set and what is planned beyond it, where the
 		// planner lists several people (Mixmymeals_Cart::item_servings()).
@@ -5552,7 +5555,7 @@ class Mixmymeals_Shortcodes {
 				<div class="mmm-plan-item-quick">
 					<label class="mmm-plan-item-quick__servings">
 						<input type="number" class="mmm-plan-item-servings" data-field="servings"
-						min="<?php echo esc_attr( (string) $mmm_min ); ?>" value="<?php echo esc_attr( (string) $servings ); ?>"
+						min="<?php echo esc_attr( (string) $mmm_min ); ?>" step="<?php echo esc_attr( (string) Mixmymeals_Meal_Plan::servings_step() ); ?>" value="<?php echo esc_attr( (string) $servings ); ?>"
 						aria-label="<?php esc_attr_e( 'Servings', 'mixmymeals' ); ?>">
 
 						<?php if ( null !== $plan && $plan->has_eaters() ) : ?>
@@ -6350,7 +6353,7 @@ class Mixmymeals_Shortcodes {
 		// Servings above the usual cap pass only where the planner already
 		// holds as many — a plan loaded into it may have come with more.
 		$cart_servings  = array_map(
-			static fn( $cart_item ) => (int) ( $cart_item['servings'] ?? 0 ),
+			static fn( $cart_item ) => (float) ( $cart_item['servings'] ?? 0 ),
 			( new Mixmymeals_Cart() )->get_items()
 		);
 		$known_servings = $cart_servings ? max( $cart_servings ) : 0;
@@ -6489,18 +6492,17 @@ class Mixmymeals_Shortcodes {
 			++$meals_created;
 
 			$meal->set_recipe_id( $item['recipe_id'] );
-			$meal->set_servings(
-				! empty( $item['servings'] )
-				? (int) $item['servings'] : 1
-			);
 			$meal->set_type( $item['type'] ?? '' );
 			if ( isset( $item['day'] ) ) {
 				$meal->set_day( (int) $item['day'] );
 			}
 			// Always: a recipe offering a choice is settled on save.
 			$meal->set_diet( $item['diet'] );
+			// Eaters and portions first: they move the servings (follow_floor()),
+			// the planner's number is then set as it stands.
 			$meal->set_eaters( $item['eaters'] );
 			$meal->set_eater_portions( $item['portions'] );
+			$meal->set_servings( ! empty( $item['servings'] ) ? $item['servings'] : 1 );
 		}
 
 		// Find out where to redirect now:
@@ -7008,8 +7010,10 @@ class Mixmymeals_Shortcodes {
 		// The page's address with the plan's difference kept and no count of its own.
 		$page = $plan->add_servings_arg( (string) get_permalink( $meal_id ), $plan->requested_servings_offset() );
 
-		$url = static function ( int $to ) use ( $page, $planned, $anchor ): string {
-			$base = $to === $planned ? $page : add_query_arg( Mixmymeals_Meal::SERVINGS_QUERY_VAR, $to, $page );
+		// The page's own count is whole; the plan's may be 1,75, which the
+		// steps leave for the next whole number, and the reset returns to.
+		$url = static function ( $to ) use ( $page, $planned, $anchor ): string {
+			$base = abs( (float) $to - (float) $planned ) < 0.0001 ? $page : add_query_arg( Mixmymeals_Meal::SERVINGS_QUERY_VAR, (int) $to, $page );
 
 			return $base . '#' . $anchor;
 		};
@@ -7033,10 +7037,12 @@ class Mixmymeals_Shortcodes {
 		};
 
 		/* translators: %s: − the number of servings +. Keep the %s. */
-		$sentence = _n( 'For %s serving', 'For %s servings', $shown, 'mixmymeals' );
-		$controls = $step( $shown - 1, 'down' )
-			. '<output class="mmm-plan-servings__value">' . esc_html( number_format_i18n( $shown ) ) . '</output>'
-			. $step( $shown + 1, 'up' );
+		$sentence = _n( 'For %s serving', 'For %s servings', Mixmymeals_Meal_Plan::servings_plural_n( (float) $shown ), 'mixmymeals' );
+		$down     = (int) ceil( round( (float) $shown, 3 ) ) - 1;
+		$up       = (int) floor( round( (float) $shown, 3 ) ) + 1;
+		$controls = $step( $down, 'down' )
+			. '<output class="mmm-plan-servings__value">' . esc_html( Mixmymeals_Meal_Plan::format_portions( (float) $shown ) ) . '</output>'
+			. $step( $up, 'up' );
 
 		$parts = explode( '%s', $sentence, 2 );
 		$line  = ( '' !== trim( $parts[0] ) ? '<span class="mmm-plan-servings__text">' . esc_html( trim( $parts[0] ) ) . '</span>' : '' )
@@ -7044,14 +7050,14 @@ class Mixmymeals_Shortcodes {
 			. ( isset( $parts[1] ) && '' !== trim( $parts[1] ) ? '<span class="mmm-plan-servings__text">' . esc_html( trim( $parts[1] ) ) . '</span>' : '' );
 
 		$reset = '';
-		if ( $shown !== $planned ) {
+		if ( abs( (float) $shown - (float) $planned ) > 0.0001 ) {
 			/* translators: %s: number of servings the plan gives this meal. */
-			$text  = sprintf( _n( 'As in the plan: %s serving', 'As in the plan: %s servings', $planned, 'mixmymeals' ), number_format_i18n( $planned ) );
+			$text  = sprintf( _n( 'As in the plan: %s serving', 'As in the plan: %s servings', Mixmymeals_Meal_Plan::servings_plural_n( (float) $planned ), 'mixmymeals' ), Mixmymeals_Meal_Plan::format_portions( (float) $planned ) );
 			$reset = '<a class="mmm-plan-servings__reset" rel="nofollow" href="' . esc_url( $url( $planned ) ) . '">' . esc_html( $text ) . '</a>';
 		}
 
 		return '<div class="mmm-plan-servings mmm-plan-servings--uniform mmm-plan-servings--meal"'
-			. ' id="' . esc_attr( $anchor ) . '" data-offset="' . esc_attr( (string) ( $shown - $meal->get_servings() ) ) . '">'
+			. ' id="' . esc_attr( $anchor ) . '" data-offset="' . esc_attr( (string) Mixmymeals_Meal_Plan::servings_value( (float) $shown - (float) $meal->get_servings() ) ) . '">'
 			. '<span class="mmm-plan-servings__line">' . $line . '</span>'
 			. $reset
 			. '</div>';
@@ -9920,8 +9926,8 @@ class Mixmymeals_Shortcodes {
 		$type_label = $type_map[ $meal->get_type() ] ?? '';
 		// As on the plan's cards: the stored servings, and what
 		// ?mmm_persons_to_add does to them appended ("3 Portionen +1").
-		$servings       = (int) $meal->get_servings();
-		$servings_delta = (int) $meal->get_shown_servings() - $servings;
+		$servings       = (float) $meal->get_servings();
+		$servings_delta = Mixmymeals_Meal_Plan::servings_value( (float) $meal->get_shown_servings() - $servings );
 
 		$kcal = 0;
 		if ( $recipe->is_valid() ) {
@@ -9965,9 +9971,9 @@ class Mixmymeals_Shortcodes {
 					$mmm_servings_chip  = self::chip_text(
 						'servings',
 						array(
-							'count' => number_format_i18n( absint( $servings ) ),
+							'count' => Mixmymeals_Meal_Plan::format_portions( $servings ),
 							/* translators: the word after a number of servings. */
-							'unit'  => _n( 'Serving', 'Servings', (int) $servings, 'mixmymeals' ),
+							'unit'  => _n( 'Serving', 'Servings', Mixmymeals_Meal_Plan::servings_plural_n( $servings ), 'mixmymeals' ),
 						)
 					);
 					$mmm_servings_delta = self::servings_delta_html( array_fill_keys( array( 'min', 'max' ), $servings_delta ) );
@@ -10071,7 +10077,7 @@ class Mixmymeals_Shortcodes {
 
 		$meal_obj       = new Mixmymeals_Meal( $meal_ID );
 		$servings       = $meal_obj->get_servings();
-		$servings_delta = $meal_obj->get_shown_servings() - $servings;
+		$servings_delta = Mixmymeals_Meal_Plan::servings_value( (float) $meal_obj->get_shown_servings() - (float) $servings );
 
 		$items = array();
 
@@ -10081,9 +10087,9 @@ class Mixmymeals_Shortcodes {
 		 * ------------------------- */
 		if ( $servings ) {
 			$items[] = '<span class="mmm-meta__item mmm-meta__item--servings">'
-						. intval( $servings ) . ' '
+						. esc_html( Mixmymeals_Meal_Plan::format_portions( (float) $servings ) ) . ' '
 						. esc_html(
-							$servings === 1 ? __( 'Serving', 'mixmymeals' )
+							1 === $servings ? __( 'Serving', 'mixmymeals' )
 								: __( 'Servings', 'mixmymeals' )
 						)
 						. ( 0 !== $servings_delta ? self::servings_delta_html(

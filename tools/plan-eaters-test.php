@@ -585,12 +585,14 @@ try {
 
 	echo PHP_EOL . '-- 10b. Never fewer servings than are eaten' . PHP_EOL;
 
-	$ok( '1 + 1.5 portions do not fit two servings: the dinner is raised to three', 3 === $pp_meal['d']->get_servings() && 3 === (int) get_post_meta( $pp_meal['d']->get_id(), 'servings', true ) );
-	$ok( 'and the plan reads three', 3 === (int) array_column( $pp->get_meal_rows(), 'servings', 'meal_id' )[ $pp_meal['d']->get_id() ] );
+	// Servings move in the portion step (quarters) since 4.22.0, so the
+	// floor is what is eaten, not that rounded up to a whole serving.
+	$ok( '1 + 1.5 portions do not fit two servings: the dinner is raised to 2.5', 2.5 === $pp_meal['d']->get_servings() && 2.5 === (float) get_post_meta( $pp_meal['d']->get_id(), 'servings', true ) );
+	$ok( 'and the plan reads 2.5', 2.5 === array_column( $pp->get_meal_rows(), 'servings', 'meal_id' )[ $pp_meal['d']->get_id() ] );
 	$pp_meal['d']->set_servings( 1 );
-	$ok( 'setting fewer keeps the floor', 3 === $pp_meal['d']->get_servings() );
+	$ok( 'setting fewer keeps the floor', 2.5 === $pp_meal['d']->get_servings() );
 	update_post_meta( $pp_meal['d']->get_id(), 'servings', 1 );
-	$ok( 'a row written past the class is floored on read', 3 === $pp_meal['d']->get_servings() && 3 === (int) array_column( $pp->get_meal_rows(), 'servings', 'meal_id' )[ $pp_meal['d']->get_id() ] );
+	$ok( 'a row written past the class is floored on read', 2.5 === $pp_meal['d']->get_servings() && 2.5 === array_column( $pp->get_meal_rows(), 'servings', 'meal_id' )[ $pp_meal['d']->get_id() ] );
 	$ok( 'the shopping list follows the floor, not the stored one', serialize( $pp->calc_shopping_list() ) !== $pp_shopping );
 	$pp_meal['d']->set_servings( 3 );
 
@@ -602,16 +604,22 @@ try {
 	$ok( 'no surplus at the floor', 0.0 === $pp_meal['d']->servings_surplus() && '' === Mixmymeals_Meal_Plan::servings_surplus_text( $pp_meal['d']->servings_surplus() ) );
 	$pp_meal['d']->set_servings( 4 );
 	$ok( 'four servings for 2.5 portions: 1.5 more than eaten', 1.5 === $pp_meal['d']->servings_surplus() && '' !== Mixmymeals_Meal_Plan::servings_surplus_text( 1.5 ) );
-	$ok( 'the breakfast at 2 for 1.5 is the floor, no note', 0.0 === $pp_meal['b']->servings_surplus() );
+	$ok( 'the breakfast at 2 for 1.5: half a serving more', 0.5 === $pp_meal['b']->servings_surplus() );
+	$pp_meal['b']->set_servings( '1,5' );
+	$ok( 'set to 1,5 (decimal comma) it is the floor, no note', 1.5 === $pp_meal['b']->get_servings() && 0.0 === $pp_meal['b']->servings_surplus() );
+	$pp_meal['b']->set_servings( 1.8 );
+	$ok( 'a value between the steps is snapped to the quarter', 1.75 === $pp_meal['b']->get_servings() );
+	$pp_meal['b']->set_servings( 1.5 );
 	$ok( 'a plan without people never notes a surplus', 0.0 === ( new Mixmymeals_Meal_Plan( $plan_id ) )->servings_surplus( 9, array( 'p1' => 1.0 ) ) || ( new Mixmymeals_Meal_Plan( $plan_id ) )->has_eaters() );
-	$pp_meal['d']->set_servings( 3 );
+	$pp_meal['d']->set_servings( 2.5 );
 
 	$bounds = $pp->servings_offset_bounds();
 	$ok( 'both meals at their floor: the plan page offers nothing to take away', 0 === $bounds['min'] );
 	$pp_meal['d']->set_servings( 5 );
-	$ok( 'the dinner at five: two to take away', -2 === $pp->servings_offset_bounds()['min'] );
+	$ok( 'the dinner at five (floor 2.5): three to take away, the last one only half', -3 === $pp->servings_offset_bounds()['min'] );
+	$ok( 'and −3 takes it to its floor', 2.5 === array_column( $pp->with_servings_offset( -3 )->get_meal_rows(), 'servings', 'meal_id' )[ $pp_meal['d']->get_id() ] );
 	$pp_meal['d']->set_servings( 3 );
-	$ok( 'and an offset of −5 stops there', array( 2, 3 ) === array_map( 'intval', array_column( $pp->with_servings_offset( -5 )->get_meal_rows(), 'servings' ) ) );
+	$ok( 'and an offset of −5 stops at each floor', array( 1.5, 2.5 ) === array_column( $pp->with_servings_offset( -5 )->get_meal_rows(), 'servings' ) );
 
 	$pp_meal['b']->set_eater_portions( array( 'p2' => 0, 'p1' => -1, 'zz' => 2 ) );
 	$ok( 'zero, negatives and unknown people are not stored', '' === get_post_meta( $pp_meal['b']->get_id(), Mixmymeals_Meal::META_EATER_PORTIONS, true ) );
@@ -636,9 +644,9 @@ try {
 
 	echo PHP_EOL . '-- 12. Servings start from the portions, then stay free' . PHP_EOL;
 
-	$ok( 'one adult and a half: two servings', 2 === $pp->default_servings() );
-	$ok( 'only person 2 at 1.5 of one meal: two servings', 2 === $pp->default_servings( array( 'p2' ), array( 'p2' => 1.5 ) ) );
-	$ok( 'only person 2 at half: one serving', 1 === $pp->default_servings( array( 'p2' ) ) );
+	$ok( 'one adult and a half: 1.5 servings', 1.5 === $pp->default_servings() );
+	$ok( 'only person 2 at 1.5 of one meal: 1.5 servings', 1.5 === $pp->default_servings( array( 'p2' ), array( 'p2' => 1.5 ) ) );
+	$ok( 'only person 2 at half: half a serving', 0.5 === $pp->default_servings( array( 'p2' ) ) );
 
 	$create = new WP_REST_Request( 'POST', '/mixmymeals/v1/meals' );
 	$create->set_body_params(
@@ -674,7 +682,18 @@ try {
 	$meta->render_meal_plan_overview_meta_box( get_post( $pp_id ) );
 	$box = (string) ob_get_clean();
 	$ok( 'the Meals box has a portions field per person', false !== strpos( $box, 'mmm_plan_meals[' . $d_id . '][portions][p2]' ) && false !== strpos( $box, 'value="1.5"' ) );
-	$ok( 'and the servings field its floor', false !== strpos( $box, 'min="3" step="1" name="mmm_plan_meals[' . $d_id . '][servings]"' ) );
+	$ok( 'and the servings field its floor, in quarters', false !== strpos( $box, 'min="2.5" step="0.25" name="mmm_plan_meals[' . $d_id . '][servings]"' ) );
+	$ok( 'and the number it was printed with', false !== strpos( $box, 'name="mmm_plan_meals[' . $d_id . '][servings_shown]" value="3"' ) );
+
+	// A smaller portion lowers the meal by as much, the surplus stays —
+	// also when the box posts the servings as they were printed.
+	$post_pp( array( $d_id => array( 'eaters_shown' => '1', 'eaters' => array( 'p1', 'p2' ), 'portions' => array( 'p2' => '0,75' ), 'servings' => '3', 'servings_shown' => '3' ) ) );
+	$ok( 'Meals box: person 2 at 0.75 instead of 1.5 takes the dinner from 3 to 2.25', 2.25 === ( new Mixmymeals_Meal( $d_id ) )->get_servings() );
+	$post_pp( array( $d_id => array( 'eaters_shown' => '1', 'eaters' => array( 'p1', 'p2' ), 'portions' => array( 'p2' => '1.5' ), 'servings' => '2,25', 'servings_shown' => '2.25' ) ) );
+	$ok( 'back to 1.5: raised to the floor only, as before', 2.5 === ( new Mixmymeals_Meal( $d_id ) )->get_servings() );
+	$post_pp( array( $d_id => array( 'servings' => '3,25', 'servings_shown' => '2.5' ) ) );
+	$ok( 'a changed number is set, in quarters', 3.25 === ( new Mixmymeals_Meal( $d_id ) )->get_servings() );
+	$pp_meal['d']->set_servings( 3 );
 	$pp_meal['d']->set_servings( 4 );
 	ob_start();
 	$meta->render_meal_plan_overview_meta_box( get_post( $pp_id ) );
@@ -695,6 +714,16 @@ try {
 	$meta->save_plan_eaters( $pp_id );
 	$_POST = array();
 	$ok( 'People box: person 2 usually eats 0.75', 0.75 === array_column( ( new Mixmymeals_Meal_Plan( $pp_id ) )->get_eaters(), 'portions', 'id' )['p2'] );
+	$ok( 'the breakfast at its floor is raised with it, 1.5 to 1.75', 1.75 === ( new Mixmymeals_Meal( $pp_meal['b']->get_id() ) )->get_servings() );
+	$_POST                          = array();
+	$_POST['mmm_plan_eaters_nonce'] = wp_create_nonce( 'mmm_plan_eaters_meta_box' );
+	$_POST['mmm_plan_eaters']       = array( 'p2' => array( 'portions' => '0,5' ) );
+	$meta->save_plan_eaters( $pp_id );
+	$ok( 'and lowered again with it, to 1.5', 1.5 === ( new Mixmymeals_Meal( $pp_meal['b']->get_id() ) )->get_servings() );
+	$_POST['mmm_plan_eaters_nonce'] = wp_create_nonce( 'mmm_plan_eaters_meta_box' );
+	$_POST['mmm_plan_eaters']       = array( 'p2' => array( 'portions' => '0,75' ) );
+	$meta->save_plan_eaters( $pp_id );
+	$_POST = array();
 	$ok( 'the breakfast follows, the dinner keeps its own 1.5', array( 'p1' => 1.0, 'p2' => 0.75 ) === $pp_meal['b']->get_eater_portions() && array( 'p1' => 1.0, 'p2' => 1.5 ) === $pp_meal['d']->get_eater_portions() );
 
 	echo PHP_EOL . '-- 14. Planner and plan page agree, portions included' . PHP_EOL;
@@ -749,11 +778,26 @@ try {
 	$answer = $ajax( 'mmm_update_cart_item', array( 'index' => 0, 'servings' => 4 ) );
 	$ok( 'planner: four servings say "1 serving more than eaten"', 4 === (int) ( $answer['data']['item']['servings'] ?? 0 ) && Mixmymeals_Meal_Plan::servings_surplus_text( 1.0 ) === ( $answer['data']['surplus'] ?? null ) );
 	$answer = $ajax( 'mmm_update_cart_item', array( 'index' => 0, 'eaters' => 'p1' ) );
-	$ok( 'unticking person 2 keeps the four and says "3 more"', 4 === (int) ( $answer['data']['item']['servings'] ?? 0 ) && 1 === ( $answer['data']['min_servings'] ?? 0 ) && Mixmymeals_Meal_Plan::servings_surplus_text( 3.0 ) === ( $answer['data']['surplus'] ?? null ) );
+	// Unticking takes the floor from 3 to 1: the four follow by as much
+	// and keep their one serving more (4.22.0; until then they stayed at 4).
+	$ok( 'unticking person 2 lowers the four to two and keeps "1 more"', 2 === ( $answer['data']['item']['servings'] ?? 0 ) && 1 === ( $answer['data']['min_servings'] ?? 0 ) && Mixmymeals_Meal_Plan::servings_surplus_text( 1.0 ) === ( $answer['data']['surplus'] ?? null ) );
 	$builder = do_shortcode( '[mmm_meal_plan_builder]' );
-	$ok( 'the planner item carries the floor and the note', false !== strpos( $builder, 'min="1" value="4"' ) && false !== strpos( $builder, esc_html( Mixmymeals_Meal_Plan::servings_surplus_text( 3.0 ) ) ) );
+	$ok( 'the planner item carries the floor, the step and the note', false !== strpos( $builder, 'min="1" step="0.25" value="2"' ) && false !== strpos( $builder, esc_html( Mixmymeals_Meal_Plan::servings_surplus_text( 1.0 ) ) ) );
 	$answer = $ajax( 'mmm_update_cart_item', array( 'index' => 0, 'eaters' => 'p1,p2', 'portions' => wp_slash( wp_json_encode( array( 'p2' => '4' ) ) ) ) );
 	$ok( 'ticking person 2 back at four portions raises the servings to five', 5 === (int) ( $answer['data']['item']['servings'] ?? 0 ) && '' === ( $answer['data']['surplus'] ?? null ) );
+
+	$ajax( 'mmm_update_cart_item', array( 'index' => 0, 'servings' => '6' ) );
+	$answer = $ajax( 'mmm_update_cart_item', array( 'index' => 0, 'portions' => wp_slash( wp_json_encode( array( 'p2' => '2,5' ) ) ) ) );
+	$ok( 'planner: person 2 eats 1.5 less, the six follow to 4.5, still one more', 4.5 === ( $answer['data']['item']['servings'] ?? 0 ) && 3.5 === ( $answer['data']['min_servings'] ?? 0 ) && Mixmymeals_Meal_Plan::servings_surplus_text( 1.0 ) === ( $answer['data']['surplus'] ?? null ) );
+	$answer = $ajax( 'mmm_update_cart_item', array( 'index' => 0, 'servings' => '3,75' ) );
+	$ok( 'planner: servings in quarters, 3,75', 3.75 === ( $answer['data']['item']['servings'] ?? 0 ) );
+	$answer = $ajax( 'mmm_update_cart_item', array( 'index' => 0, 'servings' => '3,6' ) );
+	$ok( 'planner: 3,6 is snapped to the quarter', 3.5 === ( $answer['data']['item']['servings'] ?? 0 ) || 3.75 === ( $answer['data']['item']['servings'] ?? 0 ) );
+	$ajax( 'mmm_update_cart_item', array( 'index' => 0, 'servings' => '4,5' ) );
+	$ajax( 'mmm_cart_eaters', array( 'op' => 'portions', 'id' => 'p1', 'portions' => '0,5' ) );
+	$ok( 'planner: a smaller usual portion lowers every meal it eats by as much', 4.0 === (float) ( ( new Mixmymeals_Cart() )->get_items()[0]['servings'] ?? 0 ) );
+	$ajax( 'mmm_cart_eaters', array( 'op' => 'portions', 'id' => 'p1', 'portions' => '1' ) );
+	$ok( 'and a larger one raises it to the floor only', 4.0 === (float) ( ( new Mixmymeals_Cart() )->get_items()[0]['servings'] ?? 0 ) );
 
 	$ajax( 'mmm_cart_eaters', array( 'op' => 'portions', 'id' => 'p1', 'portions' => '1,5' ) );
 	$ok( 'and a person\'s usual portions', 1.5 === array_column( ( new Mixmymeals_Cart() )->get_eaters(), 'portions', 'id' )['p1'] );

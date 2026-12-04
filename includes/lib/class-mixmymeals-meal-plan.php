@@ -48,7 +48,7 @@ class Mixmymeals_Meal_Plan {
 	 * Meals handed in rather than read from the database — see from_meal_rows().
 	 * Null for every plan that exists as a post.
 	 *
-	 * @var array<int, array{recipe_id:int, servings:int, day:int|null, type:string}>|null
+	 * @var array<int, array{recipe_id:int, servings:int|float, day:int|null, type:string}>|null
 	 */
 	private $rows = null;
 
@@ -102,7 +102,7 @@ class Mixmymeals_Meal_Plan {
 				'recipe_id'    => $recipe_id,
 				// Never fewer than its eaters eat (min_servings()), the floor
 				// Mixmymeals_Meal::get_servings() keeps too.
-				'servings'     => max( $floor, (int) ( $row['servings'] ?? 1 ) ),
+				'servings'     => max( $floor, self::normalise_servings( $row['servings'] ?? 1 ) ?? 1 ),
 				'day'          => ( $day >= 1 && $day <= 7 ) ? $day : null,
 				'type'         => array_key_exists( $type, Mixmymeals_Meal::get_plaintext_meal_type_map() ) ? $type : '',
 				// Resolved, not validated: row_recipe() asks the recipe,
@@ -136,7 +136,7 @@ class Mixmymeals_Meal_Plan {
 	 * A row of for_eater() carries `portion`, that one person's factor,
 	 * which calc_nutrition() and get_ingredient_portion_weights() apply.
 	 *
-	 * @return array<int, array{meal_id:int, recipe_id:int, servings:int, day:int|null, type:string, diet:string, eaters:string[], portions:array<string,float>}>
+	 * @return array<int, array{meal_id:int, recipe_id:int, servings:int|float, day:int|null, type:string, diet:string, eaters:string[], portions:array<string,float>}>
 	 */
 	public function get_meal_rows(): array {
 
@@ -157,7 +157,7 @@ class Mixmymeals_Meal_Plan {
 			$rows[] = array(
 				'meal_id'      => (int) $meal_post->ID,
 				'recipe_id'    => (int) $meal->get_recipe_id(),
-				'servings'     => max( $floor, (int) $meal->get_stored_servings() ),
+				'servings'     => max( $floor, $meal->get_stored_servings() ),
 				'day'          => $meal->get_day(),
 				'type'         => (string) $meal->get_type(),
 				'diet'         => $meal->get_diet(),
@@ -457,6 +457,10 @@ class Mixmymeals_Meal_Plan {
 	 * Meals pointing at a person no longer listed lose that person on the
 	 * next read (clean_eaters()); a meal left with nobody is eaten by all.
 	 *
+	 * Every meal's servings follow its floor (follow_floor()): a person
+	 * added, removed or eating more or less as a rule moves each meal they
+	 * eat by as much, and a planned surplus stays.
+	 *
 	 * @param array $people Each with id (optional for a new person), name, profile.
 	 * @return void
 	 */
@@ -468,13 +472,23 @@ class Mixmymeals_Meal_Plan {
 		}
 
 		$people = self::sanitize_eaters( $people );
+		$floors = array();
+
+		foreach ( $this->get_meals() as $meal_post ) {
+			$floors[ (int) $meal_post->ID ] = ( new Mixmymeals_Meal( (int) $meal_post->ID ) )->min_servings();
+		}
 
 		if ( ! $people || ( 1 === count( $people ) && '' === $people[0]['name'] && self::DEFAULT_PROFILE === $people[0]['profile'] && self::DEFAULT_EATER === $people[0]['id'] && self::DEFAULT_PORTION === $people[0]['portions'] ) ) {
 			delete_post_meta( $this->post_id, self::EATERS_META );
-			return;
+		} else {
+			update_post_meta( $this->post_id, self::EATERS_META, $people );
 		}
 
-		update_post_meta( $this->post_id, self::EATERS_META, $people );
+		$this->eaters = null;
+
+		foreach ( $floors as $meal_id => $floor ) {
+			( new Mixmymeals_Meal( $meal_id ) )->follow_floor( (float) $floor );
+		}
 	}
 
 	/**
@@ -636,24 +650,24 @@ class Mixmymeals_Meal_Plan {
 
 	/**
 	 * The servings a new meal of this plan starts with: what its people
-	 * usually eat together, rounded up to whole servings (two adults and a
-	 * child at half a portion start at three). Only a default — servings
+	 * usually eat together (two adults and a child at half a portion start
+	 * at 2,5). Only a default — servings
 	 * stay free, for leftovers and guests, and the shopping list reads
 	 * nothing else.
 	 *
 	 * @param string[]|null $eaters   Who eats the meal; null for everybody.
 	 * @param array         $portions What they eat of it where it differs
 	 *                                from their usual (resolve_portions()).
-	 * @return int
+	 * @return int|float
 	 */
-	public function default_servings( ?array $eaters = null, array $portions = array() ): int {
+	public function default_servings( ?array $eaters = null, array $portions = array() ): int|float {
 
 		return $this->min_servings( $eaters, $portions );
 	}
 
 	/**
 	 * The fewest servings a meal may have: what its eaters eat of it
-	 * together, rounded up. A meal planned for fewer servings than are
+	 * together, in steps of portion_step(). A meal planned for fewer servings than are
 	 * eaten is a meal somebody goes hungry at, so every reader and writer
 	 * keeps to this — Mixmymeals_Meal::get_servings() / set_servings(), the
 	 * rows of get_meal_rows() and from_meal_rows(), the planner's items,
@@ -665,39 +679,124 @@ class Mixmymeals_Meal_Plan {
 	 *
 	 * @param string[]|null $eaters   Who eats the meal; null for everybody.
 	 * @param array         $portions The meal's own figures (resolve_portions()).
-	 * @return int
+	 * @return int|float
 	 */
-	public function min_servings( ?array $eaters = null, array $portions = array() ): int {
+	public function min_servings( ?array $eaters = null, array $portions = array() ): int|float {
 
 		return self::servings_floor( $this->resolve_portions( $portions, self::clean_eaters( $eaters ?? array(), $this->eater_ids() ) ) );
 	}
 
 	/**
-	 * The floor of servings for resolved portions: their sum, rounded up,
-	 * at least one.
+	 * The floor of servings for resolved portions: their sum, rounded up to
+	 * the portion step (a stored figure may predate a coarser step), at
+	 * least one step.
 	 *
 	 * @param array<string,float> $portions From resolve_portions().
-	 * @return int
+	 * @return int|float
 	 */
-	private static function servings_floor( array $portions ): int {
+	private static function servings_floor( array $portions ): int|float {
 
-		// A float sum of quarters is exact, but 2.0000000001 must not become 3.
-		return max( 1, (int) ceil( round( array_sum( $portions ), 3 ) ) );
+		$step = self::servings_step();
+		// A float sum of quarters is exact, but 2.0000000001 must not become 2.25.
+		$sum = round( array_sum( $portions ), 3 );
+
+		return self::servings_value( max( $step, ceil( round( $sum / $step, 6 ) ) * $step ) );
+	}
+
+	/**
+	 * The step servings move in: the portion step (portion_step()), so a
+	 * meal can be cooked for exactly what its people eat — 1,75 for one
+	 * portion and three quarters. 0,01 where portions are free.
+	 *
+	 * @return float
+	 */
+	public static function servings_step(): float {
+
+		$step = self::portion_step();
+
+		return $step > 0 ? $step : 0.01;
+	}
+
+	/**
+	 * Servings as written: a positive number, decimal comma accepted,
+	 * snapped to servings_step() (at least one step). null for anything
+	 * else. No cap — callers that limit a visitor apply their own
+	 * (Mixmymeals_Cart::clean_servings()).
+	 *
+	 * @param mixed $raw Raw value.
+	 * @return int|float|null
+	 */
+	public static function normalise_servings( $raw ): int|float|null {
+
+		if ( null === $raw || is_array( $raw ) || is_bool( $raw ) ) {
+			return null;
+		}
+
+		$raw = str_replace( ',', '.', trim( (string) $raw ) );
+
+		if ( '' === $raw || ! is_numeric( $raw ) || (float) $raw <= 0 ) {
+			return null;
+		}
+
+		$step = self::servings_step();
+
+		return self::servings_value( max( $step, round( (float) $raw / $step ) * $step ) );
+	}
+
+	/**
+	 * A number of servings as stored and serialised: an int where it is
+	 * whole, so "4" stays 4 in every row, cart item and JSON answer, and
+	 * only a fraction is a float.
+	 *
+	 * @param float $servings Servings.
+	 * @return int|float
+	 */
+	public static function servings_value( float $servings ): int|float {
+
+		$servings = round( $servings, 3 );
+
+		return abs( $servings - round( $servings ) ) < 0.0001 ? (int) round( $servings ) : $servings;
+	}
+
+	/**
+	 * The servings of a meal after its floor moved — its people changed, or
+	 * what they eat.
+	 *
+	 * Down: by as much as the floor, so a meal at the floor follows it and a
+	 * surplus somebody planned stays what it was (site owner's decision,
+	 * December 2026). Up: only as far as the floor, as always — servings
+	 * above it already feed the newcomer (a plan whose servings were its
+	 * people before it listed any must not gain a serving per meal).
+	 * Servings stored below the old floor count as the floor, as every read
+	 * takes them.
+	 *
+	 * @param float $servings  Servings as stored.
+	 * @param float $old_floor Floor before the change.
+	 * @param float $new_floor Floor after it.
+	 * @return int|float
+	 */
+	public static function follow_floor( float $servings, float $old_floor, float $new_floor ): int|float {
+
+		if ( $new_floor >= $old_floor ) {
+			return self::servings_value( max( $servings, $new_floor ) );
+		}
+
+		return self::servings_value( max( $new_floor, max( $servings, $old_floor ) + $new_floor - $old_floor ) );
 	}
 
 	/**
 	 * How many servings a meal plans beyond what its eaters eat — 0 where
-	 * it plans no more than the floor (rounding up 2.5 to 3 is not a
-	 * surplus anybody planned), and 0 on a plan without several people,
+	 * it plans no more than the floor (rounding a figure up to the step is
+	 * not a surplus anybody planned), and 0 on a plan without several people,
 	 * where the servings have always simply been the people.
 	 *
-	 * @param int                 $servings The meal's servings.
+	 * @param float               $servings The meal's servings.
 	 * @param array<string,float> $portions Its resolved portions (a row's `portions`).
 	 * @return float
 	 */
-	public function servings_surplus( int $servings, array $portions ): float {
+	public function servings_surplus( float $servings, array $portions ): float {
 
-		if ( ! $this->has_eaters() || $servings <= self::servings_floor( $portions ) ) {
+		if ( ! $this->has_eaters() || $servings <= self::servings_floor( $portions ) + 0.0001 ) {
 			return 0.0;
 		}
 
@@ -719,7 +818,7 @@ class Mixmymeals_Meal_Plan {
 
 		return sprintf(
 			/* translators: %s: servings planned beyond what the people eating eat, e.g. "1" or "1,5". */
-			_n( '%s serving more than eaten', '%s servings more than eaten', (int) ceil( $surplus ), 'mixmymeals' ),
+			_n( '%s serving more than eaten', '%s servings more than eaten', self::servings_plural_n( $surplus ), 'mixmymeals' ),
 			self::format_portions( $surplus )
 		);
 	}
@@ -1340,7 +1439,7 @@ class Mixmymeals_Meal_Plan {
 
 		// From the rows, so a plan built from rows states what it holds.
 		foreach ( $this->get_meal_rows() as $row ) {
-			$val = absint( $row['servings'] );
+			$val = (float) $row['servings'];
 			if ( $val > 0 ) {
 				$servings[] = $val;
 			}
@@ -1416,16 +1515,16 @@ class Mixmymeals_Meal_Plan {
 
 		foreach ( $this->get_meal_rows() as $row ) {
 
-			$servings = (int) $row['servings'];
+			$servings = (float) $row['servings'];
 			// Fewer people at the table, never fewer servings than the
 			// listed eaters eat (min_servings()).
-			$shown = max( (int) ( $row['min_servings'] ?? 1 ), $servings + $offset );
+			$shown = max( (float) ( $row['min_servings'] ?? 1 ), $servings + $offset );
 
 			if ( $offset > 0 ) {
-				$shown = min( $shown, max( $servings, self::SERVINGS_MEAL_MAX ) );
+				$shown = min( $shown, max( $servings, (float) self::SERVINGS_MEAL_MAX ) );
 			}
 
-			$row['servings'] = $shown;
+			$row['servings'] = self::servings_value( $shown );
 			$rows[]          = $row;
 		}
 
@@ -1440,13 +1539,13 @@ class Mixmymeals_Meal_Plan {
 	 * there are no meals). Decides whether the field reads "for − 4 +
 	 * servings" or "servings: − ±0 + at every meal".
 	 *
-	 * @return int
+	 * @return int|float
 	 */
-	public function servings_base(): int {
+	public function servings_base(): int|float {
 
-		$servings = array_unique( array_map( 'intval', array_column( $this->get_meal_rows(), 'servings' ) ) );
+		$servings = array_unique( array_map( static fn( $s ) => (string) self::servings_value( (float) $s ), array_column( $this->get_meal_rows(), 'servings' ) ) );
 
-		return 1 === count( $servings ) ? (int) reset( $servings ) : 0;
+		return 1 === count( $servings ) ? self::servings_value( (float) reset( $servings ) ) : 0;
 	}
 
 	/**
@@ -1465,11 +1564,13 @@ class Mixmymeals_Meal_Plan {
 		// meal with the most room decides where taking away stops changing
 		// anything (one serving for a plan without people, as before).
 		foreach ( $rows as $row ) {
-			$room[] = (int) ( $row['min_servings'] ?? 1 ) - (int) $row['servings'];
+			$room[] = (float) ( $row['min_servings'] ?? 1 ) - (float) $row['servings'];
 		}
 
+		// Whole differences only: −1 still takes a meal of 2,75 with a
+		// floor of 2 down to its floor, so the bound rounds away from zero.
 		return array(
-			'min' => $room ? min( 0, min( $room ) ) : 0,
+			'min' => $room ? min( 0, (int) floor( round( min( $room ), 3 ) ) ) : 0,
 			'max' => $rows ? self::SERVINGS_OFFSET_MAX : 0,
 		);
 	}
@@ -1576,7 +1677,7 @@ class Mixmymeals_Meal_Plan {
 	 * The servings per weekday, lowest and highest, in the plan's own order.
 	 * Meals without a day are under 0, last.
 	 *
-	 * @return array<int, array{min:int, max:int}>
+	 * @return array<int, array{min:int|float, max:int|float}>
 	 */
 	public function servings_by_day(): array {
 
@@ -1586,7 +1687,7 @@ class Mixmymeals_Meal_Plan {
 
 			$day      = (int) $row['day'];
 			$day      = ( $day >= 1 && $day <= 7 ) ? $day : 0;
-			$servings = (int) $row['servings'];
+			$servings = self::servings_value( (float) $row['servings'] );
 
 			$found[ $day ] = isset( $found[ $day ] )
 				? array(
@@ -1625,7 +1726,7 @@ class Mixmymeals_Meal_Plan {
 	 * now for.
 	 *
 	 * @param int $offset Difference, as from requested_servings_offset().
-	 * @return array{meals:array<int,int>, days:array<int,array{min:int,max:int}>, plan:array{min:int,max:int}}
+	 * @return array{meals:array<int,int|float>, days:array<int,array{min:int|float,max:int|float}>, plan:array{min:int|float,max:int|float}}
 	 *         Per meal ID; per weekday (0 for meals without one) and for the
 	 *         whole plan the lowest and highest change.
 	 */
@@ -1653,7 +1754,7 @@ class Mixmymeals_Meal_Plan {
 				continue;
 			}
 
-			$delta = (int) $now - (int) $row['servings'];
+			$delta = self::servings_value( (float) $now - (float) $row['servings'] );
 			$day   = (int) $row['day'];
 			$day   = ( $day >= 1 && $day <= 7 ) ? $day : 0;
 
@@ -1692,24 +1793,24 @@ class Mixmymeals_Meal_Plan {
 	 * meals behind one figure changed by different amounts — only the floor
 	 * of one serving does that — the range, "−3 … −1".
 	 *
-	 * @param int $min Lowest change.
-	 * @param int $max Highest change.
+	 * @param float $min Lowest change.
+	 * @param float $max Highest change.
 	 * @return string
 	 */
-	public static function format_servings_delta( int $min, int $max ): string {
+	public static function format_servings_delta( float $min, float $max ): string {
 
-		$one = static function ( int $d ): string {
-			if ( 0 === $d ) {
+		$one = static function ( float $d ): string {
+			if ( abs( $d ) < 0.0001 ) {
 				return '±0';
 			}
-			return ( $d > 0 ? '+' : "\u{2212}" ) . number_format_i18n( abs( $d ) );
+			return ( $d > 0 ? '+' : "\u{2212}" ) . self::format_portions( abs( $d ) );
 		};
 
-		if ( 0 === $min && 0 === $max ) {
+		if ( abs( $min ) < 0.0001 && abs( $max ) < 0.0001 ) {
 			return '';
 		}
 
-		return $min === $max ? $one( $min ) : $one( $min ) . ' … ' . $one( $max );
+		return abs( $min - $max ) < 0.0001 ? $one( $min ) : $one( $min ) . ' … ' . $one( $max );
 	}
 
 	/**
@@ -1718,19 +1819,34 @@ class Mixmymeals_Meal_Plan {
 	 * can list its eaters, servings and people are two numbers (see
 	 * min_servings()), and people are said by format_people().
 	 *
-	 * @param int $min Lowest servings.
-	 * @param int $max Highest servings.
+	 * @param float $min Lowest servings.
+	 * @param float $max Highest servings.
 	 * @return string
 	 */
-	public static function format_servings( int $min, int $max ): string {
+	public static function format_servings( float $min, float $max ): string {
 
-		if ( $min === $max ) {
+		if ( abs( $min - $max ) < 0.0001 ) {
 			/* translators: %s: number of servings. */
-			return sprintf( _n( '%s serving', '%s servings', $max, 'mixmymeals' ), number_format_i18n( $max ) );
+			return sprintf( _n( '%s serving', '%s servings', self::servings_plural_n( $max ), 'mixmymeals' ), self::format_portions( $max ) );
 		}
 
 		/* translators: 1: lowest, 2: highest number of servings. */
-		return sprintf( __( '%1$s–%2$s servings', 'mixmymeals' ), number_format_i18n( $min ), number_format_i18n( $max ) );
+		return sprintf( __( '%1$s–%2$s servings', 'mixmymeals' ), self::format_portions( $min ), self::format_portions( $max ) );
+	}
+
+	/**
+	 * The number _n() chooses the plural form of "servings" by: the count
+	 * itself where whole, else one that is plural ("1,5 Portionen",
+	 * "0,5 Portionen").
+	 *
+	 * @param float $servings Servings.
+	 * @return int
+	 */
+	public static function servings_plural_n( float $servings ): int {
+
+		$value = self::servings_value( $servings );
+
+		return is_int( $value ) ? $value : 2;
 	}
 
 	/**

@@ -2961,10 +2961,10 @@ class Mixmymeals_Subscriptions {
 			$link     = get_permalink( $meal_post->ID );
 			$type     = $meal->get_type();
 			$type     = isset( $types[ $type ] ) ? $type : 'other';
-			$servings = max( 1, (int) $meal->get_servings() );
+			$servings = (float) $meal->get_servings();
 
 			$meta   = array();
-			$meta[] = sprintf( /* translators: %d: number of servings. */ _n( '%d serving', '%d servings', $servings, 'mixmymeals' ), $servings );
+			$meta[] = Mixmymeals_Meal_Plan::format_servings( $servings, $servings );
 
 			// Per-person calories and cost (one serving) from the linked recipe.
 			$cal_line = '';

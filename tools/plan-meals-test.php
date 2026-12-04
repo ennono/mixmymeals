@@ -242,8 +242,8 @@ $ok( 'one meal more', $before + 1 === count( $meals_of() ) );
 $added = new Mixmymeals_Meal( (int) $first['data']['id'] );
 $ok( 'the new meal has the picked recipe', (int) $added->get_recipe_id() === (int) $recipe_a );
 $ok( 'the new meal has the picked day', 6 === $added->get_day() );
-// One portion and a half, rounded up.
-$ok( 'an empty servings field becomes what its eaters eat', 2 === $added->get_servings() );
+// One portion and a half — in quarters since 4.22.0, no longer rounded up.
+$ok( 'an empty servings field becomes what its eaters eat', 1.5 === $added->get_servings() );
 
 /*
  * The one-shot token is deliberately not spent here. It guards against the

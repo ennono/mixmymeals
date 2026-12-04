@@ -552,6 +552,9 @@ try {
 	$ok( 'its links keep the plan\'s difference', false !== strpos( $html, 'mmm_persons_to_add=2' ) && false !== strpos( $html, 'mmm_servings=3' ) );
 	unset( $_GET[ Mixmymeals_Meal::SERVINGS_QUERY_VAR ], $_GET[ Mixmymeals_Meal_Plan::SERVINGS_QUERY_VAR ] );
 	$mixed->set_eaters( $mmm_eaters_before );
+	// Taking the people away again lowers the meal with its floor (4.22.0);
+	// the rest of this section reads the plan's three servings.
+	( new Mixmymeals_Meal( $meal_id ) )->set_servings( 3 );
 
 	$_GET[ Mixmymeals_Meal_Plan::SERVINGS_QUERY_VAR ] = '1';
 	$html = $meal_html();

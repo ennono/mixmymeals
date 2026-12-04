@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.22.0
+Stable tag: 4.23.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,17 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.23.0 =
+
+Changed:
+* A meal's servings move in the portion step of the people (quarters by
+  default), in the planner, the Meals box, the meal screen and REST/MCP:
+  1 + 0.75 portions are 1.75 servings, no longer rounded up to 2.
+* Less eaten lowers the meal: unticking somebody, a smaller portion for one
+  meal, a smaller usual portion or a person removed take the servings down
+  by as much as the floor drops; a surplus somebody planned stays. More
+  eaten still raises them only as far as the floor.
 
 = 4.22.0 =
 
