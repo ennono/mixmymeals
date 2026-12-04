@@ -2481,10 +2481,13 @@ class Mixmymeals_Shortcodes {
 	}
 
 	/**
-	 * What a plan card shows as its picture: the mosaic of dishes from two
-	 * pictures up, below that the single image — one tile in a grid for three
-	 * looks like a layout that failed, not like a plan. The one place that
-	 * decides it; the browse cards, the embed and [mmm_meal_plan_collage] ask.
+	 * What a plan card shows as its picture: the plan's own featured image
+	 * where it has one — somebody chose it for this plan, so it is not mixed
+	 * with dish pictures (4.25.3, site owner's decision) —, otherwise the
+	 * mosaic of dishes from two pictures up, below that the single image — one
+	 * tile in a grid for three looks like a layout that failed, not like a
+	 * plan. The one place that decides it; the browse cards, the embed and
+	 * [mmm_meal_plan_collage] ask.
 	 *
 	 * @param int    $plan_id Meal plan post ID.
 	 * @param string $size    Image size.
@@ -2492,6 +2495,13 @@ class Mixmymeals_Shortcodes {
 	 *                                        the number of tiles (0 = single image).
 	 */
 	private function meal_plan_card_media( int $plan_id, string $size = 'medium' ): array {
+
+		if ( get_post_thumbnail_id( $plan_id ) ) {
+			return array(
+				'media'  => $this->get_meal_plan_card_thumbnail( $plan_id, $size ),
+				'mosaic' => 0,
+			);
+		}
 
 		$images = $this->get_meal_plan_card_images( $plan_id, 3, $size );
 
@@ -2673,9 +2683,9 @@ class Mixmymeals_Shortcodes {
 	 *
 	 * A plan and a recipe used to arrive in the same carousel as the same
 	 * object — one picture, one title — and nothing said that one of them is a
-	 * week of cooking. So a plan shows what it is made of: the plan's own
-	 * featured image leads where there is one, otherwise the strongest recipe,
-	 * and further recipes follow.
+	 * week of cooking. So a plan without a featured image of its own shows
+	 * what it is made of: the strongest recipe, and further recipes follow.
+	 * (A plan with one shows only that, see meal_plan_card_media().)
 	 *
 	 * Ordered by recipe priority like the single thumbnail already was, each
 	 * recipe used once — a plan that cooks one dish three times must not show
@@ -2702,12 +2712,6 @@ class Mixmymeals_Shortcodes {
 			// tile is two thirds of a card.
 			'sizes'   => '(max-width: 767px) 66vw, 320px',
 		);
-
-		$plan_thumb_id = (int) get_post_thumbnail_id( $plan_id );
-
-		if ( $plan_thumb_id ) {
-			$images[] = (string) get_the_post_thumbnail( $plan_id, $size, $attr );
-		}
 
 		$plan   = new Mixmymeals_Meal_Plan( $plan_id );
 		$ranked = array();

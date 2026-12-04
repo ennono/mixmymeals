@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.25.2
+Stable tag: 4.25.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,13 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.25.3 =
+
+Changed:
+* A meal plan with a featured image of its own shows that image on its
+  cards, embeds and [mmm_meal_plan_collage] instead of the mosaic of recipe
+  pictures. Plans without one keep the mosaic.
 
 = 4.25.2 =
 
