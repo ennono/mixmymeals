@@ -272,6 +272,13 @@ class Mixmymeals_Rest_Api {
 											'amount_id'  => array( 'type' => 'integer' ),
 											'product_id' => array( 'type' => 'integer' ),
 											'optional'   => array( 'type' => 'boolean' ),
+											// Of which eaten, in the row's unit;
+											// null/absent = all of it. See
+											// Mixmymeals_Recipe::normalise_eaten().
+											'eaten'      => array(
+												'type'    => array( 'number', 'null' ),
+												'minimum' => 0,
+											),
 											'excluded_products' => array(
 												'type'  => 'array',
 												'items' => array( 'type' => 'integer' ),

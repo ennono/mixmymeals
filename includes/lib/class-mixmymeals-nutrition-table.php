@@ -173,7 +173,7 @@ final class Mixmymeals_Nutrition_Table {
 	 *                                      ({weight}, {cooked}); a heading
 	 *                                      without the placeholder is printed
 	 *                                      as typed.
-	 * @return array{label:string,columns:array<string,string>,light:bool,cooked_note:bool,ri_note:bool}
+	 * @return array{label:string,columns:array<string,string>,light:bool,cooked_note:bool,eaten_note:bool,ri_note:bool}
 	 */
 	public static function config( string $context, array $tokens = array() ): array {
 
@@ -191,6 +191,10 @@ final class Mixmymeals_Nutrition_Table {
 
 		// Switched off, the marker goes with the note: one decision.
 		$tokens['cooked'] = $cooked_note ? (string) ( $tokens['cooked'] ?? '' ) : '';
+
+		// Ingredients only partly eaten: read by key like the cooking note.
+		$eaten_note = in_array( $context, self::COOKING_CONTEXTS, true )
+			&& ( array_key_exists( 'eaten_note', $stored ) ? ! empty( $stored['eaten_note'] ) : true );
 
 		// Read by key for the same reason. Only where the table can have the
 		// column the note explains.
@@ -245,6 +249,7 @@ final class Mixmymeals_Nutrition_Table {
 			'columns'     => $columns,
 			'light'       => isset( $stored['columns'] ) ? ! empty( $stored['light'] ) : true,
 			'cooked_note' => $cooked_note,
+			'eaten_note'  => $eaten_note,
 			'ri_note'     => $ri_note,
 		);
 	}
@@ -264,6 +269,8 @@ final class Mixmymeals_Nutrition_Table {
 	 *   figures), when a factor moved the weight and that note is on.
 	 * - Traffic light: the `per_100g` column, where the lights stand.
 	 * - Open packets: the label heading, since every figure rests on them.
+	 * - Partly eaten ingredients: the label heading too, when that note is
+	 *   on — every figure counts only what is eaten.
 	 *
 	 * The rating and light notes are not switchable: they say what a
 	 * judgement printed on the page rests on, and a verdict without its
@@ -271,7 +278,7 @@ final class Mixmymeals_Nutrition_Table {
 	 *
 	 * @param array                $config  From config().
 	 * @param string[]             $cooked  Ingredient names whose cooking factor moved the weight.
-	 * @param array<string,string> $explain `rating`, `light` and/or `open` note texts,
+	 * @param array<string,string> $explain `rating`, `light`, `open` and/or `eaten` note texts,
 	 *                                      given by the caller only where the
 	 *                                      table carries ratings or lights.
 	 * @return array{notes:array<int,array{mark:string,kind:string,text:string}>, marks:array<string,string>}
@@ -315,6 +322,11 @@ final class Mixmymeals_Nutrition_Table {
 		 */
 		if ( '' !== (string) ( $explain['open'] ?? '' ) ) {
 			$wanted[] = array( 'open', (string) $explain['open'], array( 'label' ) );
+		}
+
+		// Last, so no older note's mark moves (4.24.0).
+		if ( ! empty( $config['eaten_note'] ) && '' !== (string) ( $explain['eaten'] ?? '' ) ) {
+			$wanted[] = array( 'eaten', (string) $explain['eaten'], array( 'label' ) );
 		}
 
 		$notes = array();
@@ -391,6 +403,64 @@ final class Mixmymeals_Nutrition_Table {
 			_n(
 				'Several products are possible for one ingredient; the figures use the least favourable (%s).',
 				'Several products are possible for some ingredients; the figures use the least favourable of each (%s).',
+				$count,
+				'mixmymeals'
+			),
+			$list
+		);
+	}
+
+	/**
+	 * The note under a table whose figures count only part of some
+	 * ingredients, or '' (Mixmymeals_Recipe::normalise_eaten()).
+	 *
+	 * Names each with how much of how much, so a reader adding up the
+	 * ingredient list sees where the 180 ml of frying oil went.
+	 *
+	 * @param array $items array{name:string, amount:string, eaten:string}
+	 *                     (Mixmymeals_Recipe::get_eaten_ingredients()).
+	 * @return string Plain text.
+	 */
+	public static function eaten_note( array $items ): string {
+
+		$parts = array();
+
+		foreach ( $items as $item ) {
+
+			$name   = (string) ( $item['name'] ?? '' );
+			$amount = (string) ( $item['amount'] ?? '' );
+			$eaten  = (string) ( $item['eaten'] ?? '' );
+
+			if ( '' === $name ) {
+				continue;
+			}
+
+			$part = '' === $eaten
+				/* translators: %s: ingredient none of which is eaten, e.g. "Bay leaf". */
+				? sprintf( _x( '%s: not eaten', 'ingredient in the nutrition note', 'mixmymeals' ), $name )
+				: sprintf(
+					/* translators: 1: ingredient, 2: amount eaten, 3: amount used, e.g. "Frying oil: 20 ml of 200 ml". */
+					_x( '%1$s: %2$s of %3$s', 'ingredient with the amount eaten', 'mixmymeals' ),
+					$name,
+					$eaten,
+					$amount
+				);
+
+			$parts[ $part ] = $part;
+		}
+
+		if ( ! $parts ) {
+			return '';
+		}
+
+		$count = count( $parts );
+		$list  = implode( '; ', array_slice( array_values( $parts ), 0, 6 ) ) . ( $count > 6 ? '; …' : '' );
+
+		return sprintf(
+			/* translators: %s: semicolon-separated ingredients with the amount eaten, e.g. "Frying oil: 20 ml of 200 ml". */
+			_n(
+				'Only the part eaten is counted (%s).',
+				'Only the parts eaten are counted (%s).',
 				$count,
 				'mixmymeals'
 			),
@@ -522,6 +592,7 @@ final class Mixmymeals_Nutrition_Table {
 
 		if ( in_array( $context, self::COOKING_CONTEXTS, true ) ) {
 			$out['cooked_note'] = empty( $input['cooked_note'] ) ? '' : '1';
+			$out['eaten_note']  = empty( $input['eaten_note'] ) ? '' : '1';
 		}
 
 		if ( isset( $available['ri'] ) ) {

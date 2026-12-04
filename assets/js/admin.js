@@ -506,6 +506,9 @@ jQuery(document).ready(function ($) {
         $template.find("input.ingredient-optional-input")
             .attr("name", `mmm_recipe_steps[${stepIndex}][ingredients][${ingredientIndex}][optional]`);
 
+        $template.find("input.ingredient-eaten-input")
+            .attr("name", `mmm_recipe_steps[${stepIndex}][ingredients][${ingredientIndex}][eaten]`);
+
         $container.append($template);
         showShoppingListSaveNotice();
     });

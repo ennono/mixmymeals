@@ -3330,8 +3330,11 @@ class Mixmymeals_Meal_Plan {
 
 			foreach ( $recipe->get_ingredients_scaled( 1.0 ) as $ing ) {
 
-				$id     = (int) ( $ing['id'] ?? 0 );
-				$weight = (float) ( $ing['weight_g'] ?? 0 );
+				$id = (int) ( $ing['id'] ?? 0 );
+				// Eaten grams (Mixmymeals_Recipe::normalise_eaten()): the
+				// difference is taken against calc_nutrition(), which counts
+				// only those.
+				$weight = (float) ( $ing['eaten_g'] ?? $ing['weight_g'] ?? 0 );
 
 				if ( $id <= 0 || $weight <= 0 ) {
 					continue;

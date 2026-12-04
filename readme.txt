@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.23.0
+Stable tag: 4.24.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,19 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.24.0 =
+
+Added:
+* "Of which eaten" per ingredient row of a recipe: for oil to deep-fry in,
+  a bay leaf taken out and the like, the amount that ends up in the dish.
+  Only that part counts for nutrition, weight per serving, traffic light,
+  coverage and product comparison; shopping list, packages and costs keep
+  the full amount. Ingredient lists add "(of which 20 ml eaten)". REST/MCP
+  `eaten` on step ingredient rows.
+* Recipe, meal and plan nutrition tables name such ingredients in a footnote
+  ("Only the part eaten is counted (Frying oil: 20 ml of 200 ml)"), with its
+  own switch per table under Settings.
 
 = 4.23.0 =
 

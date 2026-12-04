@@ -508,6 +508,7 @@ const TOOLS = [
                     amount_id: { type: "number", default: 0, description: "Post-ID der mmm_ingr_unit (0 = Gramm direkt)" },
                     product_id: { type: "number", default: 0, description: "Post-ID eines mmm_product dieser Zutat. Legt fest, mit welchem konkreten Artikel gekocht wird, und gilt damit ueberall als gesetzt: seine Naehrwerte und sein Preis gehen in Rezept, Mahlzeit und Plan ein, es steht in der Zutatenliste und auf der Einkaufsliste, und es entscheidet die Ernaehrungsform — sind alle Zutaten geklaert, heisst die Pille \"Vegan\" statt \"Vegan tauglich\". Schlaegt das Referenzprodukt der Zutat. 0 = offen, dann entscheidet die Zutat. Ein Produkt, das nicht zu dieser Zutat gehoert, wird beim Speichern verworfen." },
                     optional:   { type: "boolean", default: false, description: "Der Koch darf sie weglassen. Erscheint als \"(optional)\" und schraenkt nicht ein, wofuer das Gericht kochbar ist." },
+                    eaten:      { type: ["number", "null"], minimum: 0, description: "Davon verzehrt, in derselben Einheit wie amount: wie viel der Menge im Gericht landet, z. B. 200 ml Frittieroel (amount) mit 20 ml im Essen (eaten: 20), ein Lorbeerblatt, das herausgenommen wird (eaten: 0). Nur dieser Teil zaehlt fuer Naehrwerte, Gewicht je Portion, Ampel, Abdeckung und Produktvergleich; Einkaufsliste, Packungen und Kosten behalten die volle Menge. Weglassen oder null = alles wird gegessen; ein Wert ab amount wird nicht gespeichert. Die Zutatenliste zeigt \"(davon 20 ml verzehrt)\"." },
                     excluded_products: { type: "array", items: { type: "number" }, description: "Post-IDs von Produkten DIESER Zutat, die fuer dieses Gericht nicht in Frage kommen. Sie stehen dann nicht als Spalte im Produktvergleich und tragen die Ernaehrungsform-Pille nicht mit: eine Zutat gilt sonst schon als \"vegan moeglich\", sobald irgendeines ihrer Pakete vegan ist. Beispiel: gesuesster Sojajoghurt in einem herzhaften Gericht. IDs, die zu einer anderen Zutat gehoeren, werden beim Speichern verworfen. Gilt je Zutatenzeile; ein Ausschluss in einer Zeile wirkt fuer das ganze Rezept." },
                   },
                 },
@@ -565,6 +566,7 @@ const TOOLS = [
                     amount_id: { type: "number", default: 0 },
                     product_id: { type: "number", default: 0 },
                     optional:   { type: "boolean", default: false },
+                    eaten:      { type: ["number", "null"], minimum: 0, description: "Davon verzehrt, Einheit wie amount (nur dieser Teil zaehlt fuer Naehrwerte; Einkauf und Kosten voll). null = alles." },
                     excluded_products: { type: "array", items: { type: "number" }, description: "Produkte dieser Zutat, die fuer dieses Gericht nicht in Frage kommen." },
                   },
                 },
@@ -1992,7 +1994,7 @@ async function handleTool(name, args) {
 // ── MCP Server ───────────────────────────────────────────────────────────────
 
 const server = new Server(
-  { name: "wordpress-rest", version: "5.7.0" },
+  { name: "wordpress-rest", version: "5.8.0" },
   { capabilities: { tools: {} } }
 );
 

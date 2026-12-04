@@ -326,6 +326,8 @@ class Mixmymeals_Post_Meta {
 		 * missing until 3.25.2.
 		 */
 		echo '<input type="number" step="0.1" min="0" class="small-text ingredient-amount-input" placeholder="Amount">';
+		// Same markup as the rendered row; see eaten_input().
+		echo self::eaten_input( '', null ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built escaped.
 		/*
 		 * Same class as the rendered row, and for the same reason the amount
 		 * input carries one: admin.js names a cloned field by selecting it,
@@ -350,6 +352,31 @@ class Mixmymeals_Post_Meta {
 		echo '</div></div>';
 
 		echo '</div>';
+	}
+
+	/**
+	 * The "of which eaten" field of an ingredient row
+	 * (Mixmymeals_Recipe::normalise_eaten()).
+	 *
+	 * One builder for the rendered row and the hidden template, so both carry
+	 * the class admin.js names a cloned field by. Deliberately without
+	 * `small-text`: the unit-select AJAX inserts after the row's
+	 * `input.small-text`, and a second one would put the unit behind this
+	 * field.
+	 *
+	 * @param string     $name  Field name; '' in the template (admin.js names it).
+	 * @param float|null $value Stored amount, null for "all of it".
+	 * @return string
+	 */
+	private static function eaten_input( string $name, ?float $value ): string {
+
+		return '<label class="mixmymeals-ingredient-eaten" title="'
+			. esc_attr__( 'Only part of it is eaten, e.g. oil for deep-frying: the amount that ends up in the dish, in the unit beside it. Only this part counts for the nutrition; shopping list and costs keep the full amount. Empty = all of it, 0 = none.', 'mixmymeals' )
+			. '">' . esc_html__( 'of which eaten', 'mixmymeals' ) . ' '
+			. '<input type="number" step="any" min="0" class="ingredient-eaten-input"'
+			. ( '' !== $name ? ' name="' . esc_attr( $name ) . '"' : '' )
+			. ' value="' . esc_attr( null === $value ? '' : (string) $value ) . '"'
+			. ' placeholder="' . esc_attr__( 'all', 'mixmymeals' ) . '"></label> ';
 	}
 
 	private function render_step_row( int $index, array $step, array $ingredients ): void {
@@ -518,6 +545,12 @@ class Mixmymeals_Post_Meta {
 				}
 			}
 			echo '</select> ';
+
+			// "of which eaten", in the unit chosen beside it.
+			echo self::eaten_input( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built escaped.
+				'mmm_recipe_steps[' . absint( $index ) . '][ingredients][' . absint( $i ) . '][eaten]',
+				isset( $ing['eaten'] ) ? Mixmymeals_Recipe::normalise_eaten( $ing['eaten'], (float) $amount ) : null
+			);
 
 			/*
 			 * Which concrete article this dish is made with. Empty means the
@@ -957,6 +990,12 @@ class Mixmymeals_Post_Meta {
 									// is the "required" case and needs no
 									// companion hidden field.
 									'optional'          => ! empty( $ingredient['optional'] ),
+									// "of which eaten": the raw string, so an
+									// empty field stays "all of it" and a typed
+									// 0 stays "none"; set_steps() normalises.
+									'eaten'             => isset( $ingredient['eaten'] )
+										? sanitize_text_field( wp_unslash( (string) $ingredient['eaten'] ) )
+										: null,
 									// This callback rebuilds the array key by
 									// key, so one it does not name is gone
 									// before set_steps() sees it — the way step

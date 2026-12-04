@@ -8836,3 +8836,51 @@ msgid "together in %s recipe"
 msgid_plural "together in %s recipes"
 msgstr[0] "zusammen in %s Rezept"
 msgstr[1] "zusammen in %s Rezepten"
+
+#: includes/lib/class-mixmymeals-post-meta.php
+msgid "Only part of it is eaten, e.g. oil for deep-frying: the amount that ends up in the dish, in the unit beside it. Only this part counts for the nutrition; shopping list and costs keep the full amount. Empty = all of it, 0 = none."
+msgstr "Nur ein Teil wird gegessen, z. B. Öl zum Frittieren: die Menge, die im Gericht landet, in der Einheit daneben. Nur dieser Teil zählt für die Nährwerte; Einkaufsliste und Kosten behalten die volle Menge. Leer = alles, 0 = nichts."
+
+#: includes/lib/class-mixmymeals-post-meta.php
+msgid "of which eaten"
+msgstr "davon verzehrt"
+
+#: includes/lib/class-mixmymeals-post-meta.php
+msgid "all"
+msgstr "alles"
+
+#. translators: %s: amount eaten, e.g. "20 ml"
+#: includes/lib/class-mixmymeals-shortcodes.php
+#, php-format
+msgid "(of which %s eaten)"
+msgstr "(davon %s verzehrt)"
+
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "(not eaten)"
+msgstr "(wird nicht mitgegessen)"
+
+#: includes/lib/class-mixmymeals-admin-api.php
+msgid "Name ingredients only partly eaten (e.g. frying oil) under the table"
+msgstr "Nur teilweise verzehrte Zutaten (z. B. Frittieröl) unter der Tabelle nennen"
+
+#. translators: %s: ingredient none of which is eaten, e.g. "Bay leaf".
+#: includes/lib/class-mixmymeals-nutrition-table.php
+#, php-format
+msgctxt "ingredient in the nutrition note"
+msgid "%s: not eaten"
+msgstr "%s: nicht verzehrt"
+
+#. translators: 1: ingredient, 2: amount eaten, 3: amount used, e.g. "Frying oil: 20 ml of 200 ml".
+#: includes/lib/class-mixmymeals-nutrition-table.php
+#, php-format
+msgctxt "ingredient with the amount eaten"
+msgid "%1$s: %2$s of %3$s"
+msgstr "%1$s: %2$s von %3$s"
+
+#. translators: %s: semicolon-separated ingredients with the amount eaten, e.g. "Frying oil: 20 ml of 200 ml".
+#: includes/lib/class-mixmymeals-nutrition-table.php
+#, php-format
+msgid "Only the part eaten is counted (%s)."
+msgid_plural "Only the parts eaten are counted (%s)."
+msgstr[0] "Gezählt ist nur der verzehrte Teil (%s)."
+msgstr[1] "Gezählt sind nur die verzehrten Teile (%s)."

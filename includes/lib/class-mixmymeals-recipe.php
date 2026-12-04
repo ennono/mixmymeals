@@ -1312,7 +1312,7 @@ class Mixmymeals_Recipe {
 						$blocked[] = $blocked_id;
 					}
 
-					$new_step['ingredients'][] = array(
+					$new_row = array(
 						'id'                => $ing_id,
 						'amount'            => $amount,
 						'amount_id'         => $amount_id,
@@ -1320,6 +1320,19 @@ class Mixmymeals_Recipe {
 						'product_id'        => $product,
 						'excluded_products' => array_values( array_unique( $blocked ) ),
 					);
+
+					/*
+					 * How much of it ends up eaten, in the row's own unit —
+					 * only where that is less than all of it. No key is the
+					 * ordinary row; see normalise_eaten().
+					 */
+					$eaten = self::normalise_eaten( $ing['eaten'] ?? null, $amount );
+
+					if ( null !== $eaten ) {
+						$new_row['eaten'] = $eaten;
+					}
+
+					$new_step['ingredients'][] = $new_row;
 				}
 			}
 
@@ -1329,6 +1342,64 @@ class Mixmymeals_Recipe {
 		update_post_meta( $this->post_id, '_rmm_steps', self::sort_steps( $cleaned ) );
 
 		return true;
+	}
+
+	/**
+	 * The "of which eaten" amount of a row, as stored: in the row's own unit,
+	 * or null for "all of it".
+	 *
+	 * Some of an ingredient can go into the pan and not onto the plate — 200 ml
+	 * of oil to deep-fry in, of which some 20 ml stay in the food; a bay leaf
+	 * taken out before serving. The row keeps the full amount, because that is
+	 * what is bought, paid for and put on the stove; this says how much of it
+	 * the nutrition describes.
+	 *
+	 * Null is not zero: no value is the ordinary row, eaten whole, while 0 is
+	 * a statement — none of it is eaten. A value at or above the amount says
+	 * nothing the amount does not, and is not stored. Accepts a decimal comma
+	 * (the field is typed by hand); negative or non-numeric reads as not stated.
+	 *
+	 * @param mixed $value  Posted or stored value.
+	 * @param float $amount The row's amount, in the same unit.
+	 * @return float|null
+	 */
+	public static function normalise_eaten( $value, float $amount ): ?float {
+
+		if ( null === $value || is_array( $value ) || is_bool( $value ) ) {
+			return null;
+		}
+
+		$value = str_replace( ',', '.', trim( (string) $value ) );
+
+		if ( '' === $value || ! is_numeric( $value ) ) {
+			return null;
+		}
+
+		$value = round( (float) $value, 3 );
+
+		if ( $value < 0 || $amount <= 0 || $value >= $amount ) {
+			return null;
+		}
+
+		return $value;
+	}
+
+	/**
+	 * Which share of a stored row is eaten: 1.0 for the ordinary row, else
+	 * its `eaten` amount over its `amount` (see normalise_eaten()).
+	 *
+	 * Read again on every row, not trusted from storage: the core meta route
+	 * can store steps without passing set_steps().
+	 *
+	 * @param array $row A stored step row.
+	 * @return float Between 0 and 1.
+	 */
+	public static function eaten_share( array $row ): float {
+
+		$amount = (float) ( $row['amount'] ?? 0 );
+		$eaten  = self::normalise_eaten( $row['eaten'] ?? null, $amount );
+
+		return null === $eaten ? 1.0 : $eaten / $amount;
 	}
 
 	/**
@@ -1551,8 +1622,9 @@ class Mixmymeals_Recipe {
 		 */
 		foreach ( $this->get_ingredients_scaled( 1.0 ) as $ing ) {
 
-			$id     = (int) ( $ing['id'] ?? 0 );
-			$weight = (float) ( $ing['weight_g'] ?? 0 );
+			$id = (int) ( $ing['id'] ?? 0 );
+			// The eaten grams, as the totals it is compared with.
+			$weight = (float) ( $ing['eaten_g'] ?? $ing['weight_g'] ?? 0 );
 
 			if ( $id <= 0 || $weight <= 0 ) {
 				continue;
@@ -1623,7 +1695,11 @@ class Mixmymeals_Recipe {
 			 */
 			$pinned    = (int) ( $ing['product_id'] ?? 0 );
 			$nutrition = $ingredient_obj->get_nutrition_pinned( $pinned );
-			$weight    = floatval( $ing['weight_g'] );
+
+			// What is eaten of the row, not what goes into the pan: the oil
+			// left in the fryer is in neither the nutrients nor the dish's
+			// weight. Costs and the shopping list keep the full weight_g.
+			$weight = floatval( $ing['eaten_g'] ?? $ing['weight_g'] );
 
 			if ( $weight <= 0 ) {
 				continue;
@@ -1719,6 +1795,87 @@ class Mixmymeals_Recipe {
 	}
 
 	/**
+	 * The ingredients of which only part is eaten (normalise_eaten()), with
+	 * how much of how much — one entry per ingredient, in recipe order, for
+	 * the whole recipe as the figures are computed; empty where everything
+	 * is eaten.
+	 *
+	 * What the nutrition tables name in their note
+	 * (Mixmymeals_Nutrition_Table::eaten_note()): a reader adding up the
+	 * ingredient list would otherwise find 200 ml of oil missing from the
+	 * energy.
+	 *
+	 * @return array<int, array{name:string, amount:string, eaten:string}>
+	 *   `amount` and `eaten` worded by Mixmymeals_Ingredient_Amount::format_text();
+	 *   `eaten` is '' where none of it is eaten.
+	 */
+	public function get_eaten_ingredients(): array {
+
+		if ( ! $this->is_valid() ) {
+			return array();
+		}
+
+		$by_ingredient = array();
+
+		foreach ( $this->get_ingredients_scaled( 1.0 ) as $ing ) {
+
+			$id   = (int) ( $ing['id'] ?? 0 );
+			$unit = '' === (string) ( $ing['unit'] ?? '' ) ? 'g' : (string) $ing['unit'];
+
+			if ( ! isset( $by_ingredient[ $id ] ) ) {
+				$by_ingredient[ $id ] = array(
+					'name'   => (string) ( $ing['name'] ?? '' ),
+					'partly' => false,
+					'units'  => array(),
+				);
+			}
+
+			$share = (float) ( $ing['eaten_share'] ?? 1.0 );
+			$units = &$by_ingredient[ $id ]['units'];
+
+			$units[ $unit ] = array(
+				'amount'       => (float) ( $units[ $unit ]['amount'] ?? 0 ) + (float) $ing['amount'],
+				'weight'       => (float) ( $units[ $unit ]['weight'] ?? 0 ) + (float) $ing['weight_g'],
+				'eaten'        => (float) ( $units[ $unit ]['eaten'] ?? 0 ) + (float) $ing['amount'] * $share,
+				'eaten_weight' => (float) ( $units[ $unit ]['eaten_weight'] ?? 0 ) + (float) ( $ing['eaten_g'] ?? $ing['weight_g'] ),
+			);
+			unset( $units );
+
+			if ( $share < 1.0 ) {
+				$by_ingredient[ $id ]['partly'] = true;
+			}
+		}
+
+		$out = array();
+
+		foreach ( $by_ingredient as $entry ) {
+
+			if ( ! $entry['partly'] ) {
+				continue;
+			}
+
+			$amount = array();
+			$eaten  = array();
+
+			foreach ( $entry['units'] as $unit => $figures ) {
+				$amount[] = Mixmymeals_Ingredient_Amount::format_text( $figures['amount'], (string) $unit, $figures['weight'] );
+
+				if ( $figures['eaten'] > 0 ) {
+					$eaten[] = Mixmymeals_Ingredient_Amount::format_text( $figures['eaten'], (string) $unit, $figures['eaten_weight'] );
+				}
+			}
+
+			$out[] = array(
+				'name'   => $entry['name'],
+				'amount' => implode( ' + ', array_filter( $amount ) ),
+				'eaten'  => implode( ' + ', array_filter( $eaten ) ),
+			);
+		}
+
+		return $out;
+	}
+
+	/**
 	 * Whether a row of this dish states 0 g saturates beside more than 3 g
 	 * fat — through the row's product, as the totals read it. See
 	 * Mixmymeals_Ingredient::SATURATES_GAP_FAT.
@@ -1739,7 +1896,8 @@ class Mixmymeals_Recipe {
 
 		foreach ( $this->get_ingredients_scaled( 1.0 ) as $ing ) {
 
-			if ( (float) ( $ing['weight_g'] ?? 0 ) <= 0 ) {
+			// A row nobody eats adds nothing the light could misjudge.
+			if ( (float) ( $ing['eaten_g'] ?? $ing['weight_g'] ?? 0 ) <= 0 ) {
 				continue;
 			}
 
@@ -1880,7 +2038,8 @@ class Mixmymeals_Recipe {
 
 		foreach ( $this->get_ingredients_scaled( 1.0 ) as $ing ) {
 
-			$row_weight = (float) $ing['weight_g'];
+			// The eaten grams, like the totals this describes.
+			$row_weight = (float) ( $ing['eaten_g'] ?? $ing['weight_g'] );
 
 			if ( $row_weight <= 0 ) {
 				continue;
@@ -2627,6 +2786,10 @@ class Mixmymeals_Recipe {
 					continue;
 				}
 
+				// Share eaten, from the stored amounts: a ratio, so scaling
+				// leaves it alone.
+				$eaten_share = self::eaten_share( (array) $ing );
+
 				// Skalieren
 				$amount    *= $scale;
 				$raw_amount = $amount; // Bedarf vor Unteilbarkeits-Rundung
@@ -2679,6 +2842,11 @@ class Mixmymeals_Recipe {
 					'raw_amount'        => $raw_amount,
 					'unit'              => $unit_title,
 					'weight_g'          => $total_weight,
+					// What of it is eaten (see normalise_eaten()): weight_g is
+					// what is bought and cooked with (shopping list, costs,
+					// packages), eaten_g what the nutrition describes.
+					'eaten_share'       => $eaten_share,
+					'eaten_g'           => $total_weight * $eaten_share,
 					'weight_per_unit'   => $weight_per_unit,
 					'is_indivisible'    => $is_indivisible,
 					'step_divisor'      => $step_divisor,

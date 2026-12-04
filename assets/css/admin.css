@@ -383,6 +383,24 @@
     margin: 0;
 }
 
+/* "of which eaten" (Mixmymeals_Recipe::normalise_eaten()): word and field
+   held together like the optional flag; the field is as narrow as the amount,
+   without its small-text class (see Mixmymeals_Post_Meta::eaten_input()). */
+.mixmymeals-ingredient-eaten {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    color: var(--mmm-ad-ink-2);
+}
+
+.mixmymeals-ingredient-eaten input {
+    width: 70px;
+    margin: 0;
+    text-align: right;
+}
+
 .mixmymeals-step-ingredient input.small-text {
     width: 80px;
     text-align: right;

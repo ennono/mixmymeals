@@ -3258,7 +3258,10 @@ class Mixmymeals_Shortcodes {
 	 *                                                         the weight, as name and factor,
 	 *                                                         `open`: the packets a diet
 	 *                                                         fell back on
-	 *                                                         (Mixmymeals_Recipe::get_open_products()).
+	 *                                                         (Mixmymeals_Recipe::get_open_products()),
+	 *                                                         `eaten`: ingredients only
+	 *                                                         partly eaten
+	 *                                                         (Mixmymeals_Recipe::get_eaten_ingredients()).
 	 * @return string '' when the site has switched every column off.
 	 */
 	private function render_nutrition_table( string $context, array $data, array $args = array() ): string {
@@ -3295,6 +3298,10 @@ class Mixmymeals_Shortcodes {
 
 		if ( ! empty( $args['open'] ) ) {
 			$explain['open'] = Mixmymeals_Nutrition_Table::open_note( (array) $args['open'] );
+		}
+
+		if ( ! empty( $args['eaten'] ) ) {
+			$explain['eaten'] = Mixmymeals_Nutrition_Table::eaten_note( (array) $args['eaten'] );
 		}
 
 		// The marks go onto the headings here, once, so the cell labels the
@@ -3668,6 +3675,7 @@ class Mixmymeals_Shortcodes {
 				'lights' => $lights,
 				'cooked' => $figures['cooked'] ?? array(),
 				'open'   => $meal->get_recipe()->get_open_products(),
+				'eaten'  => $meal->get_recipe()->get_eaten_ingredients(),
 			)
 		);
 
@@ -5160,6 +5168,7 @@ class Mixmymeals_Shortcodes {
 				'tokens' => array( 'weight' => (string) round( (float) $nutrition_per_serving['weight_per_serving'] ) ),
 				'lights' => $lights,
 				'cooked' => $recipe->get_cooked_ingredients(),
+				'eaten'  => $recipe->get_eaten_ingredients(),
 			)
 		);
 
@@ -7191,6 +7200,90 @@ class Mixmymeals_Shortcodes {
 	}
 
 	/**
+	 * "(of which 20 ml eaten)" for an ingredient of which only part is eaten
+	 * (Mixmymeals_Recipe::normalise_eaten()); '' where all of it is.
+	 *
+	 * The list keeps saying what goes into the pan — that is what the cook
+	 * measures — and this says why the nutrition beside it counts less. The
+	 * one wording for the web lists (eaten_markup()) and the Printer's PDF.
+	 *
+	 * @param array $eaten Per unit: array{amount:float, eaten:float, weight:float}
+	 *                     — the amount, the eaten amount and its grams;
+	 *                     row_eaten() builds it for one row.
+	 * @return string Plain text.
+	 */
+	public static function eaten_text( array $eaten ): string {
+
+		$partly = false;
+		$parts  = array();
+
+		foreach ( $eaten as $unit => $figures ) {
+
+			$amount = (float) ( $figures['amount'] ?? 0 );
+			$part   = (float) ( $figures['eaten'] ?? 0 );
+
+			if ( $part < $amount - 0.0001 ) {
+				$partly = true;
+			}
+
+			if ( $part > 0 ) {
+				$text = Mixmymeals_Ingredient_Amount::format_text( $part, (string) $unit, (float) ( $figures['weight'] ?? 0 ) );
+
+				if ( '' !== $text ) {
+					$parts[] = $text;
+				}
+			}
+		}
+
+		if ( ! $partly ) {
+			return '';
+		}
+
+		return $parts
+			/* translators: %s: amount eaten, e.g. "20 ml" */
+			? sprintf( __( '(of which %s eaten)', 'mixmymeals' ), implode( ' + ', $parts ) )
+			: __( '(not eaten)', 'mixmymeals' );
+	}
+
+	/**
+	 * The argument of eaten_text() for one row of
+	 * Mixmymeals_Recipe::get_ingredients_scaled().
+	 *
+	 * @param array $row A scaled row.
+	 * @return array Per unit, as eaten_text() reads it; empty for a row
+	 *               without unit or eaten share.
+	 */
+	public static function row_eaten( array $row ): array {
+
+		if ( ! isset( $row['unit'], $row['eaten_share'] ) ) {
+			return array();
+		}
+
+		$unit = '' === (string) $row['unit'] ? 'g' : (string) $row['unit'];
+
+		return array(
+			$unit => array(
+				'amount' => (float) ( $row['amount'] ?? 0 ),
+				'eaten'  => (float) ( $row['amount'] ?? 0 ) * (float) $row['eaten_share'],
+				'weight' => (float) ( $row['eaten_g'] ?? 0 ),
+			),
+		);
+	}
+
+	/**
+	 * The text of eaten_text() as markup behind an amount, `span.mmm-ingredient-eaten`.
+	 *
+	 * @param array $eaten See eaten_text().
+	 * @return string Markup, escaped; '' where all of it is eaten.
+	 */
+	private static function eaten_markup( array $eaten ): string {
+
+		$text = self::eaten_text( $eaten );
+
+		return '' === $text ? '' : ' <span class="mmm-ingredient-eaten">' . esc_html( $text ) . '</span>';
+	}
+
+	/**
 	 * Rows of get_ingredients_scaled() as [ step ][ row ], the position each
 	 * had in the stored step — what the step lists look their amounts up by.
 	 *
@@ -7258,6 +7351,7 @@ class Mixmymeals_Shortcodes {
 
 			$items .= '<li><span class="mmm-ingredient-name">' . esc_html( get_the_title( $id ) ) . '</span>'
 				. ( '' !== $amount ? ' <span class="mmm-ingredient-amount">' . esc_html( $amount ) . '</span>' : '' )
+				. ( '' !== $amount ? self::eaten_markup( self::row_eaten( $row ) ) : '' )
 				. ( ! empty( $row['optional'] ) ? ' <span class="mmm-ingredient-optional">(' . esc_html__( 'optional', 'mixmymeals' ) . ')</span>' : '' )
 				. $this->row_product_markup(
 					$id,
@@ -7309,6 +7403,9 @@ class Mixmymeals_Shortcodes {
 					// Per unit: grams, grams of one, bought whole — for the
 					// list's levels 2 and 3.
 					'meta'     => array(),
+					// Per unit: amount, eaten amount, eaten grams — for
+					// eaten_markup().
+					'eaten'    => array(),
 					// Optional only while every use is optional.
 					'optional' => true,
 					// Named only while every step of the dish names the same
@@ -7337,6 +7434,14 @@ class Mixmymeals_Shortcodes {
 				'each'    => (float) ( $ing['weight_per_unit'] ?? 0 ),
 				'package' => ! empty( $ing['is_package'] ),
 			);
+
+			$mmm_share                            = (float) ( $ing['eaten_share'] ?? 1.0 );
+			$ingredients[ $id ]['eaten'][ $unit ] = array(
+				'amount' => (float) ( $ingredients[ $id ]['eaten'][ $unit ]['amount'] ?? 0 ) + (float) ( $ing['amount'] ?? 0 ),
+				'eaten'  => (float) ( $ingredients[ $id ]['eaten'][ $unit ]['eaten'] ?? 0 ) + (float) ( $ing['amount'] ?? 0 ) * $mmm_share,
+				'weight' => (float) ( $ingredients[ $id ]['eaten'][ $unit ]['weight'] ?? 0 ) + (float) ( $ing['eaten_g'] ?? $ing['weight_g'] ?? 0 ),
+			);
+
 			$ingredients[ $id ]['optional']  = $ingredients[ $id ]['optional'] && ! empty( $ing['optional'] );
 		}
 
@@ -7375,6 +7480,7 @@ class Mixmymeals_Shortcodes {
 							if ( '' !== $mmm_amount ) :
 								?>
 								<span class="mmm-ingredient-amount"><?php echo esc_html( $mmm_amount ); ?></span>
+								<?php echo self::eaten_markup( $ingredient['eaten'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built escaped. ?>
 							<?php endif; ?>
 							<?php if ( ! empty( $ingredient['optional'] ) ) :
 								?><span class="mmm-ingredient-optional">(<?php echo esc_html__( 'optional', 'mixmymeals' ); ?>)</span><?php endif; ?>
@@ -10390,6 +10496,7 @@ class Mixmymeals_Shortcodes {
 		// per-100 g column is a mix of their cooked weights.
 		$mmm_plan_cooked = array();
 		$mmm_plan_open   = array();
+		$mmm_plan_eaten  = array();
 
 		foreach ( $rows as $mmm_row ) {
 			$mmm_recipe = Mixmymeals_Meal_Plan::row_recipe( $mmm_row );
@@ -10397,6 +10504,8 @@ class Mixmymeals_Shortcodes {
 			if ( $mmm_recipe->is_valid() ) {
 				$mmm_plan_cooked = array_merge( $mmm_plan_cooked, $mmm_recipe->get_cooked_ingredients() );
 				$mmm_plan_open   = array_merge( $mmm_plan_open, $mmm_recipe->get_open_products() );
+				// Per recipe as written: one dish on three days is one note.
+				$mmm_plan_eaten = array_merge( $mmm_plan_eaten, $mmm_recipe->get_eaten_ingredients() );
 			}
 		}
 
@@ -10418,6 +10527,7 @@ class Mixmymeals_Shortcodes {
 				'ratings' => $plan->calc_day_rating()['ratings'],
 				'cooked'  => $mmm_plan_cooked,
 				'open'    => $mmm_plan_open,
+				'eaten'   => $mmm_plan_eaten,
 			)
 		);
 	}
@@ -15517,7 +15627,8 @@ class Mixmymeals_Shortcodes {
 			// The packet this row is made of, where it names one.
 			$pinned    = (int) ( $ing['product_id'] ?? 0 );
 			$nutrition = $ingredient_obj->get_nutrition_pinned( $pinned );
-			$weight    = floatval( $ing['weight_g'] );
+			// Eaten grams, as the recipe's own sums (normalise_eaten()).
+			$weight = floatval( $ing['eaten_g'] ?? $ing['weight_g'] );
 			if ( $weight <= 0 ) {
 				continue;
 			}
