@@ -615,6 +615,12 @@ jQuery(document).ready(function ($) {
             $box.append($("<label>").append($input).append(" " + product.label)).append(" ");
         });
 
+        $box.append(
+            $("<span>")
+                .addClass("mixmymeals-ingredient-excludes__hint")
+                .text(window.mixmymealsAdmin?.excludeHint || "")
+        );
+
         syncPinnedExclude($container);
     }
 
@@ -636,6 +642,8 @@ jQuery(document).ready(function ($) {
 
             $(this).prop("disabled", isPin).closest("label").toggleClass("is-pinned", isPin);
         });
+
+        $container.find(".mixmymeals-ingredient-excludes__hint").prop("hidden", pinned === "0");
     }
 
     $(document).on("change", ".mixmymeals-step-ingredient select.ingredient-product-select", function () {

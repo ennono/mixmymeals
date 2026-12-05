@@ -630,6 +630,12 @@ class Mixmymeals_Post_Meta {
 						. disabled( $mmm_is_pin, true, false )
 						. '> ' . esc_html( $row_product->label() ) . '</label> ';
 				}
+
+				// Mit Pin gilt die Liste nur, wenn eine Ernährungsform den Pin
+				// ersetzt (diet_product()); admin.js blendet den Satz mit dem Pin um.
+				echo '<span class="mixmymeals-ingredient-excludes__hint"'
+					. ( (int) $selected_product > 0 ? '' : ' hidden' ) . '>'
+					. esc_html__( 'Only for diets the chosen product does not meet.', 'mixmymeals' ) . '</span>';
 			}
 
 			echo '</div>';

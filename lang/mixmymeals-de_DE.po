@@ -1312,6 +1312,11 @@ msgstr "Fertig"
 msgid "Not an option here:"
 msgstr "Kommt hier nicht in Frage:"
 
+#: includes/class-mixmymeals.php:601
+#: includes/lib/class-mixmymeals-post-meta.php:638
+msgid "Only for diets the chosen product does not meet."
+msgstr "Gilt nur für Ernährungsformen, die das vorgegebene Produkt nicht erfüllt."
+
 #: includes/class-mixmymeals.php:541
 msgid "Saved"
 msgstr "Gespeichert"

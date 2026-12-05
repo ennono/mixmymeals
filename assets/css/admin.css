@@ -477,6 +477,18 @@
     opacity: .5;
 }
 
+/* Nur mit Pin sichtbar: dann gilt die Liste nur fuer Ernaehrungsformen,
+   die das vorgegebene Paket nicht erfuellt. */
+.mixmymeals-ingredient-excludes__hint {
+    color: var(--mmm-ad-ink-2);
+    font-size: 12px;
+    font-style: italic;
+}
+
+.mixmymeals-ingredient-excludes__hint[hidden] {
+    display: none;
+}
+
 /* Add Ingredient Button */
 .mixmymeals-add-ingredient {
     margin-top: 8px;

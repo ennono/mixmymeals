@@ -598,6 +598,7 @@ class Mixmymeals {
 				// einer frisch geklonten Zeile im Browser, also muss der
 				// Wortlaut dorthin — uebersetzt wie der gerenderte daneben.
 				'excludeLabel' => __( 'Not an option here:', 'mixmymeals' ),
+				'excludeHint'  => __( 'Only for diets the chosen product does not meet.', 'mixmymeals' ),
 			)
 		);
 
