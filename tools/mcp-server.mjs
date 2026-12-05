@@ -251,6 +251,8 @@ const IMAGE_CREDIT_SCHEMA = {
 // tragen auf jeder öffentlichen Darstellung die Kennzeichnung „Werbung“, guest
 // den Hinweis „Gastautor“ (Transparenz, keine Werbung). Nur übergebene Felder
 // werden geändert.
+const UNLISTED_SCHEMA = { type: "boolean", description: "Nicht gelistet: aus Archiven, Suche, Ranglisten, Planer-Vorschlaegen und allen anderen Listen ausgeblendet; die Seite bleibt ueber ihre Adresse erreichbar. false listet sie wieder. Seit Plugin 4.26.0." };
+
 const DISCLOSURE_SCHEMA = {
   type: "object",
   description: "Werbekennzeichnung. Nur übergebene Felder werden geändert. type \"\" = redaktionell (löscht auch sponsor), \"guest\" = unbezahlter Gastbeitrag, \"cooperation\" = Ware/Leistung gestellt, \"sponsored\" = bezahlt; die letzten beiden werden als Werbung gekennzeichnet. Antworten nennen zusätzlich label (der angezeigte Text) und requires_label.",
@@ -485,6 +487,7 @@ const TOOLS = [
         featured_image: { type: "number", description: "Attachment-ID des Beitragsbilds, 0 entfernt es. Neue Bilder vorher mit mmm_upload_image hochladen." },
         image_credit:   IMAGE_CREDIT_SCHEMA,
         disclosure:     DISCLOSURE_SCHEMA,
+        unlisted:       UNLISTED_SCHEMA,
         steps: {
           type: "array",
           description: "Rezept-Schritte",
@@ -544,6 +547,7 @@ const TOOLS = [
         featured_image: { type: "number", description: "Attachment-ID des Beitragsbilds, 0 entfernt es. Neue Bilder vorher mit mmm_upload_image hochladen." },
         image_credit:   IMAGE_CREDIT_SCHEMA,
         disclosure:     DISCLOSURE_SCHEMA,
+        unlisted:       UNLISTED_SCHEMA,
         steps: {
           type: "array",
           items: {
@@ -1124,6 +1128,7 @@ const TOOLS = [
         featured_image: { type: "number", description: "Attachment-ID des Beitragsbilds, 0 entfernt es. Neue Bilder vorher mit mmm_upload_image hochladen." },
         image_credit:   IMAGE_CREDIT_SCHEMA,
         disclosure:     DISCLOSURE_SCHEMA,
+        unlisted:       UNLISTED_SCHEMA,
         eaters:         EATERS_SCHEMA,
       },
     },
@@ -1147,6 +1152,7 @@ const TOOLS = [
         featured_image: { type: "number", description: "Attachment-ID des Beitragsbilds, 0 entfernt es. Neue Bilder vorher mit mmm_upload_image hochladen." },
         image_credit:   IMAGE_CREDIT_SCHEMA,
         disclosure:     DISCLOSURE_SCHEMA,
+        unlisted:       UNLISTED_SCHEMA,
         eaters:         EATERS_SCHEMA,
         premium:        { type: "boolean", description: "Premiumplan: nur per Zugangscode zu öffnen (zufälliges Passwort). false macht den Plan öffentlich." },
       },
@@ -1249,6 +1255,7 @@ const TOOLS = [
         featured_image: { type: "number", description: "Attachment-ID des Beitragsbilds, 0 entfernt es. Neue Bilder vorher mit mmm_upload_image hochladen." },
         image_credit:   IMAGE_CREDIT_SCHEMA,
         disclosure:     DISCLOSURE_SCHEMA,
+        unlisted:       UNLISTED_SCHEMA,
         eaters:         EATERS_SCHEMA,
         meals: {
           type: "array",
@@ -1575,8 +1582,9 @@ async function handleTool(name, args) {
       return mmm("GET", `/recipes/${args.id}`);
 
     case "mmm_create_recipe": {
-      const { title, excerpt, status = "draft", servings, preparation_time, shelf_life_days, storage_type, priority, equipment, related_recipes, categories, tags, steps, author, featured_image, image_credit, disclosure } = args;
+      const { title, excerpt, status = "draft", servings, preparation_time, shelf_life_days, storage_type, priority, equipment, related_recipes, categories, tags, steps, author, featured_image, image_credit, disclosure, unlisted } = args;
       const body = { title, status };
+      if (unlisted         !== undefined) body.unlisted         = unlisted;
       if (author           !== undefined) body.author           = author;
       if (featured_image   !== undefined) body.featured_image   = featured_image;
       if (image_credit     !== undefined) body.image_credit     = image_credit;
@@ -1598,7 +1606,7 @@ async function handleTool(name, args) {
     case "mmm_update_recipe": {
       const { id, ...fields } = args;
       const body = {};
-      const allowed = ["title", "excerpt", "status", "servings", "preparation_time", "shelf_life_days", "storage_type", "priority", "equipment", "related_recipes", "categories", "tags", "steps", "author", "featured_image", "image_credit", "disclosure"];
+      const allowed = ["title", "excerpt", "status", "servings", "preparation_time", "shelf_life_days", "storage_type", "priority", "equipment", "related_recipes", "categories", "tags", "steps", "author", "featured_image", "image_credit", "disclosure", "unlisted"];
       for (const key of allowed) {
         if (fields[key] !== undefined) body[key] = fields[key];
       }
@@ -1809,8 +1817,9 @@ async function handleTool(name, args) {
       return mmm("GET", `/meal-plans/${args.id}`);
 
     case "mmm_create_meal_plan": {
-      const { title, status = "draft", content, excerpt, start_day, end_day, categories, tags, author, featured_image, image_credit, disclosure } = args;
+      const { title, status = "draft", content, excerpt, start_day, end_day, categories, tags, author, featured_image, image_credit, disclosure, unlisted } = args;
       const body = { title, status };
+      if (unlisted       !== undefined) body.unlisted       = unlisted;
       if (content    !== undefined) body.content    = content;
       if (excerpt    !== undefined) body.excerpt    = excerpt;
       if (start_day  !== undefined) body.start_day  = start_day;
@@ -1828,7 +1837,7 @@ async function handleTool(name, args) {
     case "mmm_update_meal_plan": {
       const { id, ...fields } = args;
       const body = {};
-      const allowed = ["title", "status", "content", "excerpt", "start_day", "end_day", "author", "featured_image", "image_credit", "disclosure", "eaters", "premium"];
+      const allowed = ["title", "status", "content", "excerpt", "start_day", "end_day", "author", "featured_image", "image_credit", "disclosure", "eaters", "premium", "unlisted"];
       for (const key of allowed) {
         if (fields[key] !== undefined) body[key] = fields[key];
       }
@@ -1887,8 +1896,9 @@ async function handleTool(name, args) {
     }
 
     case "mmm_build_meal_plan": {
-      const { title, status = "draft", content, excerpt, start_day, end_day, categories, tags, meals, author, featured_image, image_credit, disclosure } = args;
+      const { title, status = "draft", content, excerpt, start_day, end_day, categories, tags, meals, author, featured_image, image_credit, disclosure, unlisted } = args;
       const body = { title, status };
+      if (unlisted       !== undefined) body.unlisted       = unlisted;
       if (content    !== undefined) body.content    = content;
       if (excerpt    !== undefined) body.excerpt    = excerpt;
       if (start_day  !== undefined) body.start_day  = start_day;
@@ -1994,7 +2004,7 @@ async function handleTool(name, args) {
 // ── MCP Server ───────────────────────────────────────────────────────────────
 
 const server = new Server(
-  { name: "wordpress-rest", version: "5.8.0" },
+  { name: "wordpress-rest", version: "5.9.0" },
   { capabilities: { tools: {} } }
 );
 

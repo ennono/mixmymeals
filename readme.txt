@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.25.4
+Stable tag: 4.26.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,14 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.26.0 =
+
+Added:
+* REST: recipes and meal plans read and write `unlisted` (create, update,
+  /meal-plans/build). Omitting it leaves the flag alone. The public lists
+  /recipes and /meal-plans leave unlisted posts out, like password-protected
+  ones; editors still see them. MCP 5.9.0 passes it on.
 
 = 4.25.4 =
 

@@ -666,6 +666,14 @@ class Mixmymeals_Rest_Api {
 			'additionalProperties' => false,
 		);
 
+		// Hidden from listings, still reachable by its address.
+		// See Mixmymeals_Post_Types::set_unlisted().
+		$unlisted_arg = array(
+			'required'    => false,
+			'type'        => 'boolean',
+			'description' => 'Hidden from archives, search, rankings, the planner and every other listing; the page stays reachable by its address. false lists it again.',
+		);
+
 		// Credit for the featured image. See Mixmymeals_Post_Meta::IMAGE_CREDIT_FIELDS.
 		$image_credit_arg = array(
 			'required'    => false,
@@ -795,6 +803,7 @@ class Mixmymeals_Rest_Api {
 					'featured_image'   => $featured_arg,
 					'image_credit'     => $image_credit_arg,
 					'disclosure'       => $disclosure_arg,
+					'unlisted'         => $unlisted_arg,
 				),
 			)
 		);
@@ -877,6 +886,7 @@ class Mixmymeals_Rest_Api {
 					'featured_image'   => $featured_arg,
 					'image_credit'     => $image_credit_arg,
 					'disclosure'       => $disclosure_arg,
+					'unlisted'         => $unlisted_arg,
 				),
 			)
 		);
@@ -1921,6 +1931,7 @@ class Mixmymeals_Rest_Api {
 					'featured_image' => $featured_arg,
 					'image_credit'   => $image_credit_arg,
 					'disclosure'     => $disclosure_arg,
+					'unlisted'       => $unlisted_arg,
 					'premium'        => array(
 						'required'    => false,
 						'type'        => 'boolean',
@@ -1995,6 +2006,7 @@ class Mixmymeals_Rest_Api {
 					'featured_image' => $featured_arg,
 					'image_credit'   => $image_credit_arg,
 					'disclosure'     => $disclosure_arg,
+					'unlisted'       => $unlisted_arg,
 					'premium'        => array(
 						'required'    => false,
 						'type'        => 'boolean',
@@ -2355,6 +2367,7 @@ class Mixmymeals_Rest_Api {
 					'featured_image' => $featured_arg,
 					'image_credit'   => $image_credit_arg,
 					'disclosure'     => $disclosure_arg,
+					'unlisted'       => $unlisted_arg,
 					'premium'        => array(
 						'required'    => false,
 						'type'        => 'boolean',
@@ -2561,10 +2574,13 @@ class Mixmymeals_Rest_Api {
 	 */
 	private function paged_response( array $items, WP_REST_Request $request, callable $serialize ): WP_REST_Response {
 
-		// A password-protected post is listed for those who may edit it only.
+		// A password-protected or unlisted post is listed for those who may
+		// edit it only.
 		$items = array_filter(
 			$items,
-			fn( $item ) => ! $item instanceof WP_Post || '' === (string) $item->post_password || current_user_can( 'edit_post', $item->ID )
+			fn( $item ) => ! $item instanceof WP_Post
+				|| ( '' === (string) $item->post_password && ! Mixmymeals_Post_Types::is_unlisted( $item->ID ) )
+				|| current_user_can( 'edit_post', $item->ID )
 		);
 
 		$total    = count( $items );
@@ -2931,6 +2947,7 @@ class Mixmymeals_Rest_Api {
 			'featured_image_url'      => $this->featured_image_url( $post_id ),
 			'image_credit'            => $this->serialize_image_credit( $post_id ),
 			'disclosure'              => $this->serialize_disclosure( $post_id ),
+			'unlisted'                => Mixmymeals_Post_Types::is_unlisted( $post_id ),
 		);
 	}
 
@@ -3064,6 +3081,7 @@ class Mixmymeals_Rest_Api {
 			'disclosure'         => $this->serialize_disclosure( $post_id ),
 			'eaters'             => $this->serialize_eaters( $plan ),
 			'premium'            => Mixmymeals_Meal_Plan::is_premium( $post_id ),
+			'unlisted'           => Mixmymeals_Post_Types::is_unlisted( $post_id ),
 			'meals'              => $meals,
 		);
 	}
@@ -3646,6 +3664,9 @@ class Mixmymeals_Rest_Api {
 		if ( $request->has_param( 'disclosure' ) ) {
 			$this->apply_disclosure( $recipe->get_id(), (array) $request->get_param( 'disclosure' ) );
 		}
+		if ( $request->has_param( 'unlisted' ) ) {
+			Mixmymeals_Post_Types::set_unlisted( (int) $recipe->get_id(), (bool) $request->get_param( 'unlisted' ) );
+		}
 		return new WP_REST_Response( $this->serialize_recipe( $recipe->get_id() ), 201 );
 	}
 
@@ -3727,6 +3748,9 @@ class Mixmymeals_Rest_Api {
 		}
 		if ( $request->has_param( 'disclosure' ) ) {
 			$this->apply_disclosure( $id, (array) $request->get_param( 'disclosure' ) );
+		}
+		if ( $request->has_param( 'unlisted' ) ) {
+			Mixmymeals_Post_Types::set_unlisted( (int) $id, (bool) $request->get_param( 'unlisted' ) );
 		}
 		return new WP_REST_Response( $this->serialize_recipe( $id ), 200 );
 	}
@@ -4133,6 +4157,9 @@ class Mixmymeals_Rest_Api {
 		if ( $request->has_param( 'premium' ) ) {
 			Mixmymeals_Meal_Plan::set_premium( $plan->get_id(), (bool) $request->get_param( 'premium' ) );
 		}
+		if ( $request->has_param( 'unlisted' ) ) {
+			Mixmymeals_Post_Types::set_unlisted( (int) $plan->get_id(), (bool) $request->get_param( 'unlisted' ) );
+		}
 		return new WP_REST_Response( $this->serialize_meal_plan( $plan->get_id() ), 201 );
 	}
 
@@ -4204,6 +4231,9 @@ class Mixmymeals_Rest_Api {
 		}
 		if ( $request->has_param( 'premium' ) ) {
 			Mixmymeals_Meal_Plan::set_premium( (int) $id, (bool) $request->get_param( 'premium' ) );
+		}
+		if ( $request->has_param( 'unlisted' ) ) {
+			Mixmymeals_Post_Types::set_unlisted( (int) $id, (bool) $request->get_param( 'unlisted' ) );
 		}
 		return new WP_REST_Response( $this->serialize_meal_plan( $id ), 200 );
 	}
@@ -4674,6 +4704,9 @@ class Mixmymeals_Rest_Api {
 		}
 		if ( $request->has_param( 'premium' ) ) {
 			Mixmymeals_Meal_Plan::set_premium( $plan_id, (bool) $request->get_param( 'premium' ) );
+		}
+		if ( $request->has_param( 'unlisted' ) ) {
+			Mixmymeals_Post_Types::set_unlisted( (int) $plan_id, (bool) $request->get_param( 'unlisted' ) );
 		}
 
 		// Before the meals, which name who of them eats along.
