@@ -9372,6 +9372,24 @@ class Mixmymeals_Shortcodes {
 				),
 				'required' => array( 'hits' ),
 			),
+			'archive_filter_calories'  => array(
+				'group'    => 'archive',
+				'label'    => __( 'Energy filter step', 'mixmymeals' ),
+				'note'     => __( 'A step of the energy row above the recipe archive, and its chip once chosen.', 'mixmymeals' ),
+				/* translators: chip wording. {value} is a number of kilocalories, an upper bound. */
+				'default'  => __( 'up to {value} kcal', 'mixmymeals' ),
+				'tokens'   => array( 'value' => __( 'the kilocalories of the step', 'mixmymeals' ) ),
+				'required' => array( 'value' ),
+			),
+			'archive_filter_protein'   => array(
+				'group'    => 'archive',
+				'label'    => __( 'Protein filter step', 'mixmymeals' ),
+				'note'     => __( 'A step of the protein row above the recipe archive, and its chip once chosen.', 'mixmymeals' ),
+				/* translators: chip wording. {value} is a number of grams of protein, a lower bound. */
+				'default'  => __( 'from {value} g protein', 'mixmymeals' ),
+				'tokens'   => array( 'value' => __( 'the grams of protein of the step', 'mixmymeals' ) ),
+				'required' => array( 'value' ),
+			),
 			'archive_energy'           => array(
 				'group'    => 'archive',
 				'label'    => __( 'Energy on a card', 'mixmymeals' ),
@@ -12761,7 +12779,8 @@ class Mixmymeals_Shortcodes {
 			$hidden[ Mixmymeals_Recipe::BROWSE_VIEW_VAR ] = (string) $filters['view'];
 		}
 
-		return $hidden;
+		// A search keeps the nutrition steps, basis and order in force.
+		return array_merge( $hidden, self::archive_nutrition_params( $filters ) );
 	}
 
 	/**
@@ -12910,7 +12929,196 @@ class Mixmymeals_Shortcodes {
 			);
 		}
 
+		return $rows . self::archive_nutrition_rows( $filters );
+	}
+
+	/**
+	 * The nutrition rows of [mmm_archive_filters]: one per figure with
+	 * steps for the chosen basis (each with its count, steps without a match
+	 * left out, like the time steps), then the basis switch and the order.
+	 *
+	 * Steps do not combine within a figure (one is in force, as with the
+	 * time); figures combine with each other and everything else. Every
+	 * link keeps the rest of the state, the sort included.
+	 *
+	 * @param array<string,mixed> $filters As archive_filters() returns them.
+	 * @return string
+	 */
+	private static function archive_nutrition_rows( array $filters ): string {
+
+		$figures = Mixmymeals_Recipe::archive_nutrition_figures();
+		$labels  = Mixmymeals_Meal_Plan::nutrition_labels();
+		$basis   = (string) $filters['basis'];
+		$variant = self::archive_nutrition_variant( $filters );
+		$rows    = '';
+		$shown   = false;
+
+		foreach ( $figures as $figure => $entry ) {
+
+			$counts = self::archive_nutrition_counts( $figure, $basis, $variant );
+			$links  = array();
+			$active = $filters['nutrition'][ $figure ] ?? null;
+
+			foreach ( $counts as $step => $count ) {
+				$step    = (float) $step;
+				$links[] = array(
+					'label'  => self::archive_nutrition_step_label( $figure, $step ),
+					'count'  => $count,
+					'active' => null !== $active && abs( $active - $step ) < 0.001,
+					'url'    => self::archive_url_for( array_merge( $filters, array( 'nutrition' => array_merge( (array) $filters['nutrition'], array( $figure => $step ) ) ) ) ),
+				);
+			}
+
+			if ( ! $links ) {
+				continue;
+			}
+
+			$shown = true;
+			$rows .= self::render_filter_row(
+				$labels[ $figure ] ?? $figure,
+				__( 'Any', 'mixmymeals' ),
+				self::archive_url_for( self::archive_filters_without( $filters, 'nutrition', $figure ) ),
+				null === $active,
+				$links
+			);
+		}
+
+		if ( ! $shown && ! self::archive_has_nutrition( $filters ) ) {
+			return $rows;
+		}
+
+		$bases = array(
+			'serving' => __( 'Per serving', 'mixmymeals' ),
+			'100g'    => __( 'Per 100 g', 'mixmymeals' ),
+		);
+		$links = array();
+
+		foreach ( $bases as $key => $label ) {
+			$links[] = array(
+				'label'  => $label,
+				'count'  => null,
+				'active' => $key === $basis,
+				'url'    => self::archive_url_for( self::archive_filters_with_basis( $filters, $key ) ),
+			);
+		}
+
+		$rows .= self::render_filter_row( __( 'Nutrition basis', 'mixmymeals' ), '', '', false, $links );
+
+		$links = array();
+
+		foreach ( $figures as $figure => $entry ) {
+			foreach ( array( 'asc', 'desc' ) as $order ) {
+				$links[] = array(
+					'label'  => sprintf(
+						'asc' === $order
+							/* translators: %s: nutrition figure, e.g. "Energy". */
+							? __( '%s, lowest first', 'mixmymeals' )
+							/* translators: %s: nutrition figure, e.g. "Protein". */
+							: __( '%s, highest first', 'mixmymeals' ),
+						$labels[ $figure ] ?? $figure
+					),
+					'count'  => null,
+					'active' => ( $filters['sort']['by'] ?? '' ) === $figure && ( $filters['sort']['order'] ?? '' ) === $order,
+					'url'    => self::archive_url_for(
+						array_merge(
+							$filters,
+							array(
+								'sort' => array(
+									'by'    => $figure,
+									'order' => $order,
+								),
+							)
+						)
+					),
+				);
+			}
+		}
+
+		$rows .= self::render_filter_row(
+			__( 'Sort', 'mixmymeals' ),
+			__( 'Default', 'mixmymeals' ),
+			self::archive_url_for( self::archive_filters_without( $filters, 'sort' ) ),
+			empty( $filters['sort'] ),
+			$links
+		);
+
 		return $rows;
+	}
+
+	/**
+	 * How many published, listed recipes each step of a figure takes, for
+	 * one basis and the diet the dish is searched as — from the index, the
+	 * same rows the filter joins, so the number beside a step is the number
+	 * it produces. Steps without a match are left out.
+	 *
+	 * Held in one transient for every figure, basis and variant, emptied
+	 * with the other archive counts whenever the index is rebuilt.
+	 *
+	 * @param string $figure  Nutrition key.
+	 * @param string $basis   'serving' or '100g'.
+	 * @param string $variant Diet slug of the `diet` axis, '' as written.
+	 * @return array<string,int> Step (as the address writes it) => count.
+	 */
+	public static function archive_nutrition_counts( string $figure, string $basis, string $variant ): array {
+
+		$steps = Mixmymeals_Recipe::archive_nutrition_steps( $figure, $basis );
+
+		if ( ! $steps ) {
+			return array();
+		}
+
+		$memo_key = $figure . '|' . $basis . '|' . $variant . '|' . implode( ',', $steps );
+		$cached   = get_transient( 'mmm_archive_nutrition_counts' );
+		$cached   = is_array( $cached ) ? $cached : array();
+
+		if ( isset( $cached[ $memo_key ] ) && is_array( $cached[ $memo_key ] ) ) {
+			return $cached[ $memo_key ];
+		}
+
+		global $wpdb;
+
+		$values = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- cached in the transient below.
+			$wpdb->prepare(
+				"SELECT pm.meta_value
+				 FROM {$wpdb->postmeta} pm
+				 INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+				 WHERE pm.meta_key = %s
+				   AND p.post_type = %s
+				   AND p.post_status = 'publish'
+				   AND p.post_password = ''
+				   AND NOT EXISTS (
+				       SELECT 1 FROM {$wpdb->postmeta} u
+				       WHERE u.post_id = p.ID AND u.meta_key = %s
+				   )",
+				Mixmymeals_Recipe::nutrition_index_key( $figure, $basis, $variant ),
+				'mmm_recipe',
+				Mixmymeals_Post_Types::META_UNLISTED
+			)
+		);
+
+		$min    = 'min' === Mixmymeals_Recipe::archive_nutrition_bound( $figure );
+		$counts = array();
+
+		foreach ( $steps as $step ) {
+
+			$total = 0;
+
+			foreach ( (array) $values as $value ) {
+				$value = (float) $value;
+				if ( $min ? $value >= $step - 0.0001 : $value <= $step + 0.0001 ) {
+					++$total;
+				}
+			}
+
+			if ( $total > 0 ) {
+				$counts[ Mixmymeals_Recipe::nutrition_step_param( $step ) ] = $total;
+			}
+		}
+
+		$cached[ $memo_key ] = $counts;
+		set_transient( 'mmm_archive_nutrition_counts', $cached, 15 * MINUTE_IN_SECONDS );
+
+		return $counts;
 	}
 
 	/**
@@ -12955,6 +13163,9 @@ class Mixmymeals_Shortcodes {
 				case 'time':
 					/* translators: %d: number of minutes. */
 					$label = sprintf( __( 'Under %d min', 'mixmymeals' ), (int) $filter['value'] );
+					break;
+				case 'nutrition':
+					$label = self::archive_nutrition_step_label( (string) $filter['figure'], (float) $filter['value'] );
 					break;
 				case 'ingredient':
 				case 'title':
@@ -13028,7 +13239,7 @@ class Mixmymeals_Shortcodes {
 	 * @param string                                                           $any_label  Wording of the unrestricted choice.
 	 * @param string                                                           $any_url    Where it leads.
 	 * @param bool                                                             $any_active Whether nothing is chosen here.
-	 * @param array<int, array{label:string,count:int,active:bool,url:string}> $links      The choices.
+	 * @param array<int, array{label:string,count:?int,active:bool,url:string}> $links     The choices (count null: none printed).
 	 * @param bool                                                             $multi      Whether several choices combine
 	 *                                                                                     (the theme marks those as ticks).
 	 * @return string
@@ -13048,7 +13259,9 @@ class Mixmymeals_Shortcodes {
 				<?php if ( '' !== $link['url'] ) : ?>
 					<a class="<?php echo esc_attr( $link['active'] ? 'active' : '' ); ?>" href="<?php echo esc_url( $link['url'] . '#mmm-archive-results' ); ?>"<?php echo $link['active'] ? ' aria-current="true"' : ''; ?>>
 						<?php echo esc_html( $link['label'] ); ?>
-						<span class="mmm-archive-filters__count"><?php echo esc_html( number_format_i18n( $link['count'] ) ); ?></span>
+						<?php if ( null !== $link['count'] ) : ?>
+							<span class="mmm-archive-filters__count"><?php echo esc_html( number_format_i18n( $link['count'] ) ); ?></span>
+						<?php endif; ?>
 					</a>
 				<?php endif; ?>
 			<?php endforeach; ?>
@@ -13236,7 +13449,7 @@ class Mixmymeals_Shortcodes {
 
 		$filters = self::archive_filters();
 
-		if ( ! empty( $filters['ingredients'] ) || '' !== $filters['title'] ) {
+		if ( ! empty( $filters['ingredients'] ) || '' !== $filters['title'] || self::archive_has_nutrition( $filters ) ) {
 			return true;
 		}
 
@@ -13368,6 +13581,19 @@ class Mixmymeals_Shortcodes {
 	const ARCHIVE_INGREDIENTS_PARAM = 'mmm_ingredients';
 
 	/**
+	 * Parameter for the basis of the nutrition filters and sort: `100g`;
+	 * absent = per serving. The figures' own parameters (`mmm_kcal`,
+	 * `mmm_protein`) are in Mixmymeals_Recipe::archive_nutrition_figures().
+	 */
+	const ARCHIVE_BASIS_PARAM = 'mmm_basis';
+
+	/**
+	 * Parameter for the archive's order by a nutrition figure:
+	 * `<sort word>_asc|desc` (`kcal_asc`, `protein_desc`).
+	 */
+	const ARCHIVE_SORT_PARAM = 'mmm_sort';
+
+	/**
 	 * The archive parameters' names until 4.9.0, still read for shared links.
 	 *
 	 * Never written: every address the plugin builds uses the new name, and an
@@ -13477,7 +13703,138 @@ class Mixmymeals_Shortcodes {
 			$known
 		);
 
+		$filters = array_merge( $filters, self::archive_nutrition_request() );
+
 		return $filters;
+	}
+
+	/**
+	 * The nutrition part of the request: `nutrition` (figure => step),
+	 * `basis` ('serving' or '100g') and `sort` (['by' => figure,
+	 * 'order' => 'asc'|'desc'] or []).
+	 *
+	 * A closed vocabulary: a step must be one the site offers for that
+	 * figure and basis, a sort word one of the registry's, a basis one of
+	 * the two — anything else is ignored, as an unknown diet is.
+	 *
+	 * @return array{nutrition: array<string,float>, basis: string, sort: array}
+	 */
+	private static function archive_nutrition_request(): array {
+
+		$basis   = '100g' === trim( self::archive_param( self::ARCHIVE_BASIS_PARAM ) ) ? '100g' : 'serving';
+		$figures = Mixmymeals_Recipe::archive_nutrition_figures();
+		$chosen  = array();
+
+		foreach ( $figures as $figure => $entry ) {
+
+			$raw = trim( str_replace( ',', '.', self::archive_param( $entry['param'] ) ) );
+
+			if ( '' === $raw || ! is_numeric( $raw ) ) {
+				continue;
+			}
+
+			$step = self::archive_nutrition_step_match( $figure, $basis, (float) $raw );
+
+			if ( null !== $step ) {
+				$chosen[ $figure ] = $step;
+			}
+		}
+
+		return array(
+			'nutrition' => $chosen,
+			'basis'     => $basis,
+			'sort'      => self::parse_archive_sort( self::archive_param( self::ARCHIVE_SORT_PARAM ) ),
+		);
+	}
+
+	/**
+	 * The offered step a value names, or null.
+	 *
+	 * @param string $figure Nutrition key.
+	 * @param string $basis  'serving' or '100g'.
+	 * @param float  $value  Value asked for.
+	 * @return float|null
+	 */
+	private static function archive_nutrition_step_match( string $figure, string $basis, float $value ): ?float {
+
+		foreach ( Mixmymeals_Recipe::archive_nutrition_steps( $figure, $basis ) as $step ) {
+			if ( abs( $step - $value ) < 0.001 ) {
+				return $step;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * ?mmm_sort= as ['by' => figure, 'order' => …]: "kcal_desc", or the
+	 * bare word for the figure's own order
+	 * (Mixmymeals_Recipe::ranking_default_order()). [] for anything else.
+	 *
+	 * @param string $raw Parameter value.
+	 * @return array
+	 */
+	private static function parse_archive_sort( string $raw ): array {
+
+		$raw = strtolower( trim( $raw ) );
+
+		if ( '' === $raw || ! preg_match( '/^([a-z0-9-]+?)(?:_(asc|desc))?$/', $raw, $m ) ) {
+			return array();
+		}
+
+		foreach ( Mixmymeals_Recipe::archive_nutrition_figures() as $figure => $entry ) {
+			if ( $entry['sort'] === $m[1] ) {
+				return array(
+					'by'    => $figure,
+					'order' => ! empty( $m[2] ) ? $m[2] : Mixmymeals_Recipe::ranking_default_order( $figure ),
+				);
+			}
+		}
+
+		return array();
+	}
+
+	/**
+	 * The diet whose cooking the nutrition filters judge: the strongest
+	 * chosen diet of the `diet` axis — the dish as it is searched for, as
+	 * [mmm_recipe_ranking diet=""] reads it — or '' for the recipe as
+	 * written. Diets of other axes do not change the figures.
+	 *
+	 * @param array<string,mixed> $filters Filter set.
+	 * @return string
+	 */
+	public static function archive_nutrition_variant( array $filters ): string {
+
+		return Mixmymeals_Diet::strongest( self::archive_diets( $filters ), 'diet' );
+	}
+
+	/**
+	 * The order a filter set asks for: the chosen sort, or — where exactly
+	 * one nutrition filter is in force and nobody searches — that figure in
+	 * its own direction. A search keeps its relevance unless a sort was
+	 * chosen. [] = the archive's usual order.
+	 *
+	 * @param array<string,mixed> $filters Filter set.
+	 * @return array{by?:string, order?:string}
+	 */
+	public static function archive_effective_sort( array $filters ): array {
+
+		if ( ! empty( $filters['sort']['by'] ) ) {
+			return $filters['sort'];
+		}
+
+		$chosen = (array) ( $filters['nutrition'] ?? array() );
+
+		if ( 1 !== count( $chosen ) || ! empty( $filters['ingredients'] ) || '' !== (string) ( $filters['title'] ?? '' ) ) {
+			return array();
+		}
+
+		$figure = (string) array_key_first( $chosen );
+
+		return array(
+			'by'    => $figure,
+			'order' => Mixmymeals_Recipe::ranking_default_order( $figure ),
+		);
 	}
 
 	/**
@@ -13647,6 +14004,36 @@ class Mixmymeals_Shortcodes {
 			);
 		}
 
+		/*
+		 * Nutrition: one clause per chosen step against the index row of the
+		 * basis and the diet the dish is searched as. A recipe without that
+		 * row (figure unreliable, no energy, not cookable that way) drops
+		 * out — the join does that, as it does for an untimed recipe.
+		 */
+		$variant = self::archive_nutrition_variant( $filters );
+		$basis   = (string) ( $filters['basis'] ?? 'serving' );
+
+		foreach ( (array) ( $filters['nutrition'] ?? array() ) as $figure => $step ) {
+			$meta[] = array(
+				'key'     => Mixmymeals_Recipe::nutrition_index_key( (string) $figure, $basis, $variant ),
+				'value'   => Mixmymeals_Recipe::nutrition_step_param( (float) $step ),
+				'compare' => 'min' === Mixmymeals_Recipe::archive_nutrition_bound( (string) $figure ) ? '>=' : '<=',
+				'type'    => 'DECIMAL(10,2)',
+			);
+		}
+
+		$sort = self::archive_effective_sort( $filters );
+
+		if ( $sort ) {
+			// Named, so orderby can point at it; EXISTS keeps out what
+			// cannot be judged, as the filters do.
+			$meta['mmm_nutrition_sort'] = array(
+				'key'     => Mixmymeals_Recipe::nutrition_index_key( (string) $sort['by'], $basis, $variant ),
+				'compare' => 'EXISTS',
+				'type'    => 'DECIMAL(10,2)',
+			);
+		}
+
 		if ( $meta ) {
 			$args['meta_query'] = $meta; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 		}
@@ -13662,6 +14049,15 @@ class Mixmymeals_Shortcodes {
 			 */
 			$args['post__in'] = $ranked ? array_keys( $ranked ) : array( 0 );
 			$args['orderby']  = 'post__in';
+		}
+
+		// Ties by title, so a page break never splits a run of equal values
+		// differently from one request to the next.
+		if ( $sort ) {
+			$args['orderby'] = array(
+				'mmm_nutrition_sort' => 'desc' === $sort['order'] ? 'DESC' : 'ASC',
+				'title'              => 'ASC',
+			);
 		}
 
 		return $args;
@@ -13723,6 +14119,13 @@ class Mixmymeals_Shortcodes {
 			// "most of what I have" is the question that was asked last.
 			$query->set( 'orderby', $args['orderby'] );
 		}
+
+		// A nutrition order outranks both the search's relevance (only when
+		// chosen, see archive_effective_sort()) and a browse view's order.
+		if ( isset( $args['orderby'] ) && is_array( $args['orderby'] ) ) {
+			$query->set( 'orderby', $args['orderby'] );
+			$query->set( 'order', '' );
+		}
 	}
 
 
@@ -13772,6 +14175,8 @@ class Mixmymeals_Shortcodes {
 			$params[ 'time' === $kind ? self::ARCHIVE_TIME_PARAM : Mixmymeals_Recipe::BROWSE_VIEW_VAR ] = (string) $filters[ $kind ];
 		}
 
+		$params = array_merge( $params, self::archive_nutrition_params( $filters ) );
+
 		if ( '' === $primary ) {
 			$base = get_post_type_archive_link( 'mmm_recipe' );
 
@@ -13791,12 +14196,98 @@ class Mixmymeals_Shortcodes {
 	}
 
 	/**
+	 * The nutrition part of a filter set as parameters: each chosen step,
+	 * the basis where it is not per serving, the chosen sort.
+	 *
+	 * @param array<string,mixed> $filters Filter set.
+	 * @return array<string,string>
+	 */
+	private static function archive_nutrition_params( array $filters ): array {
+
+		$params  = array();
+		$figures = Mixmymeals_Recipe::archive_nutrition_figures();
+
+		foreach ( (array) ( $filters['nutrition'] ?? array() ) as $figure => $step ) {
+			if ( isset( $figures[ $figure ] ) ) {
+				$params[ $figures[ $figure ]['param'] ] = Mixmymeals_Recipe::nutrition_step_param( (float) $step );
+			}
+		}
+
+		if ( '100g' === ( $filters['basis'] ?? '' ) ) {
+			$params[ self::ARCHIVE_BASIS_PARAM ] = '100g';
+		}
+
+		if ( ! empty( $filters['sort']['by'] ) && isset( $figures[ $filters['sort']['by'] ] ) ) {
+			$params[ self::ARCHIVE_SORT_PARAM ] = $figures[ $filters['sort']['by'] ]['sort'] . '_' . ( 'desc' === $filters['sort']['order'] ? 'desc' : 'asc' );
+		}
+
+		return $params;
+	}
+
+	/**
+	 * The same filter set on another basis. A chosen step the new basis
+	 * does not offer is dropped; the sort stays.
+	 *
+	 * @param array<string,mixed> $filters Filter set.
+	 * @param string              $basis   'serving' or '100g'.
+	 * @return array<string,mixed>
+	 */
+	public static function archive_filters_with_basis( array $filters, string $basis ): array {
+
+		$basis = '100g' === $basis ? '100g' : 'serving';
+		$kept  = array();
+
+		foreach ( (array) ( $filters['nutrition'] ?? array() ) as $figure => $step ) {
+			$match = self::archive_nutrition_step_match( (string) $figure, $basis, (float) $step );
+			if ( null !== $match ) {
+				$kept[ $figure ] = $match;
+			}
+		}
+
+		$filters['basis']     = $basis;
+		$filters['nutrition'] = $kept;
+
+		return $filters;
+	}
+
+	/**
+	 * Whether a filter set narrows or orders by nutrition, or names a
+	 * basis — each makes the page a reader's own question (noindex).
+	 *
+	 * @param array<string,mixed> $filters Filter set.
+	 * @return bool
+	 */
+	public static function archive_has_nutrition( array $filters ): bool {
+
+		return ! empty( $filters['nutrition'] ) || ! empty( $filters['sort'] ) || '100g' === ( $filters['basis'] ?? '' );
+	}
+
+	/**
+	 * A step as a reader sees it: "bis 500 kcal", "ab 25 g Eiweiß" (chip
+	 * texts, so a site can word them).
+	 *
+	 * @param string $figure Nutrition key.
+	 * @param float  $step   Step.
+	 * @return string
+	 */
+	public static function archive_nutrition_step_label( string $figure, float $step ): string {
+
+		$chip  = (string) ( Mixmymeals_Recipe::archive_nutrition_figures()[ $figure ]['chip'] ?? '' );
+		$value = number_format_i18n( $step, floor( $step ) === $step ? 0 : ( floor( $step * 10 ) === $step * 10 ? 1 : 2 ) );
+
+		return '' !== $chip && isset( self::chip_texts()[ $chip ] )
+			? self::chip_text( $chip, array( 'value' => $value ) )
+			: $value;
+	}
+
+	/**
 	 * The same filter set with one filter taken out.
 	 *
 	 * @param array<string,mixed> $filters As archive_filters() returns them.
-	 * @param string              $kind    'diet', 'time', 'view', 'title' or 'ingredient'.
-	 * @param string              $value   For 'ingredient' and 'diet': which one to drop
-	 *                                     ('' drops every diet).
+	 * @param string              $kind    'diet', 'time', 'view', 'title', 'ingredient',
+	 *                                     'nutrition' or 'sort'.
+	 * @param string              $value   For 'ingredient', 'diet' and 'nutrition': which
+	 *                                     one to drop ('' drops every diet / step).
 	 * @return array<string,mixed>
 	 */
 	public static function archive_filters_without( array $filters, string $kind, string $value = '' ): array {
@@ -13818,6 +14309,15 @@ class Mixmymeals_Shortcodes {
 
 			case 'time':
 				$filters['time'] = 0;
+				break;
+
+			case 'nutrition':
+				// A value drops that figure's step, none drops every one.
+				$filters['nutrition'] = '' === $value ? array() : array_diff_key( (array) ( $filters['nutrition'] ?? array() ), array( $value => true ) );
+				break;
+
+			case 'sort':
+				$filters['sort'] = array();
 				break;
 
 			case 'diet':
@@ -13843,7 +14343,10 @@ class Mixmymeals_Shortcodes {
 	 * are the theme's, as they are for the browse views — which is why this
 	 * returns a value and a kind rather than a finished label.
 	 *
-	 * @return array<int, array{kind:string, value:string, url:string}>
+	 * A nutrition step carries `figure` besides (kind `nutrition`, value the
+	 * step as the address writes it).
+	 *
+	 * @return array<int, array{kind:string, value:string, url:string, figure?:string}>
 	 */
 	public static function active_archive_filters(): array {
 
@@ -13868,6 +14371,15 @@ class Mixmymeals_Shortcodes {
 				'kind'  => $kind,
 				'value' => (string) $filters[ $kind ],
 				'url'   => self::archive_url_for( self::archive_filters_without( $filters, $kind ) ),
+			);
+		}
+
+		foreach ( (array) ( $filters['nutrition'] ?? array() ) as $figure => $step ) {
+			$out[] = array(
+				'kind'   => 'nutrition',
+				'value'  => Mixmymeals_Recipe::nutrition_step_param( (float) $step ),
+				'figure' => (string) $figure,
+				'url'    => self::archive_url_for( self::archive_filters_without( $filters, 'nutrition', (string) $figure ) ),
 			);
 		}
 

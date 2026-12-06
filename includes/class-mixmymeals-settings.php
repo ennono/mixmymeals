@@ -436,6 +436,7 @@ class Mixmymeals_Settings {
 						'archive_description_callback',
 					),
 				),
+				...$this->archive_nutrition_fields(),
 				array(
 					'id'    => 'recipes_group_steps',
 					'type'  => 'heading',
@@ -1355,6 +1356,49 @@ class Mixmymeals_Settings {
 			'default'     => (string) Mixmymeals_Ingredient::PORTION_SHARE_DEFAULT,
 			'callback'    => array( Mixmymeals_Ingredient::class, 'sanitize_portion_share' ),
 		);
+
+		return $fields;
+	}
+
+	/**
+	 * The steps of the archive's nutrition filters on the Recipes tab: one
+	 * field per figure of Mixmymeals_Recipe::archive_nutrition_figures() and
+	 * basis, options mixmymeals_archive_nutrition_steps_<figure>_<basis>.
+	 *
+	 * @return array[]
+	 */
+	private function archive_nutrition_fields(): array {
+
+		$fields = array(
+			array(
+				'id'          => 'recipes_group_archive_nutrition',
+				'type'        => 'heading',
+				'label'       => __( 'Nutrition filters in the archive', 'mixmymeals' ),
+				'description' => __( 'The steps offered above the recipe archive, per figure and per basis — per serving and per 100 g are different statements, so each has its own. Numbers separated by spaces; a comma between digits is a decimal comma. Energy steps are upper bounds ("up to 500 kcal"), protein steps lower bounds ("from 25 g protein"). Empty a field to switch that row off for that basis.', 'mixmymeals' ),
+			),
+		);
+
+		$bases = array(
+			'serving' => __( 'per serving', 'mixmymeals' ),
+			'100g'    => __( 'per 100 g', 'mixmymeals' ),
+		);
+
+		foreach ( Mixmymeals_Recipe::archive_nutrition_figures() as $figure => $entry ) {
+			foreach ( $bases as $basis => $basis_label ) {
+
+				$defaults = Mixmymeals_Recipe::format_nutrition_steps( Mixmymeals_Recipe::parse_nutrition_steps( implode( ' ', array_map( 'strval', (array) ( $entry['steps'][ $basis ] ?? array() ) ) ) ) );
+
+				$fields[] = array(
+					'id'          => 'archive_nutrition_steps_' . $figure . '_' . $basis,
+					/* translators: 1: nutrition figure, e.g. "Energy"; 2: "per serving" or "per 100 g". */
+					'label'       => sprintf( __( '%1$s, %2$s', 'mixmymeals' ), Mixmymeals_Ingredient::nutrition_label( $figure ), $basis_label ),
+					'description' => 'calories' === $figure ? __( 'In kcal.', 'mixmymeals' ) : __( 'In g.', 'mixmymeals' ),
+					'placeholder' => $defaults,
+					'default'     => $defaults,
+					'callback'    => array( Mixmymeals_Recipe::class, 'sanitize_archive_nutrition_steps' ),
+				);
+			}
+		}
 
 		return $fields;
 	}

@@ -222,6 +222,17 @@ class Mixmymeals_Ingredient {
 	}
 
 	/**
+	 * The meta keys of an ingredient's own nutrition figures — what an
+	 * index built on recipe nutrition has to watch
+	 * (Mixmymeals_Recipe::index_on_meta_written()).
+	 *
+	 * @return string[]
+	 */
+	public static function nutrition_meta_keys(): array {
+		return array_values( self::NUTRITION_META );
+	}
+
+	/**
 	 * The seven nutrition keys and the meta they live in.
 	 *
 	 * @var array<string,string>

@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.28.2
+Stable tag: 4.30.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,15 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.30.0 =
+
+Added:
+* Recipe archive: filter by energy (up to …) and protein (from …), per
+  serving or per 100 g, and sort by either. Steps per figure and basis on
+  the Recipes settings tab. Recipes whose figure is incomplete stay out;
+  with a diet chosen, the figures are those of the dish cooked for it.
+  Such pages are noindex.
 
 = 4.28.2 =
 

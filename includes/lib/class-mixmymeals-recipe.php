@@ -3609,7 +3609,7 @@ class Mixmymeals_Recipe {
 	 *
 	 * @var string
 	 */
-	const INDEX_BACKFILL_VERSION = '1';
+	const INDEX_BACKFILL_VERSION = '2';
 
 	/**
 	 * Recipes queued for reindexing at the end of the request.
@@ -3703,6 +3703,341 @@ class Mixmymeals_Recipe {
 		if ( '' !== $stored && (int) $stored <= 0 ) {
 			delete_post_meta( $this->post_id, self::META_PREP_TIME );
 			$changed = true;
+		}
+
+		return $this->sync_nutrition_index() || $changed;
+	}
+
+	/*
+	----------------------------------------------------------
+	NUTRITION INDEX (archive filter and sort, BUS-124)
+	----------------------------------------------------------
+	*/
+
+	/**
+	 * Prefix of the nutrition index: one meta key per figure, basis and
+	 * variant — `_mmm_nutrition_index_calories_serving` for the recipe as
+	 * written, `…_protein_100g__vegan` for it cooked vegan
+	 * (nutrition_index_key()). A value is the figure rounded as printed.
+	 */
+	const NUTRITION_INDEX_PREFIX = '_mmm_nutrition_index_';
+
+	/**
+	 * What a figure can be given per: a serving (the default) or 100 g.
+	 */
+	const NUTRITION_BASES = array( 'serving', '100g' );
+
+	/**
+	 * The figures the recipe archive filters and sorts by, figure => entry:
+	 * `param` (the address's parameter), `sort` (its word in ?mmm_sort=),
+	 * `chip` (key of the step label in Mixmymeals_Shortcodes::chip_texts())
+	 * and `steps` per basis (what a site gets before it sets its own).
+	 *
+	 * A further figure is an entry here and a chip text — nothing else.
+	 * Whether a step is an upper or a lower bound follows
+	 * Mixmymeals_Meal_Plan::nutrition_direction() (archive_nutrition_bound()).
+	 * Filter `mixmymeals_archive_nutrition_figures`; entries that are not a
+	 * nutrition key, or lack a parameter, are dropped.
+	 *
+	 * @return array<string, array{param:string, sort:string, chip:string, steps:array<string, float[]>}>
+	 */
+	public static function archive_nutrition_figures(): array {
+
+		$figures = array(
+			'calories' => array(
+				'param' => 'mmm_kcal',
+				'sort'  => 'kcal',
+				'chip'  => 'archive_filter_calories',
+				'steps' => array(
+					'serving' => array( 300.0, 500.0, 700.0 ),
+					'100g'    => array( 100.0, 150.0, 200.0 ),
+				),
+			),
+			'protein'  => array(
+				'param' => 'mmm_protein',
+				'sort'  => 'protein',
+				'chip'  => 'archive_filter_protein',
+				'steps' => array(
+					'serving' => array( 15.0, 25.0, 35.0 ),
+					'100g'    => array( 5.0, 10.0, 15.0 ),
+				),
+			),
+		);
+
+		/**
+		 * The figures of the recipe archive's nutrition filters.
+		 *
+		 * @param array $figures See archive_nutrition_figures().
+		 */
+		$figures = (array) apply_filters( 'mixmymeals_archive_nutrition_figures', $figures );
+		$out     = array();
+
+		foreach ( $figures as $key => $entry ) {
+			if ( in_array( $key, Mixmymeals_Meal_Plan::NUTRITION_KEYS, true ) && is_array( $entry ) && ! empty( $entry['param'] ) ) {
+				$out[ $key ] = array(
+					'param' => (string) $entry['param'],
+					'sort'  => (string) ( $entry['sort'] ?? $key ),
+					'chip'  => (string) ( $entry['chip'] ?? '' ),
+					'steps' => (array) ( $entry['steps'] ?? array() ),
+				);
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Whether a figure's steps are lower bounds ("from 25 g protein", for
+	 * what one wants more of) or upper ones ("up to 500 kcal").
+	 *
+	 * @param string $figure Nutrition key.
+	 * @return string 'min' or 'max'.
+	 */
+	public static function archive_nutrition_bound( string $figure ): string {
+		return 'target' === Mixmymeals_Meal_Plan::nutrition_direction( $figure ) ? 'min' : 'max';
+	}
+
+	/**
+	 * Option holding a figure's steps for a basis (Recipes tab).
+	 *
+	 * @param string $figure Nutrition key.
+	 * @param string $basis  'serving' or '100g'.
+	 * @return string
+	 */
+	public static function archive_nutrition_steps_option( string $figure, string $basis ): string {
+		return 'mixmymeals_archive_nutrition_steps_' . $figure . '_' . $basis;
+	}
+
+	/**
+	 * The steps a figure offers for a basis, ascending.
+	 *
+	 * Never saved: the registry's defaults. Saved empty: none, the row is
+	 * off. Read through the same parser as the save, so a value stored by
+	 * any other way cannot pass unchecked.
+	 *
+	 * @param string $figure Nutrition key.
+	 * @param string $basis  'serving' or '100g'.
+	 * @return float[]
+	 */
+	public static function archive_nutrition_steps( string $figure, string $basis ): array {
+
+		$figures = self::archive_nutrition_figures();
+
+		if ( ! isset( $figures[ $figure ] ) || ! in_array( $basis, self::NUTRITION_BASES, true ) ) {
+			return array();
+		}
+
+		$stored = get_option( self::archive_nutrition_steps_option( $figure, $basis ), false );
+
+		if ( false === $stored ) {
+			return self::parse_nutrition_steps( implode( ' ', array_map( 'strval', (array) ( $figures[ $figure ]['steps'][ $basis ] ?? array() ) ) ) );
+		}
+
+		return self::parse_nutrition_steps( is_scalar( $stored ) ? (string) $stored : '' );
+	}
+
+	/**
+	 * Steps as typed: numbers separated by spaces or semicolons (a comma is
+	 * read as a decimal comma when it sits between digits, otherwise as a
+	 * separator). Anything that is no positive number and duplicates drop
+	 * out; ascending.
+	 *
+	 * @param string $raw As typed.
+	 * @return float[]
+	 */
+	public static function parse_nutrition_steps( string $raw ): array {
+
+		// "2,5" is a number, "300, 500" two of them.
+		$raw   = (string) preg_replace( '/(\d),(\d)/', '$1.$2', $raw );
+		$parts = preg_split( '/[\s,;]+/', $raw );
+		$steps = array();
+
+		foreach ( (array) $parts as $part ) {
+
+			$part = trim( (string) $part );
+
+			if ( '' === $part || ! is_numeric( $part ) ) {
+				continue;
+			}
+
+			$value = round( (float) $part, 2 );
+
+			if ( $value > 0 && $value < 100000 ) {
+				$steps[ (string) $value ] = $value;
+			}
+		}
+
+		$steps = array_values( $steps );
+		sort( $steps );
+
+		return $steps;
+	}
+
+	/**
+	 * Settings sanitiser of a steps field: the parsed steps, ascending,
+	 * written with a comma for decimals as the field shows them; '' when
+	 * nothing valid is left (the row is off).
+	 *
+	 * @param mixed $input Raw input.
+	 * @return string
+	 */
+	public static function sanitize_archive_nutrition_steps( $input ): string {
+
+		return self::format_nutrition_steps( self::parse_nutrition_steps( is_scalar( $input ) ? (string) $input : '' ) );
+	}
+
+	/**
+	 * Steps as the settings field shows them: "300 500 700", "2,5 5".
+	 *
+	 * @param float[] $steps Steps.
+	 * @return string
+	 */
+	public static function format_nutrition_steps( array $steps ): string {
+
+		return implode(
+			' ',
+			array_map( static fn( $step ) => str_replace( '.', ',', self::nutrition_step_param( (float) $step ) ), $steps )
+		);
+	}
+
+	/**
+	 * A step as an address carries it: "500", "2.5".
+	 *
+	 * @param float $step Step.
+	 * @return string
+	 */
+	public static function nutrition_step_param( float $step ): string {
+
+		$text = number_format( $step, 2, '.', '' );
+
+		return rtrim( rtrim( $text, '0' ), '.' );
+	}
+
+	/**
+	 * Meta key of one index row.
+	 *
+	 * @param string $figure  Nutrition key.
+	 * @param string $basis   'serving' or '100g'.
+	 * @param string $variant Diet slug of the `diet` axis, '' for the recipe as written.
+	 * @return string
+	 */
+	public static function nutrition_index_key( string $figure, string $basis, string $variant = '' ): string {
+
+		return self::NUTRITION_INDEX_PREFIX . $figure . '_' . ( '100g' === $basis ? '100g' : 'serving' )
+			. ( '' !== $variant ? '__' . $variant : '' );
+	}
+
+	/**
+	 * What the index should hold for this recipe: key => value as printed.
+	 *
+	 * One variant for the recipe as written and one per diet of the `diet`
+	 * axis it can be cooked for (for_diet(), as [mmm_recipe_ranking diet=""]
+	 * reads it). A figure that cannot be judged gets no row — unreliable
+	 * (unreliable_nutrition_keys()) or a dish without energy — never a 0:
+	 * "contains none" and "not known" are different claims, and a 0 would
+	 * put the dish at the top of every "lightest" list.
+	 *
+	 * @return array<string, string>
+	 */
+	public function nutrition_index_rows(): array {
+
+		if ( ! $this->is_valid() ) {
+			return array();
+		}
+
+		$variants = array( '' => $this );
+		$types    = Mixmymeals_Diet::types();
+
+		foreach ( Mixmymeals_Diet::expand( $this->get_diet_suitabilities() ) as $slug ) {
+			if ( 'diet' === ( $types[ $slug ]['axis'] ?? '' ) ) {
+				$variants[ (string) $slug ] = $this->for_diet( (string) $slug );
+			}
+		}
+
+		$figures = array_keys( self::archive_nutrition_figures() );
+		$rows    = array();
+
+		foreach ( $variants as $variant => $recipe ) {
+
+			$serving = $recipe->calculate_nutrition_per_serving();
+
+			if ( (float) ( $serving['calories'] ?? 0 ) <= 0 ) {
+				continue;
+			}
+
+			[ $totals, $weight ] = $recipe->_calculate_total_nutrition();
+			$unreliable          = self::unreliable_nutrition_keys( array( $recipe ) );
+
+			foreach ( $figures as $figure ) {
+
+				if ( in_array( $figure, $unreliable, true ) ) {
+					continue;
+				}
+
+				if ( isset( $serving[ $figure ] ) ) {
+					$rows[ self::nutrition_index_key( $figure, 'serving', $variant ) ] = self::nutrition_index_value( $figure, (float) $serving[ $figure ] );
+				}
+
+				if ( $weight > 0 && isset( $totals[ $figure ] ) ) {
+					$rows[ self::nutrition_index_key( $figure, '100g', $variant ) ] = self::nutrition_index_value( $figure, (float) $totals[ $figure ] / $weight * 100 );
+				}
+			}
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * A figure as the index stores it: rounded as printed
+	 * (Mixmymeals_Meal_Plan::round_nutrition_value()), so "up to 500 kcal"
+	 * takes the dish whose page says 500 kcal.
+	 *
+	 * @param string $figure Nutrition key.
+	 * @param float  $value  Figure.
+	 * @return string
+	 */
+	private static function nutrition_index_value( string $figure, float $value ): string {
+
+		return self::nutrition_step_param( Mixmymeals_Meal_Plan::round_nutrition_value( $figure, $value ) );
+	}
+
+	/**
+	 * Brings the nutrition index in line with nutrition_index_rows(),
+	 * writing only what differs.
+	 *
+	 * @return bool Whether anything changed.
+	 */
+	private function sync_nutrition_index(): bool {
+
+		/*
+		 * Read fresh. The flush runs at the end of a request that has just
+		 * written an ingredient's or a product's figures — and may already
+		 * have asked this recipe for its nutrition before that write, which
+		 * the request's caches would hand back unchanged.
+		 */
+		unset(
+			self::$per_serving_cache[ $this->post_id ],
+			self::$cooked_cache[ $this->post_id ],
+			self::$coverage_cache[ $this->post_id ],
+			self::$cookable_cache[ $this->post_id ],
+			self::$choices_cache[ $this->post_id ]
+		);
+
+		$want    = $this->nutrition_index_rows();
+		$changed = false;
+
+		foreach ( array_keys( (array) get_post_meta( $this->post_id ) ) as $key ) {
+			if ( str_starts_with( (string) $key, self::NUTRITION_INDEX_PREFIX ) && ! isset( $want[ $key ] ) ) {
+				delete_post_meta( $this->post_id, $key );
+				$changed = true;
+			}
+		}
+
+		foreach ( $want as $key => $value ) {
+			if ( (string) get_post_meta( $this->post_id, $key, true ) !== $value ) {
+				update_post_meta( $this->post_id, $key, $value );
+				$changed = true;
+			}
 		}
 
 		return $changed;
@@ -3805,6 +4140,7 @@ class Mixmymeals_Recipe {
 
 		delete_transient( 'mmm_archive_diet_counts' );
 		delete_transient( 'mmm_archive_time_counts' );
+		delete_transient( 'mmm_archive_nutrition_counts' );
 
 		return $changed;
 	}
@@ -3820,8 +4156,18 @@ class Mixmymeals_Recipe {
 			return;
 		}
 
-		self::recount_all_indexes();
+		/*
+		 * Since the nutrition index (version 2) a rebuild computes every
+		 * recipe's nutrition, per diet it can be cooked for — too much for
+		 * the admin request that happens to notice. Handed to the same cron
+		 * event as the overflow; the daily repair (Mixmymeals_Cleanup)
+		 * catches whatever a cut-short run leaves.
+		 */
 		update_option( self::INDEX_BACKFILL_OPTION, self::INDEX_BACKFILL_VERSION, false );
+
+		if ( ! wp_next_scheduled( self::INDEX_CRON_HOOK ) ) {
+			wp_schedule_single_event( time(), self::INDEX_CRON_HOOK );
+		}
 	}
 
 	/**
@@ -3937,6 +4283,7 @@ class Mixmymeals_Recipe {
 		// ingredient-page transient.
 		delete_transient( 'mmm_archive_diet_counts' );
 		delete_transient( 'mmm_archive_time_counts' );
+		delete_transient( 'mmm_archive_nutrition_counts' );
 	}
 
 	/**
@@ -4168,12 +4515,31 @@ class Mixmymeals_Recipe {
 		 * than left to the re-entry guard, because a later change of key names
 		 * would otherwise turn into an endless queue nobody can see.
 		 */
-		if ( in_array( $meta_key, array( self::META_DIET_INDEX, self::META_INGREDIENT_INDEX ), true ) ) {
+		if ( in_array( $meta_key, array( self::META_DIET_INDEX, self::META_INGREDIENT_INDEX ), true )
+			|| str_starts_with( (string) $meta_key, self::NUTRITION_INDEX_PREFIX ) ) {
 			return;
 		}
 
-		if ( in_array( $meta_key, array( '_rmm_steps', self::META_PREP_TIME ), true ) ) {
+		// The recipe's own: steps and time, and what its nutrition per serving
+		// and per 100 g divides by.
+		if ( in_array( $meta_key, array( '_rmm_steps', self::META_PREP_TIME, '_mmm_servings', self::META_FINISHED_WEIGHT ), true ) ) {
 			self::mark_index_dirty( $post_id );
+			return;
+		}
+
+		// An ingredient's figures and cooking factor (the nutrition index).
+		if ( Mixmymeals_Ingredient::META_COOKING_FACTOR === $meta_key
+			|| in_array( $meta_key, Mixmymeals_Ingredient::nutrition_meta_keys(), true ) ) {
+			self::mark_ingredient_dirty( $post_id );
+			return;
+		}
+
+		// A product's figures and cooking factor, a unit's weight and step:
+		// both are children of the ingredient whose recipes are concerned.
+		if ( Mixmymeals_Product::META_COOKING_FACTOR === $meta_key
+			|| in_array( $meta_key, Mixmymeals_Product::NUTRITION_FIELDS, true )
+			|| in_array( $meta_key, array( '_mmm_ingr_unit_weight', Mixmymeals_Ingredient_Amount::META_DIVISOR ), true ) ) {
+			self::mark_ingredient_dirty( (int) wp_get_post_parent_id( $post_id ) );
 			return;
 		}
 

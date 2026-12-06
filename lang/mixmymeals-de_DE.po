@@ -8960,3 +8960,61 @@ msgstr "vom Rezept vorgegeben"
 #: includes/lib/class-mixmymeals-shortcodes.php
 msgid "default product"
 msgstr "Standardprodukt"
+
+msgid "Nutrition filters in the archive"
+msgstr "Nährwertfilter im Archiv"
+
+msgid "The steps offered above the recipe archive, per figure and per basis — per serving and per 100 g are different statements, so each has its own. Numbers separated by spaces; a comma between digits is a decimal comma. Energy steps are upper bounds (\"up to 500 kcal\"), protein steps lower bounds (\"from 25 g protein\"). Empty a field to switch that row off for that basis."
+msgstr "Die Stufen über dem Rezeptarchiv, je Wert und je Bezug – pro Portion und pro 100 g sind verschiedene Aussagen, darum hat jeder Bezug eigene. Zahlen durch Leerzeichen getrennt; ein Komma zwischen Ziffern ist ein Dezimalkomma. Energie-Stufen sind Obergrenzen („bis 500 kcal“), Eiweiß-Stufen Untergrenzen („ab 25 g Eiweiß“). Ein leeres Feld schaltet die Zeile für diesen Bezug aus."
+
+msgid "In kcal."
+msgstr "In kcal."
+
+msgid "In g."
+msgstr "In g."
+
+msgid "Energy filter step"
+msgstr "Stufe des Energiefilters"
+
+msgid "A step of the energy row above the recipe archive, and its chip once chosen."
+msgstr "Eine Stufe der Energie-Zeile über dem Rezeptarchiv und ihr Chip, sobald gewählt."
+
+#. translators: chip wording. {value} is a number of kilocalories, an upper bound.
+msgid "up to {value} kcal"
+msgstr "bis {value} kcal"
+
+msgid "the kilocalories of the step"
+msgstr "die Kilokalorien der Stufe"
+
+msgid "Protein filter step"
+msgstr "Stufe des Eiweißfilters"
+
+msgid "A step of the protein row above the recipe archive, and its chip once chosen."
+msgstr "Eine Stufe der Eiweiß-Zeile über dem Rezeptarchiv und ihr Chip, sobald gewählt."
+
+#. translators: chip wording. {value} is a number of grams of protein, a lower bound.
+msgid "from {value} g protein"
+msgstr "ab {value} g Eiweiß"
+
+msgid "the grams of protein of the step"
+msgstr "die Gramm Eiweiß der Stufe"
+
+msgid "Per 100 g"
+msgstr "Pro 100 g"
+
+msgid "Nutrition basis"
+msgstr "Bezug"
+
+#. translators: %s: nutrition figure, e.g. "Energy".
+msgid "%s, lowest first"
+msgstr "%s, niedrigste zuerst"
+
+#. translators: %s: nutrition figure, e.g. "Protein".
+msgid "%s, highest first"
+msgstr "%s, höchste zuerst"
+
+msgid "Sort"
+msgstr "Sortieren"
+
+msgid "Default"
+msgstr "Standard"
