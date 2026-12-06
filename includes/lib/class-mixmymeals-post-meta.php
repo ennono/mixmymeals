@@ -735,6 +735,26 @@ class Mixmymeals_Post_Meta {
 			<?php esc_html_e( 'How long the finished dish keeps — not the same as the shelf life of its ingredients. Leave empty if unknown; 0 means it has to be eaten the day it is made.', 'mixmymeals' ); ?>
 		</p>
 		<p>
+			<label for="mmm_recipe_finished_weight">
+				<?php esc_html_e( 'Finished weight (g)', 'mixmymeals' ); ?>
+			</label>
+		</p>
+		<p>
+			<?php $mmm_finished = $recipe->get_finished_weight(); ?>
+			<input
+				type="text"
+				inputmode="decimal"
+				id="mmm_recipe_finished_weight"
+				name="mmm_recipe_finished_weight"
+				value="<?php echo null === $mmm_finished ? '' : esc_attr( Mixmymeals_Ingredient::format_amount( $mmm_finished ) ); ?>"
+				placeholder="<?php esc_attr_e( 'not weighed', 'mixmymeals' ); ?>"
+				style="width:100%;"
+			/>
+		</p>
+		<p class="description">
+			<?php esc_html_e( 'What the whole recipe (all its servings) weighs when done, e.g. a loaf after baking. Replaces the sum of the ingredients for the figures per 100 g and the serving weight; the nutrients stay those of the ingredients. Leave empty if not weighed.', 'mixmymeals' ); ?>
+		</p>
+		<p>
 			<label for="mmm_recipe_storage">
 				<?php esc_html_e( 'Storage of the prepared dish', 'mixmymeals' ); ?>
 			</label>
@@ -831,6 +851,13 @@ class Mixmymeals_Post_Meta {
 		if ( isset( $_POST['mmm_recipe_shelf_life'] ) ) {
 			$raw = trim( sanitize_text_field( wp_unslash( $_POST['mmm_recipe_shelf_life'] ) ) );
 			$recipe->set_shelf_life( '' === $raw ? null : absint( $raw ) );
+		}
+
+		// Raw string to the one reader: decimal comma, empty or no weight clears.
+		if ( isset( $_POST['mmm_recipe_finished_weight'] ) ) {
+			$recipe->set_finished_weight(
+				Mixmymeals_Recipe::normalise_finished_weight( sanitize_text_field( wp_unslash( $_POST['mmm_recipe_finished_weight'] ) ) )
+			);
 		}
 
 		// The setter discards anything outside the known list, so an unexpected

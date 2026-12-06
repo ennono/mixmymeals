@@ -15731,6 +15731,9 @@ class Mixmymeals_Shortcodes {
 			$totals['salt']     += (float) ( $nutrition['salt'] ?? 0 ) * $weight / 100;
 		}
 
+		// A weighed dish is its finished weight, scaled like the rows (4.28.0).
+		$totals['weight'] = $recipe->dish_weight( (float) $totals['weight'], $factor );
+
 		$nutrition = array();
 		foreach ( $totals as $key => $value ) {
 			if ( $key !== 'weight' ) {

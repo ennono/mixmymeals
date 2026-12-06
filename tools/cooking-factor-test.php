@@ -310,6 +310,101 @@ try {
 	$data = mmm_cf_call( 'GET', '/missing', array(), array( 'field' => 'cooking_factor', 'type' => 'product', 'per_page' => 200 ) )->get_data();
 	mmm_cf_assert( ! in_array( $plain, $ids( $data ), true ) && ! in_array( $fresh, $ids( $data ), true ), 'Lücke: Produkte mit Faktor nicht gelistet' );
 
+	echo "\n=== 5. Fertiggewicht (4.28.0) ===\n";
+
+	mmm_cf_assert( 730.5 === Mixmymeals_Recipe::normalise_finished_weight( '730,5' ), 'Komma wird gelesen' );
+	mmm_cf_assert( null === Mixmymeals_Recipe::normalise_finished_weight( '0' ) && null === Mixmymeals_Recipe::normalise_finished_weight( '' ) && null === Mixmymeals_Recipe::normalise_finished_weight( 'viel' ), '0, leer und Text sind kein Gewicht' );
+	mmm_cf_assert( null === Mixmymeals_Recipe::normalise_finished_weight( 1000000 ), 'über der Obergrenze: kein Gewicht' );
+
+	$flour = mmm_cf_post( array( 'post_type' => 'mmm_ingredient', 'post_title' => 'ZZ Mehl' ) );
+	( new Mixmymeals_Ingredient( $flour ) )->set_nutrition( array( 'calories_100' => 340, 'fat' => 1, 'carbs' => 70, 'salt' => 0 ) );
+	$water = mmm_cf_post( array( 'post_type' => 'mmm_ingredient', 'post_title' => 'ZZ Wasser' ) );
+	( new Mixmymeals_Ingredient( $water ) )->set_nutrition( array( 'calories_100' => 0, 'fat' => 0, 'carbs' => 0, 'salt' => 0 ) );
+	// Ein Faktor, den das Fertiggewicht überstimmen muss.
+	( new Mixmymeals_Ingredient( $water ) )->set_cooking_factor( 0.5 );
+
+	$bread = mmm_cf_post( array( 'post_type' => 'mmm_recipe', 'post_title' => 'ZZ Brot' ) );
+	update_post_meta( $bread, '_mmm_servings', 10 );
+	$b = new Mixmymeals_Recipe( $bread );
+	$b->set_steps(
+		array(
+			array(
+				'title'       => 'S',
+				'description' => 'x',
+				'ingredients' => array(
+					array( 'id' => $flour, 'amount' => 500, 'amount_id' => 0 ),
+					array( 'id' => $water, 'amount' => 360, 'amount_id' => 0 ),
+				),
+			),
+		)
+	);
+
+	$before = $b->calculate_nutrition_per_serving();
+	mmm_cf_assert( mmm_cf_near( 68.0, $before['weight_per_serving'] ), 'ohne Fertiggewicht: Faktor wirkt (500 + 180 g, 10 Portionen)' );
+	mmm_cf_assert( null === $b->get_finished_weight(), 'ungewogen: null' );
+
+	$b->set_finished_weight( 730.0 );
+	$after = $b->calculate_nutrition_per_serving();
+	$p100  = $b->calculate_nutrition_per_100g();
+	mmm_cf_assert( 730.0 === $b->get_finished_weight(), 'Fertiggewicht gespeichert' );
+	mmm_cf_assert( mmm_cf_near( 73.0, $after['weight_per_serving'] ), 'Portion wiegt ein Zehntel des Fertiggewichts (Setter leert den Speicher)' );
+	mmm_cf_assert( mmm_cf_near( $before['calories'], $after['calories'] ), 'Energie pro Portion bleibt gleich' );
+	mmm_cf_assert( mmm_cf_near( 1700.0 / 730 * 100, $p100['calories'] ), 'pro 100 g = Energie ÷ Fertiggewicht' );
+	mmm_cf_assert( array( array( 'name' => 'ZZ Brot', 'finished' => 730.0, 'raw' => 860.0 ) ) === $b->get_cooked_ingredients(), 'Hinweisdaten: das Gericht mit beiden Gewichten, kein Faktor' );
+
+	$note = Mixmymeals_Nutrition_Table::cooked_note( $b->get_cooked_ingredients() );
+	mmm_cf_assert( false !== strpos( $note, 'ZZ Brot' ) && false !== strpos( $note, '730 g' ) && false !== strpos( $note, '860 g' ), 'Hinweis nennt Gericht, Fertig- und Zutatengewicht' );
+	$mixed = Mixmymeals_Nutrition_Table::cooked_note( array_merge( $b->get_cooked_ingredients(), array( array( 'name' => 'ZZ Nudeln', 'factor' => 2.5 ) ) ) );
+	mmm_cf_assert( false !== strpos( $mixed, 'ZZ Brot' ) && false !== strpos( $mixed, 'ZZ Nudeln' ), 'Plan: gewogenes Gericht und Faktor stehen nebeneinander' );
+
+	Mixmymeals_Nutrition_Table::reset_note_numbers();
+	$table = do_shortcode( '[mmm_nutrition_table_for_a_single_recipe post_id="' . $bread . '"]' );
+	mmm_cf_assert( false !== strpos( $table, 'mmm-nutri-note--cooked' ) && false !== strpos( $table, '730 g' ), 'Rezepttabelle: Hinweis mit dem Fertiggewicht' );
+	mmm_cf_assert( 1 === preg_match( '/\(73 g [^)]+\)/u', $table ), 'Rezepttabelle: Portionsgewicht aus dem Fertiggewicht, gekennzeichnet' );
+
+	// Der Rechner der Mahlzeit skaliert das Fertiggewicht wie die Zeilen.
+	$bplan = mmm_cf_post( array( 'post_type' => 'mmm_meal_plan', 'post_title' => 'ZZ Brotplan' ) );
+	update_post_meta( $bplan, 'start_day', 1 );
+	update_post_meta( $bplan, 'end_day', 1 );
+	$bmeal = mmm_cf_post( array( 'post_type' => 'mmm_meal', 'post_title' => 'ZZ Brotmahlzeit', 'post_parent' => $bplan ) );
+	$bm    = new Mixmymeals_Meal( $bmeal );
+	$bm->set_recipe_id( $bread );
+	$bm->set_servings( 5 );
+	$bm->set_day( 1 );
+	$GLOBALS['post'] = get_post( $bmeal ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the calculator reads the current post.
+	setup_postdata( $GLOBALS['post'] );
+	$calc = do_shortcode( '[mmm_meal_nutrition_calculator]' );
+	wp_reset_postdata();
+	mmm_cf_assert( 1 === preg_match( '/data-total-weight="73"/', $calc ), 'Rechner: 73 g pro Portion bei halbem Rezept' );
+
+	$plan_100g = ( new Mixmymeals_Meal_Plan( $bplan ) )->calc_nutrition_per_100g();
+	mmm_cf_assert( mmm_cf_near( $p100['calories'], (float) $plan_100g['calories'] ), 'Plan aus dem Brot: dessen Werte pro 100 g' );
+
+	// REST: lesen, schreiben, null löscht, Weglassen lässt stehen.
+	$data = mmm_cf_call( 'GET', '/recipes/' . $bread )->get_data();
+	mmm_cf_assert( 730.0 === (float) $data['finished_weight'], 'REST liest finished_weight' );
+	$data = mmm_cf_call( 'POST', '/recipes/' . $bread, array( 'finished_weight' => 700 ) )->get_data();
+	mmm_cf_assert( 700.0 === (float) $data['finished_weight'], 'REST schreibt finished_weight' );
+	$data = mmm_cf_call( 'POST', '/recipes/' . $bread, array( 'title' => 'ZZ Brot' ) )->get_data();
+	mmm_cf_assert( 700.0 === (float) $data['finished_weight'], 'REST: weggelassen bleibt stehen' );
+	$res = mmm_cf_call( 'POST', '/recipes/' . $bread, array( 'finished_weight' => -5 ) );
+	mmm_cf_assert( 400 === $res->get_status(), 'REST: negatives Gewicht weist den Aufruf ab' );
+	$data = mmm_cf_call( 'POST', '/recipes/' . $bread, array( 'finished_weight' => null ) )->get_data();
+	mmm_cf_assert( null === $data['finished_weight'] && '' === get_post_meta( $bread, Mixmymeals_Recipe::META_FINISHED_WEIGHT, true ), 'REST: null löscht die Zeile' );
+
+	// Speicher-Callback der Details-Box, Rundreise.
+	$_POST['mmm_recipe_details_nonce_field'] = wp_create_nonce( 'mmm_recipe_details_nonce' );
+	$_POST['mmm_recipe_finished_weight']     = '745,5';
+	do_action( 'save_post_mmm_recipe', $bread, get_post( $bread ), true );
+	mmm_cf_assert( 745.5 === ( new Mixmymeals_Recipe( $bread ) )->get_finished_weight(), 'Details-Box: Komma gespeichert' );
+	$_POST['mmm_recipe_finished_weight'] = '';
+	do_action( 'save_post_mmm_recipe', $bread, get_post( $bread ), true );
+	mmm_cf_assert( null === ( new Mixmymeals_Recipe( $bread ) )->get_finished_weight(), 'Details-Box: leer löscht' );
+	unset( $_POST['mmm_recipe_details_nonce_field'], $_POST['mmm_recipe_finished_weight'] );
+
+	( new Mixmymeals_Recipe( $bread ) )->set_steps( $b->get_steps() );
+	mmm_cf_assert( mmm_cf_near( 68.0, ( new Mixmymeals_Recipe( $bread ) )->calculate_nutrition_per_serving()['weight_per_serving'] ), 'gelöscht: wieder die Summe mit Faktor' );
+
 } finally {
 
 	foreach ( array_reverse( $GLOBALS['MMM_CF_TRASH'] ) as $trash_id ) {

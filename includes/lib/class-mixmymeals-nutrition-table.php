@@ -592,13 +592,21 @@ final class Mixmymeals_Nutrition_Table {
 	 * Items are separated by semicolons: a factor carries a decimal comma in
 	 * German, and "Makkaroni: 2,5, Hack: 0,75" no longer reads as two items.
 	 *
-	 * @param array $cooked Items as array{name:string, factor:float}; a bare
-	 *                      string is read as a name without a factor.
+	 * A recipe with a finished weight (4.28.0) arrives as
+	 * array{name:string, finished:float, raw:float} — the dish's title and
+	 * both weights — and gets a sentence of its own ahead of the factors:
+	 * "… refer to the finished dish (Sourdough bread: 730 g instead of 861 g
+	 * of ingredients)."
+	 *
+	 * @param array $cooked Items as array{name:string, factor:float} or
+	 *                      array{name:string, finished:float, raw:float}; a
+	 *                      bare string is read as a name without a factor.
 	 * @return string Plain text.
 	 */
 	public static function cooked_note( array $cooked ): string {
 
-		$items = array();
+		$items    = array();
+		$finished = array();
 
 		foreach ( $cooked as $entry ) {
 
@@ -606,6 +614,19 @@ final class Mixmymeals_Nutrition_Table {
 			$factor = is_array( $entry ) && isset( $entry['factor'] ) ? (float) $entry['factor'] : null;
 
 			if ( '' === $name ) {
+				continue;
+			}
+
+			if ( is_array( $entry ) && isset( $entry['finished'], $entry['raw'] ) ) {
+				$item = sprintf(
+					/* translators: 1: recipe title, 2: finished weight, 3: weight of the ingredients, e.g. "Sourdough bread: 730 g instead of 861 g of ingredients". */
+					_x( '%1$s: %2$s instead of %3$s of ingredients', 'finished weight of a dish', 'mixmymeals' ),
+					$name,
+					Mixmymeals_Ingredient_Amount::format_weight( (float) $entry['finished'] ),
+					Mixmymeals_Ingredient_Amount::format_weight( (float) $entry['raw'] )
+				);
+
+				$finished[ $item ] = $item;
 				continue;
 			}
 
@@ -621,8 +642,18 @@ final class Mixmymeals_Nutrition_Table {
 			$items[ $item ] = $item;
 		}
 
+		$sentences = array();
+
+		if ( $finished ) {
+			$sentences[] = sprintf(
+				/* translators: %s: semicolon-separated dishes with their weights, e.g. "Sourdough bread: 730 g instead of 861 g of ingredients". */
+				__( 'Weight and figures per 100 g refer to the finished dish (%s).', 'mixmymeals' ),
+				implode( '; ', array_slice( array_values( $finished ), 0, 6 ) ) . ( count( $finished ) > 6 ? '; …' : '' )
+			);
+		}
+
 		if ( ! $items ) {
-			return '';
+			return implode( ' ', $sentences );
 		}
 
 		// A plan can name dozens; the first few say what kind of correction it is.
@@ -630,7 +661,7 @@ final class Mixmymeals_Nutrition_Table {
 		$more  = $count > 6;
 		$list  = implode( '; ', array_slice( array_values( $items ), 0, 6 ) ) . ( $more ? '; …' : '' );
 
-		return sprintf(
+		$sentences[] = sprintf(
 			/* translators: %s: semicolon-separated ingredients with their cooking factors, e.g. "Macaroni: 2.5; Minced meat: 0.75". */
 			_n(
 				'Weight and figures per 100 g refer to the cooked dish (cooking factor for %s).',
@@ -640,6 +671,8 @@ final class Mixmymeals_Nutrition_Table {
 			),
 			$list
 		);
+
+		return implode( ' ', $sentences );
 	}
 
 	/**

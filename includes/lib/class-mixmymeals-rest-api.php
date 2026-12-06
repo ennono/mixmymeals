@@ -776,6 +776,14 @@ class Mixmymeals_Rest_Api {
 						'type'     => 'string',
 						'enum'     => array_merge( array_keys( Mixmymeals_Post_Types::storage_types() ), array( '' ) ),
 					),
+					// Grams of the whole recipe when done; null clears (4.28.0).
+					'finished_weight'  => array(
+						'required'         => false,
+						'type'             => array( 'number', 'null' ),
+						'minimum'          => 0,
+						'exclusiveMinimum' => true,
+						'maximum'          => Mixmymeals_Recipe::FINISHED_WEIGHT_MAX,
+					),
 					'steps'            => array(
 						'required' => false,
 						'type'     => 'array',
@@ -858,6 +866,14 @@ class Mixmymeals_Rest_Api {
 						'required' => false,
 						'type'     => 'string',
 						'enum'     => array_merge( array_keys( Mixmymeals_Post_Types::storage_types() ), array( '' ) ),
+					),
+					// Grams of the whole recipe when done; null clears (4.28.0).
+					'finished_weight'  => array(
+						'required'         => false,
+						'type'             => array( 'number', 'null' ),
+						'minimum'          => 0,
+						'exclusiveMinimum' => true,
+						'maximum'          => Mixmymeals_Recipe::FINISHED_WEIGHT_MAX,
 					),
 					'steps'            => array(
 						'required' => false,
@@ -2931,6 +2947,8 @@ class Mixmymeals_Rest_Api {
 			// '' = not specified. Paired with the shelf life above: how long it
 			// keeps is only an answer under a stated condition.
 			'storage_type'            => $recipe->get_storage_type(),
+			// Grams of the whole recipe when done; null = not weighed.
+			'finished_weight'         => $recipe->get_finished_weight(),
 			'priority'                => $recipe->get_priority(),
 			'steps'                   => $recipe->get_steps(),
 			'equipment'               => $recipe->get_equipment(),
@@ -3634,6 +3652,10 @@ class Mixmymeals_Rest_Api {
 		if ( $request->has_param( 'storage_type' ) ) {
 			$recipe->set_storage_type( (string) $request->get_param( 'storage_type' ) );
 		}
+		if ( $request->has_param( 'finished_weight' ) ) {
+			$mmm_finished = $request->get_param( 'finished_weight' );
+			$recipe->set_finished_weight( null === $mmm_finished ? null : (float) $mmm_finished );
+		}
 		if ( $request->has_param( 'priority' ) ) {
 			$recipe->set_priority( absint( $request->get_param( 'priority' ) ) );
 		}
@@ -3718,6 +3740,10 @@ class Mixmymeals_Rest_Api {
 		}
 		if ( $request->has_param( 'storage_type' ) ) {
 			$recipe->set_storage_type( (string) $request->get_param( 'storage_type' ) );
+		}
+		if ( $request->has_param( 'finished_weight' ) ) {
+			$mmm_finished = $request->get_param( 'finished_weight' );
+			$recipe->set_finished_weight( null === $mmm_finished ? null : (float) $mmm_finished );
 		}
 		if ( $request->has_param( 'priority' ) ) {
 			$recipe->set_priority( absint( $request->get_param( 'priority' ) ) );

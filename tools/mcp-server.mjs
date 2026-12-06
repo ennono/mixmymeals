@@ -477,6 +477,7 @@ const TOOLS = [
         servings:         { type: "number", default: 1 },
         preparation_time: { type: "number", description: "Minuten" },
         shelf_life_days: { type: ["number", "null"], description: "Haltbarkeit des zubereiteten Gerichts in Tagen. NICHT dieselbe Groesse wie die Haltbarkeit der Zutaten — Kochen verschiebt sie in beide Richtungen. Weglassen heisst \"nicht angegeben\", null loescht den Wert, 0 heisst \"muss am Zubereitungstag gegessen werden\". 0 und weglassen sind verschiedene Aussagen." },
+        finished_weight: { type: ["number", "null"], description: "Fertiggewicht des ganzen Rezepts in Gramm (so wie geschrieben, also fuer die gespeicherten Portionen), z. B. ein Brot nach dem Backen oder eine eingekochte Sauce. Ersetzt die Summe der Zutaten, wo durch das Gewicht geteilt wird (pro 100 g, Ampel, Portionsgewicht); die Naehrstoffe bleiben die der Zutaten. Geht vor Garfaktoren. null loescht, Weglassen laesst unveraendert." },
         storage_type: { type: "string", enum: ["room_temperature", "cool_dry", "refrigerated", "frozen", ""], description: "Lagerung des zubereiteten Gerichts. NICHT dieselbe Angabe wie die Lagerung der Zutaten — Mehl liegt im Schrank, eine Mehlschwitze im Kuehlschrank. Leer = nicht angegeben. Gehoert zu shelf_life_days: eine Haltbarkeit ohne Lagerbedingung ist keine Aussage." },
         priority:         { type: "number", description: "Priorität / Sortierreihenfolge (0 = Standard)" },
         equipment:        { type: "array", items: { type: "number" }, description: "Equipment Post-IDs" },
@@ -537,6 +538,7 @@ const TOOLS = [
         servings:         { type: "number" },
         preparation_time: { type: "number" },
         shelf_life_days: { type: ["number", "null"], description: "Haltbarkeit des zubereiteten Gerichts in Tagen. NICHT dieselbe Groesse wie die Haltbarkeit der Zutaten — Kochen verschiebt sie in beide Richtungen. Weglassen heisst \"nicht angegeben\", null loescht den Wert, 0 heisst \"muss am Zubereitungstag gegessen werden\". 0 und weglassen sind verschiedene Aussagen." },
+        finished_weight: { type: ["number", "null"], description: "Fertiggewicht des ganzen Rezepts in Gramm (so wie geschrieben, also fuer die gespeicherten Portionen), z. B. ein Brot nach dem Backen oder eine eingekochte Sauce. Ersetzt die Summe der Zutaten, wo durch das Gewicht geteilt wird (pro 100 g, Ampel, Portionsgewicht); die Naehrstoffe bleiben die der Zutaten. Geht vor Garfaktoren. null loescht, Weglassen laesst unveraendert." },
         storage_type: { type: "string", enum: ["room_temperature", "cool_dry", "refrigerated", "frozen", ""], description: "Lagerung des zubereiteten Gerichts. NICHT dieselbe Angabe wie die Lagerung der Zutaten — Mehl liegt im Schrank, eine Mehlschwitze im Kuehlschrank. Leer = nicht angegeben. Gehoert zu shelf_life_days: eine Haltbarkeit ohne Lagerbedingung ist keine Aussage." },
         priority:         { type: "number", description: "Priorität / Sortierreihenfolge" },
         equipment:        { type: "array", items: { type: "number" } },
@@ -1582,7 +1584,7 @@ async function handleTool(name, args) {
       return mmm("GET", `/recipes/${args.id}`);
 
     case "mmm_create_recipe": {
-      const { title, excerpt, status = "draft", servings, preparation_time, shelf_life_days, storage_type, priority, equipment, related_recipes, categories, tags, steps, author, featured_image, image_credit, disclosure, unlisted } = args;
+      const { title, excerpt, status = "draft", servings, preparation_time, shelf_life_days, storage_type, finished_weight, priority, equipment, related_recipes, categories, tags, steps, author, featured_image, image_credit, disclosure, unlisted } = args;
       const body = { title, status };
       if (unlisted         !== undefined) body.unlisted         = unlisted;
       if (author           !== undefined) body.author           = author;
@@ -1594,6 +1596,7 @@ async function handleTool(name, args) {
       if (preparation_time !== undefined) body.preparation_time = preparation_time;
       if (shelf_life_days !== undefined) body.shelf_life_days = shelf_life_days;
       if (storage_type !== undefined) body.storage_type = storage_type;
+      if (finished_weight !== undefined) body.finished_weight = finished_weight;
       if (priority         !== undefined) body.priority         = priority;
       if (equipment        !== undefined) body.equipment        = equipment;
       if (related_recipes  !== undefined) body.related_recipes  = related_recipes;
@@ -1606,7 +1609,7 @@ async function handleTool(name, args) {
     case "mmm_update_recipe": {
       const { id, ...fields } = args;
       const body = {};
-      const allowed = ["title", "excerpt", "status", "servings", "preparation_time", "shelf_life_days", "storage_type", "priority", "equipment", "related_recipes", "categories", "tags", "steps", "author", "featured_image", "image_credit", "disclosure", "unlisted"];
+      const allowed = ["title", "excerpt", "status", "servings", "preparation_time", "shelf_life_days", "storage_type", "finished_weight", "priority", "equipment", "related_recipes", "categories", "tags", "steps", "author", "featured_image", "image_credit", "disclosure", "unlisted"];
       for (const key of allowed) {
         if (fields[key] !== undefined) body[key] = fields[key];
       }
@@ -2004,7 +2007,7 @@ async function handleTool(name, args) {
 // ── MCP Server ───────────────────────────────────────────────────────────────
 
 const server = new Server(
-  { name: "wordpress-rest", version: "5.9.0" },
+  { name: "wordpress-rest", version: "5.10.0" },
   { capabilities: { tools: {} } }
 );
 

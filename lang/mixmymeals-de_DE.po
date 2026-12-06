@@ -8905,3 +8905,26 @@ msgstr "Ausgeblendet"
 #: includes/lib/class-mixmymeals-post-types.php
 msgid "Hidden from listings"
 msgstr "In Listen ausgeblendet"
+
+#: includes/lib/class-mixmymeals-post-meta.php
+msgid "Finished weight (g)"
+msgstr "Fertiggewicht (g)"
+
+#: includes/lib/class-mixmymeals-post-meta.php
+msgid "not weighed"
+msgstr "nicht gewogen"
+
+#: includes/lib/class-mixmymeals-post-meta.php
+msgid "What the whole recipe (all its servings) weighs when done, e.g. a loaf after baking. Replaces the sum of the ingredients for the figures per 100 g and the serving weight; the nutrients stay those of the ingredients. Leave empty if not weighed."
+msgstr "Was das ganze Rezept (alle Portionen) fertig wiegt, z. B. ein Brot nach dem Backen. Ersetzt die Summe der Zutaten bei den Werten pro 100 g und beim Portionsgewicht; die Nährstoffe bleiben die der Zutaten. Leer lassen, wenn nicht gewogen."
+
+#. translators: 1: recipe title, 2: finished weight, 3: weight of the ingredients, e.g. "Sourdough bread: 730 g instead of 861 g of ingredients".
+#: includes/lib/class-mixmymeals-nutrition-table.php
+msgctxt "finished weight of a dish"
+msgid "%1$s: %2$s instead of %3$s of ingredients"
+msgstr "%1$s: %2$s statt %3$s Zutaten"
+
+#. translators: %s: semicolon-separated dishes with their weights, e.g. "Sourdough bread: 730 g instead of 861 g of ingredients".
+#: includes/lib/class-mixmymeals-nutrition-table.php
+msgid "Weight and figures per 100 g refer to the finished dish (%s)."
+msgstr "Gewicht und Werte pro 100 g beziehen sich auf das fertige Gericht (%s)."

@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.27.0
+Stable tag: 4.28.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,16 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.28.0 =
+
+Added:
+* Recipes take a finished weight (Details box, REST/MCP `finished_weight`):
+  what the whole recipe weighs when done, e.g. a loaf after baking. It
+  replaces the sum of the ingredients wherever a weight is divided by —
+  per 100 g, traffic light, serving weight, meal calculator, plans — and
+  outranks cooking factors. The nutrients stay those of the ingredients. The
+  note under the nutrition table names both weights.
 
 = 4.27.0 =
 

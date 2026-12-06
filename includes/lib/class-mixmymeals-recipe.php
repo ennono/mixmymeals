@@ -53,9 +53,10 @@ class Mixmymeals_Recipe {
 	 * Per-request names of the ingredients whose cooking factor changed the
 	 * weight, keyed by recipe ID and diet implementation. Filled by the same pass that sums the weight,
 	 * so the note under a table cannot name a different set than the one the
-	 * figures were computed from.
+	 * figures were computed from. A recipe with a finished weight holds one
+	 * entry {name, finished, raw} instead (4.28.0).
 	 *
-	 * @var array<int, array<string, array<int, array{name:string, factor:float}>>>
+	 * @var array<int, array<string, array<int, array<string, mixed>>>>
 	 */
 	private static $cooked_cache = array();
 
@@ -1678,6 +1679,7 @@ class Mixmymeals_Recipe {
 		$totals = array_fill_keys( Mixmymeals_Meal_Plan::NUTRITION_KEYS, 0.0 );
 
 		$total_weight = 0.0;
+		$raw_weight   = 0.0;
 		$cooked       = array();
 
 		foreach ( $ingredients as $ing ) {
@@ -1712,6 +1714,7 @@ class Mixmymeals_Recipe {
 			 */
 			$cooked_weight = $ingredient_obj->cooked_weight( $weight, $pinned );
 			$total_weight += $cooked_weight;
+			$raw_weight   += $weight;
 
 			// Only a factor that moved the weight: a stated 1.0 corrects nothing.
 			if ( abs( $cooked_weight - $weight ) > 0.0001 ) {
@@ -1733,15 +1736,34 @@ class Mixmymeals_Recipe {
 			}
 		}
 
+		/*
+		 * A weighed dish outranks every factor: the scale has said what the
+		 * factors could only estimate. Its note then names the weighing
+		 * instead of the factors, which no longer moved anything (4.28.0).
+		 */
+		$finished = $this->get_finished_weight();
+
+		if ( null !== $finished && $raw_weight > 0 ) {
+			$total_weight = $this->dish_weight( $total_weight, $scale );
+			$cooked       = array(
+				array(
+					'name'     => get_the_title( $this->post_id ),
+					'finished' => $total_weight,
+					'raw'      => $raw_weight,
+				),
+			);
+		}
+
 		return array( $totals, $total_weight, array_values( $cooked ) );
 	}
 
 	/**
 	 * The ingredients whose cooking factor changed this recipe's weight, with
 	 * the factor that did it, in recipe order; empty when the weight is the
-	 * raw sum.
+	 * raw sum. With a finished weight, one entry naming the recipe with both
+	 * weights instead: array{name:string, finished:float, raw:float}.
 	 *
-	 * @return array<int, array{name:string, factor:float}>
+	 * @return array<int, array<string, mixed>>
 	 */
 	public function get_cooked_ingredients(): array {
 
@@ -4477,6 +4499,114 @@ class Mixmymeals_Recipe {
 		}
 
 		update_post_meta( $this->post_id, self::META_SHELF_LIFE, max( 0, $days ) );
+	}
+
+	/**
+	 * What the whole recipe weighs when it is done, in grams (4.28.0).
+	 *
+	 * Bread loses a seventh of its dough to the oven, a reduced sauce half of
+	 * its pot. No cooking factor can say that: factors belong to ingredients,
+	 * and a factor on water would shrink every soup. Weighed once, the dish's
+	 * weight replaces the sum of its ingredients wherever something is
+	 * divided by it — per 100 g, the traffic light, the serving weight. The
+	 * nutrients stay what the ingredients bring, exactly as with a factor.
+	 *
+	 * @var string
+	 */
+	const META_FINISHED_WEIGHT = '_mmm_finished_weight';
+
+	/**
+	 * Upper bound of a finished weight, in grams. A typo with three zeros
+	 * too many would otherwise make every figure per 100 g read as nothing.
+	 *
+	 * @var float
+	 */
+	const FINISHED_WEIGHT_MAX = 100000.0;
+
+	/**
+	 * The one reader of a written finished weight: decimal comma accepted,
+	 * rounded to a tenth of a gram; null for anything that is not a weight
+	 * (empty, text, zero or less, above FINISHED_WEIGHT_MAX).
+	 *
+	 * @param mixed $value Raw value.
+	 * @return float|null
+	 */
+	public static function normalise_finished_weight( $value ): ?float {
+
+		if ( null === $value || is_bool( $value ) || is_array( $value ) ) {
+			return null;
+		}
+
+		$value = str_replace( ',', '.', trim( (string) $value ) );
+
+		if ( '' === $value || ! is_numeric( $value ) ) {
+			return null;
+		}
+
+		$grams = round( (float) $value, 1 );
+
+		return $grams > 0 && $grams <= self::FINISHED_WEIGHT_MAX ? $grams : null;
+	}
+
+	/**
+	 * The finished weight of the recipe as written (its stored servings), or
+	 * null when nobody has weighed it. Validated on read.
+	 *
+	 * @return float|null Grams.
+	 */
+	public function get_finished_weight(): ?float {
+
+		if ( ! $this->is_valid() ) {
+			return null;
+		}
+
+		return self::normalise_finished_weight( get_post_meta( $this->post_id, self::META_FINISHED_WEIGHT, true ) );
+	}
+
+	/**
+	 * Stores the finished weight; null (or anything that is not a weight)
+	 * deletes the row. Empties the request's nutrition caches, since every
+	 * figure per 100 g and the serving weight follow it.
+	 *
+	 * @param float|null $grams Grams of the whole recipe, or null.
+	 * @return void
+	 */
+	public function set_finished_weight( ?float $grams ): void {
+
+		unset(
+			self::$per_serving_cache[ $this->post_id ],
+			self::$cooked_cache[ $this->post_id ]
+		);
+
+		if ( ! $this->is_valid() ) {
+			return;
+		}
+
+		$grams = self::normalise_finished_weight( $grams );
+
+		if ( null === $grams ) {
+			delete_post_meta( $this->post_id, self::META_FINISHED_WEIGHT );
+			return;
+		}
+
+		update_post_meta( $this->post_id, self::META_FINISHED_WEIGHT, $grams );
+	}
+
+	/**
+	 * The weight a dish's figures are divided by: the finished weight scaled
+	 * to `$scale` where the recipe has one, else the sum the caller made of
+	 * its rows (cooking factors applied). The one rule, for the recipe's own
+	 * sums and the meal calculator.
+	 *
+	 * @param float $summed Grams summed from the rows.
+	 * @param float $scale  Share of the recipe as written.
+	 * @return float Grams.
+	 */
+	public function dish_weight( float $summed, float $scale = 1.0 ): float {
+
+		$finished = $this->get_finished_weight();
+
+		return null === $finished ? $summed : $finished * $scale;
 	}
 
 	/**
