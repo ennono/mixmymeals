@@ -8934,13 +8934,8 @@ msgid "Calculated with these products"
 msgstr "Gerechnet mit diesen Produkten"
 
 #: includes/lib/class-mixmymeals-shortcodes.php
-msgid "Used a different product? Difference for the amount above:"
-msgstr "Ein anderes Produkt verwendet? Unterschied für die Menge oben:"
-
-#. translators: 1: ingredient, 2: the product (or "Typical values") the figures above are calculated with.
-#: includes/lib/class-mixmymeals-shortcodes.php
-msgid "%1$s instead of %2$s"
-msgstr "%1$s statt %2$s"
+msgid "With a different product (for the amount above):"
+msgstr "Mit einem anderen Produkt (für die Menge oben):"
 
 #. translators: %s: diet, e.g. "Vegan".
 #: includes/lib/class-mixmymeals-shortcodes.php

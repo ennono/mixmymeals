@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-06T17:58:51+00:00\n"
+"POT-Creation-Date: 2026-12-06T18:05:57+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: mixmymeals\n"
@@ -755,17 +755,17 @@ msgstr ""
 #: includes/class-mixmymeals-settings.php:1342
 #: includes/class-mixmymeals-settings.php:1398
 #: includes/class-mixmymeals-settings.php:1432
-#: includes/lib/class-mixmymeals-shortcodes.php:15767
-#: includes/lib/class-mixmymeals-shortcodes.php:15835
+#: includes/lib/class-mixmymeals-shortcodes.php:15766
+#: includes/lib/class-mixmymeals-shortcodes.php:15828
 msgid "kcal"
 msgstr ""
 
 #: includes/class-mixmymeals-settings.php:1342
 #: includes/class-mixmymeals-settings.php:1398
 #: includes/class-mixmymeals-settings.php:1432
-#: includes/lib/class-mixmymeals-shortcodes.php:15733
-#: includes/lib/class-mixmymeals-shortcodes.php:15767
-#: includes/lib/class-mixmymeals-shortcodes.php:15835
+#: includes/lib/class-mixmymeals-shortcodes.php:15732
+#: includes/lib/class-mixmymeals-shortcodes.php:15766
+#: includes/lib/class-mixmymeals-shortcodes.php:15828
 msgid "g"
 msgstr ""
 
@@ -6385,45 +6385,39 @@ msgid_plural "together in %s recipes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:15727
+#: includes/lib/class-mixmymeals-shortcodes.php:15726
 msgid "Amount eaten"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:15737
+#: includes/lib/class-mixmymeals-shortcodes.php:15736
 msgid "Amount eaten in grams"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:15774
+#: includes/lib/class-mixmymeals-shortcodes.php:15773
 msgid "Calculated with these products"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:15789
-msgid "Used a different product? Difference for the amount above:"
-msgstr ""
-
-#. translators: 1: ingredient, 2: the product (or "Typical values") the figures above are calculated with.
-#: includes/lib/class-mixmymeals-shortcodes.php:15796
-#, php-format
-msgid "%1$s instead of %2$s"
+#: includes/lib/class-mixmymeals-shortcodes.php:15791
+msgid "With a different product (for the amount above):"
 msgstr ""
 
 #. translators: %s: diet, e.g. "Vegan".
-#: includes/lib/class-mixmymeals-shortcodes.php:15882
+#: includes/lib/class-mixmymeals-shortcodes.php:15916
 #, php-format
 msgid "assumption: calculated with the least favourable product for %s"
 msgstr ""
 
 #. translators: %s: diet, e.g. "Vegan".
-#: includes/lib/class-mixmymeals-shortcodes.php:15886
+#: includes/lib/class-mixmymeals-shortcodes.php:15920
 #, php-format
 msgid "chosen for %s"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:15889
+#: includes/lib/class-mixmymeals-shortcodes.php:15923
 msgid "set by the recipe"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:15892
+#: includes/lib/class-mixmymeals-shortcodes.php:15926
 msgid "default product"
 msgstr ""
 

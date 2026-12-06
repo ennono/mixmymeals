@@ -2159,8 +2159,8 @@ jQuery(function ($) {
     }
 
     // The other products' differences, per gram from the server, times the
-    // grams in the field. Only figures that print as something other than
-    // zero; a packet that moves nothing at this amount reads "±0".
+    // grams in the field: one span per figure that prints as something other
+    // than zero; a packet that moves nothing at this amount reads "±0".
     function mmmMealCalcAlternatives(container, grams, lang) {
         let words = {};
         try {
@@ -2172,8 +2172,27 @@ jQuery(function ($) {
         container.querySelectorAll('.mmmm-meal-nutrition-calculator-alternative').forEach(function (item) {
             const out = item.querySelector('.mmmm-meal-nutrition-calculator-alternative-deltas');
             if (!out) return;
+            out.textContent = '';
+
+            const add = function (label, value, modifier) {
+                const chip = document.createElement('span');
+                chip.className = 'mmmm-meal-nutrition-calculator-delta' + (modifier ? ' mmmm-meal-nutrition-calculator-delta--' + modifier : '');
+                if (label) {
+                    const name = document.createElement('span');
+                    name.className = 'mmmm-meal-nutrition-calculator-delta-label';
+                    name.textContent = label;
+                    chip.appendChild(name);
+                    chip.appendChild(document.createTextNode(' '));
+                }
+                const number = document.createElement('span');
+                number.className = 'mmmm-meal-nutrition-calculator-delta-value';
+                number.textContent = value;
+                chip.appendChild(number);
+                out.appendChild(chip);
+            };
+
             if (!(grams > 0)) {
-                out.textContent = '–';
+                add('', '–', 'none');
                 return;
             }
 
@@ -2184,7 +2203,7 @@ jQuery(function ($) {
                 perGram = {};
             }
 
-            const parts = [];
+            let shown = 0;
             Object.keys(words).forEach(function (key) {
                 if (typeof perGram[key] !== 'number') return;
                 const digits = words[key][2];
@@ -2197,10 +2216,11 @@ jQuery(function ($) {
                 } catch (err) {
                     text = Math.abs(value).toFixed(digits);
                 }
-                parts.push(words[key][0] + ' ' + (value > 0 ? '+' : '\u2212') + text + ' ' + words[key][1]);
+                add(words[key][0], (value > 0 ? '+' : '\u2212') + text + '\u00a0' + words[key][1], value > 0 ? 'more' : 'less');
+                shown++;
             });
 
-            out.textContent = parts.length ? parts.join(', ') : '\u00b10';
+            if (!shown) add('', '\u00b10', 'none');
         });
     }
 

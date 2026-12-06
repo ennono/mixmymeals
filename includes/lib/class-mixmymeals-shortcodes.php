@@ -15699,8 +15699,7 @@ class Mixmymeals_Shortcodes {
 		$nutrition                       = $figures['per_serving'];
 		$nutrition['weight_per_serving'] = $figures['weight_per_serving'];
 
-		$mmm_products     = self::calculator_products( $recipe );
-		$mmm_alternatives = self::calculator_alternatives( $recipe, (float) $figures['weight_per_serving'] );
+		$mmm_rows = self::calculator_product_rows( $recipe, (float) $figures['weight_per_serving'] );
 
 		// The field starts at one serving, so the figures are there before
 		// anybody has typed; the slider reaches three servings (at least 1 kg).
@@ -15769,47 +15768,41 @@ class Mixmymeals_Shortcodes {
 				<?php endforeach; ?>
 			</div>
 
-			<?php if ( $mmm_products ) : ?>
+			<?php if ( $mmm_rows ) : ?>
 				<div class="mmmm-meal-nutrition-calculator-products">
 					<p class="mmmm-meal-nutrition-calculator-products-title"><?php esc_html_e( 'Calculated with these products', 'mixmymeals' ); ?></p>
 					<ul class="mmmm-meal-nutrition-calculator-products-list">
-						<?php foreach ( $mmm_products as $mmm_product ) : ?>
-							<li class="mmmm-meal-nutrition-calculator-product mmmm-meal-nutrition-calculator-product--<?php echo esc_attr( $mmm_product['kind'] ); ?>">
-								<span class="mmmm-meal-nutrition-calculator-product-ingredient"><?php echo esc_html( $mmm_product['ingredient'] ); ?>:</span>
-								<span class="mmmm-meal-nutrition-calculator-product-name"><?php echo esc_html( $mmm_product['product'] ); ?></span>
-								<span class="mmmm-meal-nutrition-calculator-product-why">(<?php echo esc_html( $mmm_product['why'] ); ?>)</span>
+						<?php foreach ( $mmm_rows as $mmm_row ) : ?>
+							<li class="mmmm-meal-nutrition-calculator-products-item">
+								<span class="mmmm-meal-nutrition-calculator-product-ingredient"><?php echo esc_html( $mmm_row['ingredient'] ); ?></span>
+								<?php foreach ( $mmm_row['products'] as $mmm_product ) : ?>
+									<span class="mmmm-meal-nutrition-calculator-product mmmm-meal-nutrition-calculator-product--<?php echo esc_attr( $mmm_product['kind'] ); ?>">
+										<span class="mmmm-meal-nutrition-calculator-product-name"><?php echo esc_html( $mmm_product['product'] ); ?></span>
+										<span class="mmmm-meal-nutrition-calculator-product-why"><?php echo esc_html( $mmm_product['why'] ); ?></span>
+									</span>
+								<?php endforeach; ?>
+								<?php if ( ! $mmm_row['products'] && '' !== $mmm_row['anchor'] ) : ?>
+									<span class="mmmm-meal-nutrition-calculator-product mmmm-meal-nutrition-calculator-product--own">
+										<span class="mmmm-meal-nutrition-calculator-product-name"><?php echo esc_html( $mmm_row['anchor'] ); ?></span>
+									</span>
+								<?php endif; ?>
+								<?php if ( $mmm_row['alternatives'] ) : ?>
+									<div class="mmmm-meal-nutrition-calculator-alternatives">
+										<p class="mmmm-meal-nutrition-calculator-alternatives-title"><?php esc_html_e( 'With a different product (for the amount above):', 'mixmymeals' ); ?></p>
+										<ul class="mmmm-meal-nutrition-calculator-alternative-list">
+											<?php foreach ( $mmm_row['alternatives'] as $mmm_alt ) : ?>
+												<li class="mmmm-meal-nutrition-calculator-alternative"
+													data-per-gram="<?php echo esc_attr( (string) wp_json_encode( $mmm_alt['per_gram'] ) ); ?>">
+													<span class="mmmm-meal-nutrition-calculator-alternative-name"><?php echo esc_html( $mmm_alt['label'] ); ?></span>
+													<span class="mmmm-meal-nutrition-calculator-alternative-deltas"></span>
+												</li>
+											<?php endforeach; ?>
+										</ul>
+									</div>
+								<?php endif; ?>
 							</li>
 						<?php endforeach; ?>
 					</ul>
-				</div>
-			<?php endif; ?>
-
-			<?php if ( $mmm_alternatives ) : ?>
-				<div class="mmmm-meal-nutrition-calculator-alternatives">
-					<p class="mmmm-meal-nutrition-calculator-alternatives-title"><?php esc_html_e( 'Used a different product? Difference for the amount above:', 'mixmymeals' ); ?></p>
-					<?php foreach ( $mmm_alternatives as $mmm_group ) : ?>
-						<div class="mmmm-meal-nutrition-calculator-alternative-group">
-							<p class="mmmm-meal-nutrition-calculator-alternative-ingredient">
-								<?php
-								printf(
-									/* translators: 1: ingredient, 2: the product (or "Typical values") the figures above are calculated with. */
-									esc_html__( '%1$s instead of %2$s', 'mixmymeals' ),
-									esc_html( $mmm_group['ingredient'] ),
-									esc_html( $mmm_group['anchor'] )
-								);
-								?>
-							</p>
-							<ul class="mmmm-meal-nutrition-calculator-alternative-list">
-								<?php foreach ( $mmm_group['products'] as $mmm_alt ) : ?>
-									<li class="mmmm-meal-nutrition-calculator-alternative"
-										data-per-gram="<?php echo esc_attr( (string) wp_json_encode( $mmm_alt['per_gram'] ) ); ?>">
-										<span class="mmmm-meal-nutrition-calculator-alternative-name"><?php echo esc_html( $mmm_alt['label'] ); ?>:</span>
-										<span class="mmmm-meal-nutrition-calculator-alternative-deltas">–</span>
-									</li>
-								<?php endforeach; ?>
-							</ul>
-						</div>
-					<?php endforeach; ?>
 				</div>
 			<?php endif; ?>
 
@@ -15841,6 +15834,47 @@ class Mixmymeals_Shortcodes {
 	}
 
 	/**
+	 * One line per ingredient for the calculator's product note: the packets
+	 * its figures rest on (calculator_products()) with, beneath, the other
+	 * packets it could have been made with (calculator_alternatives()), so a
+	 * reader finds the yoghurt's alternatives under the yoghurt. Recipe
+	 * order; an ingredient appears only if it names a packet or has
+	 * alternatives. Without a packet the anchor of the comparison ("Typical
+	 * values") stands in its place.
+	 *
+	 * @param Mixmymeals_Recipe $recipe             The dish as the meal cooks it.
+	 * @param float             $weight_per_serving Grams of one serving.
+	 * @return array<int, array{ingredient:string, products:array, anchor:string, alternatives:array}>
+	 */
+	private static function calculator_product_rows( Mixmymeals_Recipe $recipe, float $weight_per_serving ): array {
+
+		$rows = array();
+		$new  = static fn( string $name ): array => array(
+			'ingredient'   => $name,
+			'products'     => array(),
+			'anchor'       => '',
+			'alternatives' => array(),
+		);
+
+		foreach ( self::calculator_products( $recipe ) as $product ) {
+			$id          = $product['ingredient_id'];
+			$rows[ $id ] = $rows[ $id ] ?? $new( $product['ingredient'] );
+
+			$rows[ $id ]['products'][] = $product;
+		}
+
+		foreach ( self::calculator_alternatives( $recipe, $weight_per_serving ) as $group ) {
+			$id          = $group['ingredient_id'];
+			$rows[ $id ] = $rows[ $id ] ?? $new( $group['ingredient'] );
+
+			$rows[ $id ]['anchor']       = $group['anchor'];
+			$rows[ $id ]['alternatives'] = $group['products'];
+		}
+
+		return array_values( $rows );
+	}
+
+	/**
 	 * The products the calculator's figures rest on, one entry per ingredient
 	 * and packet, in recipe order (BUS-132).
 	 *
@@ -15853,7 +15887,7 @@ class Mixmymeals_Shortcodes {
 	 * packet (PIN_OWN) name nothing.
 	 *
 	 * @param Mixmymeals_Recipe $recipe The dish as the meal cooks it.
-	 * @return array<int, array{ingredient:string, product:string, kind:string, why:string}>
+	 * @return array<int, array{ingredient_id:int, ingredient:string, product:string, kind:string, why:string}>
 	 */
 	private static function calculator_products( Mixmymeals_Recipe $recipe ): array {
 
@@ -15893,10 +15927,11 @@ class Mixmymeals_Shortcodes {
 			}
 
 			$out[ $id . '|' . $product->get_id() ] = array(
-				'ingredient' => '' !== (string) ( $ing['name'] ?? '' ) ? (string) $ing['name'] : get_the_title( $id ),
-				'product'    => $product->label(),
-				'kind'       => $kind,
-				'why'        => $why,
+				'ingredient_id' => $id,
+				'ingredient'    => '' !== (string) ( $ing['name'] ?? '' ) ? (string) $ing['name'] : get_the_title( $id ),
+				'product'       => $product->label(),
+				'kind'          => $kind,
+				'why'           => $why,
 			);
 		}
 
@@ -15914,7 +15949,7 @@ class Mixmymeals_Shortcodes {
 	 *
 	 * @param Mixmymeals_Recipe $recipe             The dish as the meal cooks it.
 	 * @param float             $weight_per_serving Grams of one serving.
-	 * @return array<int, array{ingredient:string, anchor:string, products:array<int, array{label:string, per_gram:array<string,float>}>}>
+	 * @return array<int, array{ingredient_id:int, ingredient:string, anchor:string, products:array<int, array{label:string, per_gram:array<string,float>}>}>
 	 */
 	private static function calculator_alternatives( Mixmymeals_Recipe $recipe, float $weight_per_serving ): array {
 
@@ -15956,9 +15991,10 @@ class Mixmymeals_Shortcodes {
 
 			if ( $products ) {
 				$out[] = array(
-					'ingredient' => (string) $group['ingredient'],
-					'anchor'     => $anchor,
-					'products'   => $products,
+					'ingredient_id' => (int) $group['ingredient_id'],
+					'ingredient'    => (string) $group['ingredient'],
+					'anchor'        => $anchor,
+					'products'      => $products,
 				);
 			}
 		}

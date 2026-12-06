@@ -103,7 +103,7 @@ function mmm_nc_attr( string $html, string $name ): ?string {
  */
 function mmm_nc_alternatives( string $html ): array {
 	$out = array();
-	preg_match_all( '/data-per-gram="([^"]*)">\s*<span class="mmmm-meal-nutrition-calculator-alternative-name">([^<]*):<\/span>/', $html, $m, PREG_SET_ORDER );
+	preg_match_all( '/data-per-gram="([^"]*)">\s*<span class="mmmm-meal-nutrition-calculator-alternative-name">([^<]*)<\/span>/', $html, $m, PREG_SET_ORDER );
 	foreach ( $m as $hit ) {
 		$out[ html_entity_decode( $hit[2], ENT_QUOTES ) ] = json_decode( html_entity_decode( $hit[1], ENT_QUOTES ), true );
 	}
@@ -195,8 +195,8 @@ try {
 	mmm_nc_assert( mmm_nc_near( 200.0, (float) mmm_nc_attr( $html, 'data-total-weight' ) ), 'Rechner: 200 g pro Portion' );
 	mmm_nc_assert( false !== strpos( $html, 'mmmm-meal-nutrition-calculator-saturates' ), 'Rechner: Zeile für gesättigte Fettsäuren' );
 
-	mmm_nc_assert( 1 === preg_match( '/product--reference">\s*<span[^>]*>ZZ Joghurt:<\/span>\s*<span[^>]*>ZZ Kuhjoghurt<\/span>/', $html ), 'Produkte: Joghurt als Referenzprodukt' );
-	mmm_nc_assert( 1 === preg_match( '/product--pinned">\s*<span[^>]*>ZZ Haferflocken:<\/span>\s*<span[^>]*>ZZ Zarte Flocken<\/span>/', $html ), 'Produkte: Haferflocken vom Rezept vorgegeben' );
+	mmm_nc_assert( 1 === preg_match( '/product-ingredient">ZZ Joghurt<\/span>\s*<span class="[^"]*product--reference">\s*<span[^>]*>ZZ Kuhjoghurt<\/span>/', $html ), 'Produkte: Joghurt als Referenzprodukt' );
+	mmm_nc_assert( 1 === preg_match( '/product-ingredient">ZZ Haferflocken<\/span>\s*<span class="[^"]*product--pinned">\s*<span[^>]*>ZZ Zarte Flocken<\/span>/', $html ), 'Produkte: Haferflocken vom Rezept vorgegeben' );
 	mmm_nc_assert( false === strpos( $html, 'product--open' ), 'Produkte: nichts offen' );
 
 	$alt = mmm_nc_alternatives( $html );
@@ -221,7 +221,7 @@ try {
 	$per  = ( new Mixmymeals_Meal( $meal->get_id() ) )->get_recipe()->calculate_nutrition_per_serving();
 
 	mmm_nc_assert( mmm_nc_near( (float) $per['calories'], (float) mmm_nc_attr( $html, 'data-calories' ) ), 'vegan: Energie wie die Tabelle der Mahlzeit' );
-	mmm_nc_assert( 1 === preg_match( '/product--open">\s*<span[^>]*>ZZ Joghurt:<\/span>\s*<span[^>]*>ZZ Kokosjoghurt<\/span>/', $html ), 'vegan: offen, gerechnet mit dem ungünstigsten (Kokos)' );
+	mmm_nc_assert( 1 === preg_match( '/product-ingredient">ZZ Joghurt<\/span>\s*<span class="[^"]*product--open">\s*<span[^>]*>ZZ Kokosjoghurt<\/span>/', $html ), 'vegan: offen, gerechnet mit dem ungünstigsten (Kokos)' );
 	mmm_nc_assert( 1 === preg_match( '/(ungünstigsten|least favourable)[^<]*ZZ NC Vegan/u', $html ), 'vegan: als Annahme gekennzeichnet' );
 	$alt = mmm_nc_alternatives( $html );
 	mmm_nc_assert( array( 'ZZ Sojajoghurt' ) === array_keys( $alt ), 'vegan: Alternative nur der Sojajoghurt' );
