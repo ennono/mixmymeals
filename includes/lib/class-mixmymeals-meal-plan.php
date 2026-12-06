@@ -4255,15 +4255,19 @@ class Mixmymeals_Meal_Plan {
 			return array();
 		}
 
-		$recipe_url = (string) get_permalink( $recipe_id );
-		$title      = get_the_title( $recipe_id );
+		$meal_id = self::$cached_random_meal_id;
+		$plan_id = $meal_id ? (int) wp_get_post_parent_id( $meal_id ) : 0;
+
+		// A hidden recipe has no page of its own: its meal stands in.
+		$recipe_url = Mixmymeals_Post_Types::recipe_url( $recipe_id );
+		if ( '' === $recipe_url && $meal_id ) {
+			$recipe_url = (string) get_permalink( $meal_id );
+		}
+		$title = get_the_title( $recipe_id );
 
 		if ( '' === $recipe_url || ! is_string( $title ) || '' === $title ) {
 			return array();
 		}
-
-		$meal_id = self::$cached_random_meal_id;
-		$plan_id = $meal_id ? (int) wp_get_post_parent_id( $meal_id ) : 0;
 
 		return array(
 			'plan_id'      => $plan_id,
@@ -4621,7 +4625,9 @@ class Mixmymeals_Meal_Plan {
 			$meal      = new Mixmymeals_Meal( $meal_post->ID );
 			$recipe_id = (int) $meal->get_recipe_id();
 
-			if ( ! $recipe_id || isset( $seen[ $recipe_id ] ) || 'publish' !== get_post_status( $recipe_id ) ) {
+			// A hidden recipe's page answers 404: no list entry pointing there.
+			if ( ! $recipe_id || isset( $seen[ $recipe_id ] ) || 'publish' !== get_post_status( $recipe_id )
+				|| Mixmymeals_Post_Types::is_hidden_recipe( $recipe_id ) ) {
 				continue;
 			}
 			$seen[ $recipe_id ] = true;

@@ -4908,7 +4908,7 @@ class Mixmymeals_Shortcodes {
 		$ids = array();
 		foreach ( $recipe_ids as $rid ) {
 			$rid = (int) $rid;
-			if ( $rid > 0 && 'publish' === get_post_status( $rid ) ) {
+			if ( $rid > 0 && 'publish' === get_post_status( $rid ) && ! Mixmymeals_Post_Types::is_hidden_recipe( $rid ) ) {
 				$ids[] = $rid;
 			}
 		}
@@ -7848,7 +7848,7 @@ class Mixmymeals_Shortcodes {
 
 		foreach ( $tasks as $task ) {
 
-			$url = $task['meal_id'] > 0 ? get_permalink( $task['meal_id'] ) : get_permalink( $task['recipe_id'] );
+			$url = $task['meal_id'] > 0 ? get_permalink( $task['meal_id'] ) : Mixmymeals_Post_Types::recipe_url( (int) $task['recipe_id'] );
 			$url = $url ? $url . '#' . self::step_anchor( (int) $task['step_index'] ) : '';
 
 			$step_title = '' !== $task['step_title']
@@ -8507,7 +8507,8 @@ class Mixmymeals_Shortcodes {
 		if ( ! $post instanceof WP_Post
 			|| $post->post_type !== $post_type
 			|| 'publish' !== $post->post_status
-			|| post_password_required( $post ) ) {
+			|| post_password_required( $post )
+			|| Mixmymeals_Post_Types::is_hidden_recipe( (int) $post->ID ) ) {
 			return 0;
 		}
 

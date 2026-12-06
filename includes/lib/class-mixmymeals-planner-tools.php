@@ -398,7 +398,7 @@ class Mixmymeals_Planner_Tools {
 		return array(
 			'id'       => $recipe_id,
 			'title'    => html_entity_decode( get_the_title( $recipe_id ), ENT_QUOTES, 'UTF-8' ),
-			'url'      => (string) get_permalink( $recipe_id ),
+			'url'      => Mixmymeals_Post_Types::recipe_url( $recipe_id ),
 			'thumb'    => (string) get_the_post_thumbnail_url( $recipe_id, 'thumbnail' ),
 			'servings' => max( 1, (int) round( $recipe->get_servings() ) ),
 			'time'     => $recipe->get_preparation_time(),
@@ -498,7 +498,7 @@ class Mixmymeals_Planner_Tools {
 
 			$row = array(
 				'title' => html_entity_decode( get_the_title( $recipe_id ), ENT_QUOTES, 'UTF-8' ),
-				'url'   => (string) get_permalink( $recipe_id ),
+				'url'   => Mixmymeals_Post_Types::recipe_url( $recipe_id ),
 				'thumb' => (string) get_the_post_thumbnail_url( $recipe_id, 'thumbnail' ),
 			);
 

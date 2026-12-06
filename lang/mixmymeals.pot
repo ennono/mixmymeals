@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: MixMyMeals 4.25.4\n"
+"Project-Id-Version: MixMyMeals 4.27.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mixmymeals\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-05T13:59:21+00:00\n"
+"POT-Creation-Date: 2026-12-05T14:48:46+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: mixmymeals\n"
@@ -1178,7 +1178,6 @@ msgstr ""
 #: includes/lib/class-mixmymeals-post-meta.php:282
 #: includes/lib/class-mixmymeals-post-meta.php:1140
 #: includes/lib/class-mixmymeals-post-meta.php:3243
-#: includes/lib/class-mixmymeals-post-types.php:1069
 #: includes/lib/class-mixmymeals-shortcodes.php:5441
 #: includes/lib/class-mixmymeals-shortcodes.php:5641
 #: includes/lib/class-mixmymeals-shortcodes.php:5648
@@ -2707,6 +2706,7 @@ msgstr ""
 
 #: includes/lib/class-mixmymeals-nutrition-table.php:93
 #: includes/lib/class-mixmymeals-post-meta.php:2858
+#: includes/lib/class-mixmymeals-post-types.php:1156
 msgid "per 100 g"
 msgstr ""
 
@@ -2715,6 +2715,7 @@ msgid "The only column the traffic light can be read against."
 msgstr ""
 
 #: includes/lib/class-mixmymeals-nutrition-table.php:108
+#: includes/lib/class-mixmymeals-post-types.php:1144
 msgid "per serving"
 msgstr ""
 
@@ -2753,6 +2754,7 @@ msgid "Avg. per 100 g"
 msgstr ""
 
 #: includes/lib/class-mixmymeals-nutrition-table.php:160
+#: includes/lib/class-mixmymeals-post-types.php:1076
 #: includes/lib/class-mixmymeals-shortcodes.php:14346
 msgid "Nutrition"
 msgstr ""
@@ -3161,7 +3163,7 @@ msgstr ""
 #: includes/lib/class-mixmymeals-post-meta.php:1072
 #: includes/lib/class-mixmymeals-post-types.php:697
 #: includes/lib/class-mixmymeals-post-types.php:702
-#: includes/lib/class-mixmymeals-post-types.php:1199
+#: includes/lib/class-mixmymeals-post-types.php:1207
 msgid "Meals"
 msgstr ""
 
@@ -4232,92 +4234,72 @@ msgstr ""
 msgid "New Piece Of Equipment"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1070
+#: includes/lib/class-mixmymeals-post-types.php:1075
 msgid "Cost / Serving"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1071
-msgid "kcal / Serving"
+#: includes/lib/class-mixmymeals-post-types.php:1077
+msgid "Hidden"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1079
-msgid "Nutrition data"
+#: includes/lib/class-mixmymeals-post-types.php:1111
+msgid "Hidden from listings"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1080
-msgid "kcal / 100g"
-msgstr ""
-
-#: includes/lib/class-mixmymeals-post-types.php:1081
-msgid "Protein / 100g"
-msgstr ""
-
-#: includes/lib/class-mixmymeals-post-types.php:1082
-msgid "Carbs / 100g"
-msgstr ""
-
-#: includes/lib/class-mixmymeals-post-types.php:1083
-msgid "Fat / 100g"
-msgstr ""
-
-#: includes/lib/class-mixmymeals-post-types.php:1198
+#: includes/lib/class-mixmymeals-post-types.php:1206
 msgid "Days"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1294
-msgid "Nutrition data complete"
-msgstr ""
-
 #. translators: 1: name of a nutrition figure, e.g. "Fibre", 2: share of the dish weight that figure is built from.
-#: includes/lib/class-mixmymeals-post-types.php:1326
+#: includes/lib/class-mixmymeals-post-types.php:1317
 #, php-format
 msgid "%1$s: %2$d %% of the weight"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1381
+#: includes/lib/class-mixmymeals-post-types.php:1372
 msgid "No nutrition data"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1468
+#: includes/lib/class-mixmymeals-post-types.php:1459
 #: includes/lib/class-mixmymeals-taxonomies.php:273
 #: includes/lib/class-mixmymeals-taxonomies.php:321
 #: includes/lib/class-mixmymeals-taxonomies.php:367
 msgid "All Categories"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1473
+#: includes/lib/class-mixmymeals-post-types.php:1464
 msgid "No Category"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1751
+#: includes/lib/class-mixmymeals-post-types.php:1742
 msgid "Room temperature"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1752
+#: includes/lib/class-mixmymeals-post-types.php:1743
 msgid "Cool and dry"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1753
+#: includes/lib/class-mixmymeals-post-types.php:1744
 msgid "Refrigerated"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1754
+#: includes/lib/class-mixmymeals-post-types.php:1745
 msgid "Frozen"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1778
+#: includes/lib/class-mixmymeals-post-types.php:1769
 msgid "at room temperature"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1779
+#: includes/lib/class-mixmymeals-post-types.php:1770
 msgid "in a cool, dry place"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1780
+#: includes/lib/class-mixmymeals-post-types.php:1771
 msgid "in the fridge"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1781
+#: includes/lib/class-mixmymeals-post-types.php:1772
 msgid "in the freezer"
 msgstr ""
 
@@ -4852,35 +4834,35 @@ msgid_plural "%s hours before"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/lib/class-mixmymeals-rest-api.php:2738
+#: includes/lib/class-mixmymeals-rest-api.php:2754
 msgid "Recipe not found."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-rest-api.php:2771
+#: includes/lib/class-mixmymeals-rest-api.php:2787
 msgid "Expected a recipe, a meal or a meal plan."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-rest-api.php:5016
-#: includes/lib/class-mixmymeals-rest-api.php:5914
+#: includes/lib/class-mixmymeals-rest-api.php:5049
+#: includes/lib/class-mixmymeals-rest-api.php:5947
 msgid "Unit not found."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-rest-api.php:5051
+#: includes/lib/class-mixmymeals-rest-api.php:5084
 msgid "Deleting this unit leaves those recipe lines with an amount and no unit, and an amount without a unit is read as grams. \"1.5 tins\" would become 1.5 g."
 msgstr ""
 
 #. translators: %d: number of recipes using this unit.
-#: includes/lib/class-mixmymeals-rest-api.php:5929
+#: includes/lib/class-mixmymeals-rest-api.php:5962
 #, php-format
 msgid "Unit is still used by %d recipe(s). Those lines would be read as grams afterwards. Pass force=true to delete anyway."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-rest-api.php:5940
+#: includes/lib/class-mixmymeals-rest-api.php:5973
 msgid "Could not delete the unit."
 msgstr ""
 
 #. translators: 1: the unknown value, 2: the list of known ones.
-#: includes/lib/class-mixmymeals-rest-api.php:7196
+#: includes/lib/class-mixmymeals-rest-api.php:7229
 #, php-format
 msgid "Unknown diet \"%1$s\". Known: %2$s"
 msgstr ""

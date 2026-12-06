@@ -172,6 +172,52 @@ wp_set_current_user( 0 );
 $ok( 'nicht gelisteter Plan fehlt für Besucher', ! in_array( $pid, mmm_ul_ids( mmm_ul_call( 'GET', '/meal-plans', array(), array( 'per_page' => 100 ) ) ), true ) );
 wp_set_current_user( $admin );
 
+echo '-- 5. Nicht Gelistetes ist noindex und fehlt in den Sitemaps' . PHP_EOL;
+$mmm_ul_noindex = static function ( int $post_id, string $type ): bool {
+	$GLOBALS['wp_query']     = new WP_Query( array( 'p' => $post_id, 'post_type' => $type ) );
+	$GLOBALS['wp_the_query'] = $GLOBALS['wp_query'];
+	return Mixmymeals_Post_Types::is_noindex_view();
+};
+Mixmymeals_Post_Types::set_unlisted( $rid, true );
+$ok( 'nicht gelistetes Rezept ist noindex', $mmm_ul_noindex( $rid, 'mmm_recipe' ) );
+$ok( 'nicht gelisteter Plan ist noindex', $mmm_ul_noindex( $pid, 'mmm_meal_plan' ) );
+Mixmymeals_Post_Types::set_unlisted( $rid, false );
+$ok( 'gelistetes Rezept bleibt indexierbar', ! $mmm_ul_noindex( $rid, 'mmm_recipe' ) );
+Mixmymeals_Post_Types::set_unlisted( $rid, true );
+$sitemap_ids = get_posts( apply_filters( 'wp_sitemaps_posts_query_args', array( 'post_type' => 'mmm_recipe', 'fields' => 'ids', 'posts_per_page' => -1 ), 'mmm_recipe' ) );
+$ok( 'Core-Sitemap lässt es aus', ! in_array( $rid, array_map( 'intval', $sitemap_ids ), true ) );
+$yoast = apply_filters( 'wpseo_exclude_from_sitemap_by_post_ids', array( 7 ) );
+$ok( 'Yoast-Sitemap schließt Rezept und Plan aus, Vorhandenes bleibt', in_array( $rid, $yoast, true ) && in_array( $pid, $yoast, true ) && in_array( 7, $yoast, true ) );
+wp_reset_query();
+
+echo '-- 6. Verstecktes Rezept hat keine eigene Seite, versteckter Plan schon' . PHP_EOL;
+$mmm_ul_hide = null;
+foreach ( (array) ( $GLOBALS['wp_filter']['template_redirect']->callbacks[0] ?? array() ) as $mmm_ul_cb ) {
+	if ( is_array( $mmm_ul_cb['function'] ) && $mmm_ul_cb['function'][0] instanceof Mixmymeals_Post_Types && 'hide_unlisted_recipe' === $mmm_ul_cb['function'][1] ) {
+		$mmm_ul_hide = $mmm_ul_cb['function'];
+	}
+}
+$ok( 'hide_unlisted_recipe hängt an template_redirect', null !== $mmm_ul_hide );
+$mmm_ul_is_404 = static function ( int $post_id, string $type ) use ( $mmm_ul_hide ): bool {
+	$GLOBALS['wp_query']     = new WP_Query( array( 'p' => $post_id, 'post_type' => $type ) );
+	$GLOBALS['wp_the_query'] = $GLOBALS['wp_query'];
+	call_user_func( $mmm_ul_hide );
+	return is_404();
+};
+wp_set_current_user( 0 );
+$ok( 'Besucher: verstecktes Rezept ist 404', $mmm_ul_is_404( $rid, 'mmm_recipe' ) );
+$ok( 'Besucher: versteckter Plan bleibt erreichbar', ! $mmm_ul_is_404( $pid, 'mmm_meal_plan' ) );
+$ok( 'kein Link auf das versteckte Rezept', '' === Mixmymeals_Post_Types::recipe_url( $rid ) );
+$ok( 'versteckte Rezept-ID gelistet', in_array( $rid, Mixmymeals_Post_Types::hidden_recipe_ids(), true ) );
+Mixmymeals_Post_Types::set_unlisted( $rid, false );
+$ok( 'Besucher: gelistetes Rezept ist nicht 404', ! $mmm_ul_is_404( $rid, 'mmm_recipe' ) );
+$ok( 'gelistetes Rezept hat seinen Link', '' !== Mixmymeals_Post_Types::recipe_url( $rid ) );
+$ok( 'Cache nach set_unlisted geleert', ! in_array( $rid, Mixmymeals_Post_Types::hidden_recipe_ids(), true ) );
+Mixmymeals_Post_Types::set_unlisted( $rid, true );
+wp_set_current_user( $admin );
+$ok( 'Redakteur sieht das versteckte Rezept', ! $mmm_ul_is_404( $rid, 'mmm_recipe' ) );
+wp_reset_query();
+
 echo PHP_EOL . '=== Aufräumen ===' . PHP_EOL;
 foreach ( array_reverse( $GLOBALS['MMM_UL_TRASH'] ) as $trash_id ) {
 	foreach ( get_children(

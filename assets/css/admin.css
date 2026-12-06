@@ -1318,3 +1318,23 @@ tbody > tr:first-child.mmm-products__head {
 	margin: 2px 0 0;
 	max-width: 28em;
 }
+
+/* ==========================================================================
+   8. Rezeptliste — Nährwerte in einer Spalte
+   ========================================================================== */
+
+.post-type-mmm_recipe .wp-list-table .column-cost_serv {
+	width: 8em;
+}
+
+.post-type-mmm_recipe .wp-list-table .column-nutrition {
+	width: 26em;
+}
+
+.post-type-mmm_recipe .wp-list-table .column-unlisted {
+	width: 7em;
+}
+
+.mmm-recipe-list__per-100 {
+	color: var(--mmm-ad-ink-2);
+}

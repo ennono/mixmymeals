@@ -231,6 +231,10 @@ class Mixmymeals_Photos {
 
 		if ( $recipe_id > 0 ) {
 			$args['post_parent'] = $recipe_id;
+		} elseif ( ! is_admin() && Mixmymeals_Post_Types::hidden_recipe_ids() ) {
+			// The wall links each photo to its recipe; a hidden one has no
+			// page. Moderation in wp-admin still sees them all.
+			$args['post_parent__not_in'] = Mixmymeals_Post_Types::hidden_recipe_ids();
 		}
 
 		return array_map( 'intval', get_posts( $args ) );

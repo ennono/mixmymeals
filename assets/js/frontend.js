@@ -2576,7 +2576,10 @@ jQuery(function ($) {
                         $items.text('–');
                     }
                     items.forEach(function (item) {
-                        $('<a class="mmm-mini-plan__item"></a>').attr('href', item.url).text(item.title).appendTo($items);
+                        (item.url
+                            ? $('<a class="mmm-mini-plan__item"></a>').attr('href', item.url)
+                            : $('<span class="mmm-mini-plan__item"></span>')
+                        ).text(item.title).appendTo($items);
                     });
                     $list.append($li);
                 };

@@ -8897,3 +8897,11 @@ msgstr "Der Plan geht von diesem Produkt aus."
 #: includes/lib/class-mixmymeals-shortcodes.php:14740
 msgid "The recipe assumes this product."
 msgstr "Das Rezept geht von diesem Produkt aus."
+
+#: includes/lib/class-mixmymeals-post-types.php
+msgid "Hidden"
+msgstr "Ausgeblendet"
+
+#: includes/lib/class-mixmymeals-post-types.php
+msgid "Hidden from listings"
+msgstr "In Listen ausgeblendet"

@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.26.0
+Stable tag: 4.27.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,19 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.27.0 =
+
+Changed:
+* Recipe list: energy per serving, the main figures per 100 g and the note on
+  incomplete nutrition data share one column "Nutrition". The servings
+  column is gone. A new column "Hidden" ticks recipes hidden from listings.
+* Recipes and meal plans hidden from listings are now noindex, follow and
+  left out of the sitemaps (core and Yoast).
+* A hidden recipe has no page of its own any more: visitors get a 404, it is
+  seen only as a meal on a plan. Links to it are left out (planner, week at a
+  glance, preparation notes, "goes well with", photo wall, embeds, the plan's
+  structured data). Hidden plans keep their page.
 
 = 4.26.0 =
 

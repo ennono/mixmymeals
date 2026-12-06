@@ -72,6 +72,94 @@ class Mixmymeals_Post_Types {
 	}
 
 	/**
+	 * Hidden recipes, memoised per request; emptied by set_unlisted().
+	 *
+	 * @var int[]|null
+	 */
+	private static $hidden_recipe_ids = null;
+
+	/**
+	 * Whether the post is a recipe hidden from listings.
+	 *
+	 * A hidden recipe has no page of its own (hide_unlisted_recipe() answers
+	 * 404 to visitors): it is seen only as a meal on a plan. A hidden plan
+	 * keeps its page — visitors' plans saved from the planner are hidden,
+	 * and their links are mailed and shared.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	public static function is_hidden_recipe( int $post_id ): bool {
+		return $post_id > 0 && 'mmm_recipe' === get_post_type( $post_id ) && self::is_unlisted( $post_id );
+	}
+
+	/**
+	 * The address of a recipe for a link on a public page: '' for a hidden
+	 * recipe, whose page answers 404. Every link to a recipe that may stand
+	 * on a plan (planner, prep notes, the front page's dish) asks this.
+	 *
+	 * @param int $recipe_id Recipe post ID.
+	 * @return string
+	 */
+	public static function recipe_url( int $recipe_id ): string {
+		return self::is_hidden_recipe( $recipe_id ) ? '' : (string) get_permalink( $recipe_id );
+	}
+
+	/**
+	 * IDs of all hidden recipes, any status. For queries that cannot join
+	 * the recipe's meta (photos are attachments of their recipe).
+	 *
+	 * @return int[]
+	 */
+	public static function hidden_recipe_ids(): array {
+
+		if ( null === self::$hidden_recipe_ids ) {
+			self::$hidden_recipe_ids = array_map(
+				'intval',
+				get_posts(
+					array(
+						'post_type'        => 'mmm_recipe',
+						'post_status'      => 'any',
+						'fields'           => 'ids',
+						'posts_per_page'   => -1,
+						'no_found_rows'    => true,
+						'suppress_filters' => true,
+						'meta_key'         => self::META_UNLISTED, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+					)
+				)
+			);
+		}
+
+		return self::$hidden_recipe_ids;
+	}
+
+	/**
+	 * Answers 404 on a hidden recipe's page, except to whoever may edit it
+	 * (the editor's preview and "view" link keep working; that view is
+	 * noindex through is_noindex_view()).
+	 *
+	 * @return void
+	 */
+	public function hide_unlisted_recipe(): void {
+
+		if ( ! is_singular( 'mmm_recipe' ) ) {
+			return;
+		}
+
+		$recipe_id = (int) get_queried_object_id();
+
+		if ( ! self::is_hidden_recipe( $recipe_id ) || current_user_can( 'edit_post', $recipe_id ) ) {
+			return;
+		}
+
+		global $wp_query;
+
+		$wp_query->set_404();
+		status_header( 404 );
+		nocache_headers();
+	}
+
+	/**
 	 * The post whose password protects this one: a meal is protected by its
 	 * plan (a meal has no password field of its own worth setting — it is
 	 * a page of the plan), everything else by itself.
@@ -158,6 +246,8 @@ class Mixmymeals_Post_Types {
 		} else {
 			delete_post_meta( $post_id, self::META_UNLISTED );
 		}
+
+		self::$hidden_recipe_ids = null;
 
 		// The archive's filter links count listed recipes only.
 		delete_transient( 'mmm_archive_diet_counts' );
@@ -361,6 +451,9 @@ class Mixmymeals_Post_Types {
 			array( $this, 'filter_unlisted_from_main_query' )
 		);
 
+		// Priority 0: before anything that renders or redirects the recipe.
+		add_action( 'template_redirect', array( $this, 'hide_unlisted_recipe' ), 0 );
+
 		add_action( 'wp_head', array( $this, 'output_og_tags' ), 6 );
 		add_action( 'wp_head', array( $this, 'output_schema' ), 8 );
 
@@ -377,6 +470,13 @@ class Mixmymeals_Post_Types {
 		// Yoast's own filter, for the case where it prints robots outside the
 		// core pipeline. Same decision, so the two cannot disagree.
 		add_filter( 'wpseo_robots_array', array( $this, 'filter_yoast_robots' ), 20 );
+
+		/*
+		 * A noindex page in a sitemap is a contradiction search consoles
+		 * report as an error, so what is unlisted leaves both sitemaps too.
+		 */
+		add_filter( 'wp_sitemaps_posts_query_args', array( $this, 'filter_sitemap_query_args' ), 10, 2 );
+		add_filter( 'wpseo_exclude_from_sitemap_by_post_ids', array( $this, 'filter_yoast_sitemap_exclusions' ) );
 
 		add_filter( 'parent_file', array( $this, 'highlight_meal_parent_menu' ) );
 	}
@@ -1053,7 +1153,13 @@ class Mixmymeals_Post_Types {
 	}
 
 	/**
-	 * Adds nutrition and cost columns to the recipe list table.
+	 * Adds cost, nutrition and the unlisted flag to the recipe list table.
+	 *
+	 * Nutrition is one column: the figures per serving and per 100 g and the
+	 * note on how much of the dish they describe belong together — six
+	 * narrow columns left the title squeezed into a strip, and the coverage
+	 * note stood apart from the figures it qualifies. No servings column:
+	 * the number says nothing about the recipe a reader is looking for.
 	 *
 	 * @param array $columns Existing column definitions.
 	 * @return array
@@ -1065,22 +1171,10 @@ class Mixmymeals_Post_Types {
 		foreach ( $columns as $key => $label ) {
 			$new[ $key ] = $label;
 
-			if ( $key === 'title' ) {
-				$new['servings']  = __( 'Servings', 'mixmymeals' );
+			if ( 'title' === $key ) {
 				$new['cost_serv'] = sprintf( __( 'Cost / Serving', 'mixmymeals' ) . ' (%s)', esc_html( get_option( 'mixmymeals_currency', '€' ) ) );
-				$new['kcal_serv'] = __( 'kcal / Serving', 'mixmymeals' );
-
-				/*
-				 * Beside the figure it qualifies, not at the end of the row:
-				 * the percentage is a statement about the kcal to its left,
-				 * and a reader who has to look for it will read the kcal as
-				 * final.
-				 */
-				$new['nutrition_cover'] = __( 'Nutrition data', 'mixmymeals' );
-				$new['kcal_100']        = __( 'kcal / 100g', 'mixmymeals' );
-				$new['protein_100']     = __( 'Protein / 100g', 'mixmymeals' );
-				$new['carbs_100']       = __( 'Carbs / 100g', 'mixmymeals' );
-				$new['fat_100']         = __( 'Fat / 100g', 'mixmymeals' );
+				$new['nutrition'] = __( 'Nutrition', 'mixmymeals' );
+				$new['unlisted']  = __( 'Hidden', 'mixmymeals' );
 			}
 		}
 
@@ -1097,57 +1191,76 @@ class Mixmymeals_Post_Types {
 	 */
 	public function recipe_custom_column_callback( string $column, int $post_id ): void {
 
-		$recipe = new Mixmymeals_Recipe( $post_id );
-
-		static $cache = array();
-
-		if ( ! isset( $cache[ $post_id ] ) ) {
-			$cache[ $post_id ] = array(
-				'serving' => $recipe->calculate_nutrition_per_serving(),
-				'100g'    => $recipe->calculate_nutrition_per_100g(),
-				'cost'    => $recipe->calculate_cost_per_serving(),
-			);
-		}
-
-		$nut_serv = $cache[ $post_id ]['serving'];
-		$nut_100  = $cache[ $post_id ]['100g'];
-		$cost     = $cache[ $post_id ]['cost'];
-
 		switch ( $column ) {
 
-			case 'servings':
-				echo esc_html( $recipe->get_servings() );
-				break;
-
 			case 'cost_serv':
+				$cost = ( new Mixmymeals_Recipe( $post_id ) )->calculate_cost_per_serving();
+
 				echo $cost > 0
-					? esc_html( number_format( $cost, 2, ',', '.' ) )
+					? esc_html( number_format_i18n( $cost, 2 ) )
 					: '–';
 				break;
 
-			case 'kcal_serv':
-				echo esc_html( round( $nut_serv['calories'] ?? 0, 2 ) );
+			case 'nutrition':
+				$this->render_recipe_nutrition_cell( new Mixmymeals_Recipe( $post_id ) );
 				break;
 
-			case 'nutrition_cover':
-				$this->render_recipe_nutrition_coverage( $recipe );
+			case 'unlisted':
+				if ( self::is_unlisted( $post_id ) ) {
+					echo '<span aria-hidden="true">✓</span><span class="screen-reader-text">'
+						. esc_html__( 'Hidden from listings', 'mixmymeals' )
+						. '</span>';
+				}
 				break;
+		}
+	}
 
-			case 'kcal_100':
-				echo esc_html( round( $nut_100['calories'] ?? 0, 2 ) );
-				break;
+	/**
+	 * The recipe list's nutrition cell: energy per serving, the main figures
+	 * per 100 g, and — only where it is not — that the figures do not
+	 * describe the whole dish.
+	 *
+	 * A recipe without any weighed ingredient prints a dash: there is
+	 * nothing to sum, which is not the same as a sum of zero.
+	 *
+	 * @param Mixmymeals_Recipe $recipe The recipe of the row.
+	 * @return void
+	 */
+	private function render_recipe_nutrition_cell( Mixmymeals_Recipe $recipe ): void {
 
-			case 'protein_100':
-				echo esc_html( round( $nut_100['protein'] ?? 0, 2 ) );
-				break;
+		$coverage = $recipe->nutrition_coverage();
 
-			case 'carbs_100':
-				echo esc_html( round( $nut_100['carbs'] ?? 0, 2 ) );
-				break;
+		if ( $coverage['weight'] <= 0 ) {
+			echo '–';
+			return;
+		}
 
-			case 'fat_100':
-				echo esc_html( round( $nut_100['fat'] ?? 0, 2 ) );
-				break;
+		$serving = $recipe->calculate_nutrition_per_serving();
+		$per_100 = $recipe->calculate_nutrition_per_100g();
+
+		printf(
+			'<strong>%1$s</strong> %2$s',
+			esc_html( Mixmymeals_Meal_Plan::format_nutrition_value( 'calories', (float) ( $serving['calories'] ?? 0 ) ) ),
+			esc_html__( 'per serving', 'mixmymeals' )
+		);
+
+		$parts = array( Mixmymeals_Meal_Plan::format_nutrition_value( 'calories', (float) ( $per_100['calories'] ?? 0 ) ) );
+
+		foreach ( array( 'protein', 'carbs', 'fat' ) as $key ) {
+			$parts[] = Mixmymeals_Ingredient::nutrition_label( $key ) . ' '
+				. Mixmymeals_Meal_Plan::format_nutrition_value( $key, (float) ( $per_100[ $key ] ?? 0 ) );
+		}
+
+		printf(
+			'<br /><span class="mmm-recipe-list__per-100">%1$s: %2$s</span>',
+			esc_html__( 'per 100 g', 'mixmymeals' ),
+			esc_html( implode( ' · ', $parts ) )
+		);
+
+		if ( ! $coverage['complete'] ) {
+			echo '<br /><span class="mmm-recipe-list__coverage">';
+			$this->render_recipe_nutrition_coverage( $coverage );
+			echo '</span>';
 		}
 	}
 
@@ -1162,11 +1275,6 @@ class Mixmymeals_Post_Types {
 
 		if ( ! is_admin() || ! $query->is_main_query() ) {
 			return;
-		}
-
-		if ( $query->get( 'orderby' ) === 'servings' ) {
-			$query->set( 'meta_key', '_mixmymeals_servings' );
-			$query->set( 'orderby', 'meta_value_num' );
 		}
 
 		if ( $query->get( 'orderby' ) === 'kcal_serv' ) {
@@ -1262,9 +1370,8 @@ class Mixmymeals_Post_Types {
 	 * holding an ingredient nobody has filled in prints a figure that looks
 	 * finished and is too low. Either the editor sees that here, or nowhere.
 	 *
-	 * A tick, not "100 %", for a complete one: a row of numbers invites
-	 * comparison, and the only thing worth noticing in this column is the rows
-	 * that are not complete. Gaps up to
+	 * Printed only for an incomplete one (render_recipe_nutrition_cell()):
+	 * the only thing worth noticing is the rows that are not complete. Gaps up to
 	 * Mixmymeals_Recipe::NUTRITION_TOLERANCE count as complete — see the note
 	 * there on why a gram of oregano must not raise a flag.
 	 *
@@ -1275,26 +1382,10 @@ class Mixmymeals_Post_Types {
 	 * title attribute, because that is what it takes to act, and a list table
 	 * column has no room for it.
 	 *
-	 * @param Mixmymeals_Recipe $recipe The recipe of the row.
+	 * @param array $coverage Mixmymeals_Recipe::nutrition_coverage() of the row.
 	 * @return void
 	 */
-	private function render_recipe_nutrition_coverage( Mixmymeals_Recipe $recipe ): void {
-
-		$coverage = $recipe->nutrition_coverage();
-
-		// No weighed ingredient at all: there is nothing to document, which is
-		// a different thing from undocumented and must not read as a fault.
-		if ( $coverage['weight'] <= 0 ) {
-			echo '–';
-			return;
-		}
-
-		if ( $coverage['complete'] ) {
-			echo '<span aria-hidden="true">✓</span><span class="screen-reader-text">'
-				. esc_html__( 'Nutrition data complete', 'mixmymeals' )
-				. '</span>';
-			return;
-		}
+	private function render_recipe_nutrition_coverage( array $coverage ): void {
 
 		$lines = array();
 
@@ -1560,6 +1651,7 @@ class Mixmymeals_Post_Types {
 		 */
 		$noindex = is_singular( self::NOINDEX_POST_TYPES )
 			|| ( is_singular() && self::has_password( (int) get_queried_object_id() ) )
+			|| ( is_singular( self::UNLISTED_POST_TYPES ) && self::is_unlisted( (int) get_queried_object_id() ) )
 			|| ( is_singular( 'mmm_meal_plan' ) && ( Mixmymeals_Meal_Plan::has_servings_param() || Mixmymeals_Meal_Plan::has_eater_param() ) )
 			|| Mixmymeals_Meal_Plan::has_access_param();
 
@@ -1567,8 +1659,9 @@ class Mixmymeals_Post_Types {
 		 * Allows forcing the noindex on or off for the current view.
 		 *
 		 * @param bool $noindex Default: true on the singles of
-		 *                      NOINDEX_POST_TYPES and on a plan carrying
-		 *                      ?mmm_persons_to_add.
+		 *                      NOINDEX_POST_TYPES, on unlisted and
+		 *                      password-protected singles and on a plan
+		 *                      carrying ?mmm_persons_to_add.
 		 */
 		return (bool) apply_filters( 'mixmymeals_seo_noindex', $noindex );
 	}
@@ -1597,6 +1690,50 @@ class Mixmymeals_Post_Types {
 		$robots['follow']  = true;
 
 		return $robots;
+	}
+
+	/**
+	 * Keeps unlisted recipes and plans out of the core sitemap.
+	 *
+	 * @param array  $args      WP_Query arguments of the sitemap page.
+	 * @param string $post_type Post type of the sitemap.
+	 * @return array
+	 */
+	public function filter_sitemap_query_args( $args, $post_type ): array {
+
+		$args = is_array( $args ) ? $args : array();
+
+		if ( ! in_array( $post_type, self::UNLISTED_POST_TYPES, true ) ) {
+			return $args;
+		}
+
+		return self::exclude_unlisted( $args );
+	}
+
+	/**
+	 * Keeps unlisted recipes and plans out of Yoast's sitemap, which reads
+	 * only its own noindex setting and not the robots filters above.
+	 *
+	 * @param int[] $ids Post IDs already excluded.
+	 * @return int[]
+	 */
+	public function filter_yoast_sitemap_exclusions( $ids ): array {
+
+		$ids = is_array( $ids ) ? array_map( 'intval', $ids ) : array();
+
+		$unlisted = get_posts(
+			array(
+				'post_type'        => self::UNLISTED_POST_TYPES,
+				'post_status'      => 'publish',
+				'fields'           => 'ids',
+				'posts_per_page'   => -1,
+				'no_found_rows'    => true,
+				'suppress_filters' => true,
+				'meta_key'         => self::META_UNLISTED, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+			)
+		);
+
+		return array_values( array_unique( array_merge( $ids, array_map( 'intval', $unlisted ) ) ) );
 	}
 
 	/**
