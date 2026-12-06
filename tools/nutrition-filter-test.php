@@ -316,6 +316,31 @@ delete_option( Mixmymeals_Recipe::archive_nutrition_steps_option( 'calories', '1
 nf_is( 'energy is an upper bound', 'max', Mixmymeals_Recipe::archive_nutrition_bound( 'calories' ) );
 nf_is( 'protein a lower one', 'min', Mixmymeals_Recipe::archive_nutrition_bound( 'protein' ) );
 
+echo "\n=== 4b. Settings page: each field is drawn ===\n";
+// display_field() picks its markup by field id; an id it does not know
+// draws nothing at all, which is how the four fields went missing at first.
+$mmm      = Mixmymeals::instance( dirname( __DIR__ ) . '/mixmymeals.php', '0' );
+$settings = $mmm->settings instanceof Mixmymeals_Settings ? $mmm->settings : Mixmymeals_Settings::instance( $mmm );
+$settings->init_settings();
+$api   = new Mixmymeals_Admin_API();
+$drawn = 0;
+$named = 0;
+foreach ( $settings->settings['mixmymeals-recipes']['fields'] ?? array() as $field ) {
+	if ( ! str_starts_with( (string) ( $field['id'] ?? '' ), 'archive_nutrition_steps_' ) ) {
+		continue;
+	}
+	$html   = (string) $api->display_field( array( 'field' => $field, 'prefix' => 'mixmymeals_' ), null, false );
+	$drawn += false !== strpos( $html, '<input' ) ? 1 : 0;
+	$named += false !== strpos( $html, 'name="' . Mixmymeals_Recipe::archive_nutrition_steps_option( substr( $field['id'], strlen( 'archive_nutrition_steps_' ), -strlen( strrchr( $field['id'], '_' ) ) ), ltrim( strrchr( $field['id'], '_' ), '_' ) ) . '"' ) ? 1 : 0;
+}
+nf_is( 'four fields on the Recipes tab, each an input', 4, $drawn );
+nf_is( 'each posting under its option', 4, $named );
+$field = array(
+	'id'      => 'archive_nutrition_steps_calories_serving',
+	'default' => '300 500 700',
+);
+nf_is( 'never saved: the field shows the defaults', true, false !== strpos( (string) $api->display_field( array( 'field' => $field, 'prefix' => 'mixmymeals_' ), null, false ), 'value="300 500 700"' ) );
+
 echo "\n=== 5. Request, addresses, chips, noindex ===\n";
 $reflect = new ReflectionMethod( 'Mixmymeals_Shortcodes', 'archive_nutrition_request' );
 $reflect->setAccessible( true );

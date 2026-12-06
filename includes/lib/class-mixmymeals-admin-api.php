@@ -125,6 +125,11 @@ class Mixmymeals_Admin_API {
 			$field_id = 'reference_intake';
 		}
 
+		// And for the steps of the archive's nutrition filters (figure × basis).
+		if ( str_starts_with( $field['id'], 'archive_nutrition_steps_' ) ) {
+			$field_id = 'archive_nutrition_steps';
+		}
+
 		// One field per subject (ingredient, recipe, meal, plan), same idea.
 		if ( str_starts_with( $field['id'], Mixmymeals_Nutrition_Table::FIELD_PREFIX ) ) {
 			$field_id = 'nutrition_table';
@@ -274,6 +279,16 @@ class Mixmymeals_Admin_API {
 
 			// One reference intake per figure; empty means the EU default,
 			// which the placeholder shows.
+			// Steps of an archive nutrition filter: numbers separated by
+			// spaces, a decimal comma allowed — a text field, not a number.
+			case 'archive_nutrition_steps':
+				$html .= '<input class="regular-text" type="text" inputmode="decimal" name="'
+						. esc_attr( $option_name ) . '" id="' . esc_attr( $field['id'] ) . '" placeholder="'
+						. esc_attr( (string) ( $field['placeholder'] ?? '' ) ) . '" value="'
+						. esc_attr( (string) $data ) . '" />'
+						. '<p class="description">' . esc_html( (string) ( $field['description'] ?? '' ) ) . '</p>';
+				break;
+
 			case 'reference_intake':
 				$html .= '<label class="mmm-traffic-light-field">'
 						. '<input class="small-text" type="number" min="0" step="any" name="'
