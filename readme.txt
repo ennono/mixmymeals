@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.28.1
+Stable tag: 4.28.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,13 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.28.2 =
+
+Fixed:
+* Nutrition calculator: at another amount the reference-intake column
+  follows the recalculated serving column, and that column keeps its
+  footnote marks.
 
 = 4.28.1 =
 
