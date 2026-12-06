@@ -221,9 +221,11 @@ try {
 	mmm_nc_assert( mmm_nc_near( (float) $per['saturates'], (float) $pg['saturates'] * 200 ), 'Rechner: gesättigte Fettsäuren dabei' );
 	mmm_nc_assert( mmm_nc_near( 200.0, (float) mmm_nc_attr( $html, 'data-total-weight' ) ), 'Rechner: 200 g pro Portion' );
 	mmm_nc_assert( 1 === substr_count( $html, 'mmm-nutri-table--meal' ), 'Rechner: druckt die Nährwerttabelle der Mahlzeit' );
-	mmm_nc_assert( 8 === substr_count( $html, 'data-live-figure=' ), 'Rechner: Live-Spalte mit acht Zeilen' );
-	mmm_nc_assert( in_array( mmm_nc_text( $html, '//th[@data-live-heading]' ), array( 'Deine 200 g', 'Your 200 g' ), true ), 'Rechner: Spaltenkopf mit der Menge' );
-	mmm_nc_assert( Mixmymeals_Meal_Plan::format_nutrition_value( 'calories', (float) $per['calories'] ) === mmm_nc_text( $html, '//td[@data-live-figure="calories"]' ), 'Rechner: Live-Spalte vorab gefüllt wie „pro Portion“' );
+	mmm_nc_assert( 8 === substr_count( $html, 'data-live-figure=' ) && false === strpos( $html, 'col--live' ), 'Rechner: die Spalte „pro Portion“ ist die bewegliche, keine eigene Spalte' );
+	mmm_nc_assert( 1 === preg_match( '/<th class="[^"]*col--serving"[^>]*data-live-heading/', $html ), 'Rechner: Kopf der Portionsspalte markiert' );
+	mmm_nc_assert( Mixmymeals_Meal_Plan::format_nutrition_value( 'calories', (float) $per['calories'] ) === mmm_nc_text( $html, '//td[@data-live-figure="calories"]' ), 'Rechner: Portionsspalte zeigt die Werte der Tabelle' );
+	mmm_nc_assert( 1 === preg_match( '/<button type="button" class="mmmm-meal-nutrition-calculator-reset" hidden>/', $html ), 'Rechner: Zurücksetzen da, aber verborgen' );
+	mmm_nc_assert( '200' === mmm_nc_attr( $html, 'data-initial' ), 'Rechner: Ausgangsmenge für Zurücksetzen' );
 
 	mmm_nc_assert( 'ZZ Kuhjoghurt' === mmm_nc_text( $html, '//li[contains(@class,"products-item--reference")]//option[@value=""]' ), 'Produkte: Joghurt als Referenzprodukt, vorausgewählt' );
 	mmm_nc_assert( 'ZZ Zarte Flocken' === mmm_nc_text( $html, '//li[contains(@class,"products-item--pinned")]//*[contains(@class,"product-names")]' ), 'Produkte: Haferflocken vom Rezept vorgegeben, ohne Auswahl' );

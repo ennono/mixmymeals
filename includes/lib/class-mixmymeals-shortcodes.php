@@ -3267,8 +3267,12 @@ class Mixmymeals_Shortcodes {
 	 *                                                         partly eaten
 	 *                                                         (Mixmymeals_Recipe::get_eaten_ingredients()),
 	 *                                                         `live`: the calculator's
-	 *                                                         column, `heading` and
-	 *                                                         `cells` (key → printed).
+	 *                                                         column: the serving
+	 *                                                         column is marked for the
+	 *                                                         script; only without one
+	 *                                                         a column of its own,
+	 *                                                         `heading` and `cells`
+	 *                                                         (key → printed).
 	 * @return string '' when the site has switched every column off.
 	 */
 	private function render_nutrition_table( string $context, array $data, array $args = array() ): string {
@@ -3287,9 +3291,17 @@ class Mixmymeals_Shortcodes {
 
 		$lights = ( $config['light'] && ! empty( $args['lights'] ) ) ? (array) $args['lights'] : array();
 
-		// The calculator's column (meal only): heading and first figures from
-		// the server, rewritten by the script as the grams change.
-		$live = ! empty( $args['live'] ) ? (array) $args['live'] : array();
+		/*
+		 * The calculator (meal only): the serving column is the one the
+		 * script rewrites as the grams change. Only where the site has
+		 * switched that column off does it get a column of its own.
+		 */
+		$live     = ! empty( $args['live'] ) ? (array) $args['live'] : array();
+		$live_col = $live && isset( $config['columns']['serving'] ) ? 'serving' : '';
+
+		if ( $live_col ) {
+			$live = array();
+		}
 
 		// The plan's verdict per day, beside the share it is a verdict on.
 		$ratings = isset( $args['ratings'] ) && isset( $config['columns']['ri'] ) ? (array) $args['ratings'] : null;
@@ -3334,7 +3346,7 @@ class Mixmymeals_Shortcodes {
 			<tr>
 				<th class="mmm-nutri-table__col mmm-nutri-table__col--label"><?php echo Mixmymeals_Nutrition_Table::heading_html( $config['label'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped there. ?></th>
 				<?php foreach ( $config['columns'] as $col => $title ) : ?>
-					<th class="mmm-nutri-table__col mmm-nutri-table__col--<?php echo esc_attr( $col ); ?>"><?php echo Mixmymeals_Nutrition_Table::heading_html( $title ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped there. ?></th>
+					<th class="mmm-nutri-table__col mmm-nutri-table__col--<?php echo esc_attr( $col ); ?>"<?php echo $col === $live_col ? ' data-live-heading' : ''; ?>><?php echo Mixmymeals_Nutrition_Table::heading_html( $title ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped there. ?></th>
 				<?php endforeach; ?>
 				<?php if ( $live ) : ?>
 					<th class="mmm-nutri-table__col mmm-nutri-table__col--live" data-live-heading><?php echo esc_html( $live['heading'] ); ?></th>
@@ -3346,7 +3358,7 @@ class Mixmymeals_Shortcodes {
 				<tr<?php echo in_array( $key, array( 'sugar', 'saturates' ), true ) ? ' class="mmm-nutri-table__sub mmm-nutrition-table__sub"' : ''; ?>>
 					<td data-label="<?php echo esc_attr( Mixmymeals_Nutrition_Table::heading_attr( $config['label'] ) ); ?>"><?php echo esc_html( $label ); ?></td>
 					<?php foreach ( $config['columns'] as $col => $title ) : ?>
-						<td class="mmm-nutri-table__col--<?php echo esc_attr( $col ); ?>" data-label="<?php echo esc_attr( Mixmymeals_Nutrition_Table::heading_attr( $title ) ); ?>"><?php
+						<td class="mmm-nutri-table__col--<?php echo esc_attr( $col ); ?>" data-label="<?php echo esc_attr( Mixmymeals_Nutrition_Table::heading_attr( $title ) ); ?>"<?php echo $col === $live_col ? ' data-live-figure="' . esc_attr( $key ) . '"' : ''; ?>><?php
 							$printed = $data[ $col ][ $key ] ?? null;
 							echo esc_html( null === $printed ? '–' : $printed );
 						if ( 'per_100g' === $col && isset( $lights[ $key ] ) ) {
@@ -15666,12 +15678,12 @@ class Mixmymeals_Shortcodes {
 	/**
 	 * Shortcode [mmm_meal_nutrition_calculator].
 	 *
-	 * The meal's nutrition table with a field for the grams eaten and one
-	 * more column, "Your 200 g", which the script rewrites as the field
-	 * changes (BUS-132). Below it the packets the figures rest on; where an
-	 * ingredient comes in other packets, a select whose choice moves only
-	 * that column. Stands in place of
-	 * [mmm_meal_nutrition_table_for_a_single_meal], not beside it.
+	 * The meal's nutrition table with a field for the grams eaten above it
+	 * (BUS-132): the script rewrites the serving column for the grams in the
+	 * field ("for 150 g") and a reset link brings the table back as printed.
+	 * Below it the packets the figures rest on; where an ingredient comes in
+	 * other packets, a select whose choice moves only that column. Stands in
+	 * place of [mmm_meal_nutrition_table_for_a_single_meal], not beside it.
 	 *
 	 * Every number comes from the server: the table's own figures
 	 * (meal_nutrition_figures()), per gram for the column, and the product
@@ -15753,6 +15765,7 @@ class Mixmymeals_Shortcodes {
 			data-per-gram="<?php echo esc_attr( (string) wp_json_encode( $per_gram ) ); ?>"
 			data-figures="<?php echo esc_attr( (string) wp_json_encode( self::calculator_figure_words() ) ); ?>"
 			data-heading="<?php echo esc_attr( self::calculator_heading( 0 ) ); ?>"
+			data-initial="<?php echo esc_attr( (string) $mmm_serving_g ); ?>"
 			data-total-weight="<?php echo esc_attr( (string) $weight ); ?>">
 
 			<div class="mmmm-meal-nutrition-calculator-field">
@@ -15771,6 +15784,7 @@ class Mixmymeals_Shortcodes {
 						max="<?php echo esc_attr( (string) $mmm_slider_max ); ?>"
 						step="5"
 						value="<?php echo esc_attr( (string) $mmm_serving_g ); ?>">
+				<button type="button" class="mmmm-meal-nutrition-calculator-reset" hidden><?php esc_html_e( 'Reset', 'mixmymeals' ); ?></button>
 			</div>
 
 			<div class="mmmm-meal-nutrition-calculator-table" aria-live="polite">
@@ -15814,7 +15828,7 @@ class Mixmymeals_Shortcodes {
 							</li>
 						<?php endforeach; ?>
 					</ul>
-					<p class="mmmm-meal-nutrition-calculator-choice-note" hidden><?php esc_html_e( 'The last column is calculated with your choice of products; the others stay as the recipe is calculated.', 'mixmymeals' ); ?></p>
+					<p class="mmmm-meal-nutrition-calculator-choice-note" hidden><?php esc_html_e( 'The highlighted column is calculated with your choice of products; the others stay as the recipe is calculated.', 'mixmymeals' ); ?></p>
 				</div>
 			<?php endif; ?>
 
@@ -15825,17 +15839,17 @@ class Mixmymeals_Shortcodes {
 	}
 
 	/**
-	 * Heading of the calculator's column, "Your 200 g". With 0 grams the
-	 * pattern itself ("Your {grams}"), which data-heading hands the script
-	 * to fill as the field changes.
+	 * Heading of the column the calculator rewrites, "for 150 g". With 0
+	 * grams the pattern itself ("for {grams}"), which data-heading hands the
+	 * script to fill as the field changes.
 	 *
 	 * @param int $grams Grams in the field; 0 for the pattern.
 	 * @return string Plain text.
 	 */
 	private static function calculator_heading( int $grams ): string {
 
-		/* translators: %s: grams eaten, e.g. "200 g". */
-		return sprintf( __( 'Your %s', 'mixmymeals' ), $grams > 0 ? Mixmymeals_Ingredient_Amount::format_weight( (float) $grams ) : '{grams}' );
+		/* translators: %s: grams eaten, e.g. "150 g"; heading of a nutrition table column. */
+		return sprintf( _x( 'for %s', 'nutrition table column', 'mixmymeals' ), $grams > 0 ? Mixmymeals_Ingredient_Amount::format_weight( (float) $grams ) : '{grams}' );
 	}
 
 	/**

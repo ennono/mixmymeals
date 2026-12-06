@@ -8934,13 +8934,14 @@ msgid "Calculated with"
 msgstr "Gerechnet mit"
 
 #: includes/lib/class-mixmymeals-shortcodes.php
-msgid "The last column is calculated with your choice of products; the others stay as the recipe is calculated."
-msgstr "Die letzte Spalte rechnet mit deiner Produktauswahl, die anderen wie das Rezept."
+msgid "The highlighted column is calculated with your choice of products; the others stay as the recipe is calculated."
+msgstr "Die hervorgehobene Spalte rechnet mit deiner Produktauswahl, die anderen wie das Rezept."
 
-#. translators: %s: grams eaten, e.g. "200 g".
+#. translators: %s: grams eaten, e.g. "150 g"; heading of a nutrition table column.
 #: includes/lib/class-mixmymeals-shortcodes.php
-msgid "Your %s"
-msgstr "Deine %s"
+msgctxt "nutrition table column"
+msgid "for %s"
+msgstr "für %s"
 
 #. translators: %s: diet, e.g. "Vegan".
 #: includes/lib/class-mixmymeals-shortcodes.php
