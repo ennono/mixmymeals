@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.28.0
+Stable tag: 4.28.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,15 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.28.1 =
+
+Fixed:
+* The meal's nutrition calculator takes its figures from the meal's nutrition
+  table (per serving of the recipe, saturates included) instead of a sum of
+  its own, names the products they rest on (pinned, default, chosen by the
+  diet, or assumed as the least favourable where the diet leaves it open) and
+  shows, live for the grams entered, the difference other products would make.
 
 = 4.28.0 =
 

@@ -8928,3 +8928,34 @@ msgstr "%1$s: %2$s statt %3$s Zutaten"
 #: includes/lib/class-mixmymeals-nutrition-table.php
 msgid "Weight and figures per 100 g refer to the finished dish (%s)."
 msgstr "Gewicht und Werte pro 100 g beziehen sich auf das fertige Gericht (%s)."
+
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "Calculated with these products"
+msgstr "Gerechnet mit diesen Produkten"
+
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "Used a different product? Difference for the amount above:"
+msgstr "Ein anderes Produkt verwendet? Unterschied für die Menge oben:"
+
+#. translators: 1: ingredient, 2: the product (or "Typical values") the figures above are calculated with.
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "%1$s instead of %2$s"
+msgstr "%1$s statt %2$s"
+
+#. translators: %s: diet, e.g. "Vegan".
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "assumption: calculated with the least favourable product for %s"
+msgstr "Annahme: gerechnet mit dem ungünstigsten Produkt für %s"
+
+#. translators: %s: diet, e.g. "Vegan".
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "chosen for %s"
+msgstr "gewählt für %s"
+
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "set by the recipe"
+msgstr "vom Rezept vorgegeben"
+
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "default product"
+msgstr "Standardprodukt"

@@ -2139,7 +2139,7 @@ jQuery(function ($) {
         // Written as the page writes numbers (a decimal comma in German);
         // energy in whole kilocalories, salt to two places like the tables.
         const lang = document.documentElement.lang || undefined;
-        const slots = { cal: ['calories', 0], fat: ['fat', 1], carbs: ['carbs', 1], protein: ['protein', 1], sugar: ['sugar', 1], fiber: ['fiber', 1], salt: ['salt', 2] };
+        const slots = { cal: ['calories', 0], fat: ['fat', 1], saturates: ['saturates', 1], carbs: ['carbs', 1], protein: ['protein', 1], sugar: ['sugar', 1], fiber: ['fiber', 1], salt: ['salt', 2] };
 
         Object.keys(slots).forEach(function (slot) {
             const el = container.querySelector('.mmmm-meal-nutrition-calculator-' + slot);
@@ -2153,6 +2153,54 @@ jQuery(function ($) {
                 text = value.toFixed(digits);
             }
             el.textContent = grams > 0 ? text : '–';
+        });
+
+        mmmMealCalcAlternatives(container, grams, lang);
+    }
+
+    // The other products' differences, per gram from the server, times the
+    // grams in the field. Only figures that print as something other than
+    // zero; a packet that moves nothing at this amount reads "±0".
+    function mmmMealCalcAlternatives(container, grams, lang) {
+        let words = {};
+        try {
+            words = JSON.parse(container.dataset.figures || '{}');
+        } catch (err) {
+            words = {};
+        }
+
+        container.querySelectorAll('.mmmm-meal-nutrition-calculator-alternative').forEach(function (item) {
+            const out = item.querySelector('.mmmm-meal-nutrition-calculator-alternative-deltas');
+            if (!out) return;
+            if (!(grams > 0)) {
+                out.textContent = '–';
+                return;
+            }
+
+            let perGram = {};
+            try {
+                perGram = JSON.parse(item.dataset.perGram || '{}');
+            } catch (err) {
+                perGram = {};
+            }
+
+            const parts = [];
+            Object.keys(words).forEach(function (key) {
+                if (typeof perGram[key] !== 'number') return;
+                const digits = words[key][2];
+                const factor = Math.pow(10, digits);
+                const value = Math.round(perGram[key] * grams * factor) / factor;
+                if (value === 0) return;
+                let text;
+                try {
+                    text = Math.abs(value).toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+                } catch (err) {
+                    text = Math.abs(value).toFixed(digits);
+                }
+                parts.push(words[key][0] + ' ' + (value > 0 ? '+' : '\u2212') + text + ' ' + words[key][1]);
+            });
+
+            out.textContent = parts.length ? parts.join(', ') : '\u00b10';
         });
     }
 

@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: MixMyMeals 4.28.0\n"
+"Project-Id-Version: MixMyMeals 4.28.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mixmymeals\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-06T17:42:00+00:00\n"
+"POT-Creation-Date: 2026-12-06T17:58:51+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: mixmymeals\n"
@@ -755,15 +755,17 @@ msgstr ""
 #: includes/class-mixmymeals-settings.php:1342
 #: includes/class-mixmymeals-settings.php:1398
 #: includes/class-mixmymeals-settings.php:1432
-#: includes/lib/class-mixmymeals-shortcodes.php:15808
+#: includes/lib/class-mixmymeals-shortcodes.php:15767
+#: includes/lib/class-mixmymeals-shortcodes.php:15835
 msgid "kcal"
 msgstr ""
 
 #: includes/class-mixmymeals-settings.php:1342
 #: includes/class-mixmymeals-settings.php:1398
 #: includes/class-mixmymeals-settings.php:1432
-#: includes/lib/class-mixmymeals-shortcodes.php:15775
-#: includes/lib/class-mixmymeals-shortcodes.php:15808
+#: includes/lib/class-mixmymeals-shortcodes.php:15733
+#: includes/lib/class-mixmymeals-shortcodes.php:15767
+#: includes/lib/class-mixmymeals-shortcodes.php:15835
 msgid "g"
 msgstr ""
 
@@ -4801,50 +4803,50 @@ msgstr ""
 msgid "Subscriber"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-recipe.php:471
+#: includes/lib/class-mixmymeals-recipe.php:472
 msgctxt "browse view URL slug"
 msgid "fav"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-recipe.php:474
+#: includes/lib/class-mixmymeals-recipe.php:475
 msgctxt "browse view URL slug"
 msgid "popular"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-recipe.php:477
+#: includes/lib/class-mixmymeals-recipe.php:478
 msgctxt "browse view URL slug"
 msgid "uncooked"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-recipe.php:480
+#: includes/lib/class-mixmymeals-recipe.php:481
 msgctxt "browse view URL slug"
 msgid "new"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-recipe.php:617
+#: includes/lib/class-mixmymeals-recipe.php:618
 msgctxt "archive view URL slug"
 msgid "under-20-minutes"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-recipe.php:620
+#: includes/lib/class-mixmymeals-recipe.php:621
 msgctxt "archive view URL slug"
 msgid "under-30-minutes"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-recipe.php:623
+#: includes/lib/class-mixmymeals-recipe.php:624
 msgctxt "archive view URL slug"
 msgid "under-60-minutes"
 msgstr ""
 
 #. translators: %d: number of minutes. Slug for an archive path, lowercase and hyphenated.
-#: includes/lib/class-mixmymeals-recipe.php:628
+#: includes/lib/class-mixmymeals-recipe.php:629
 #, php-format
 msgctxt "archive view URL slug"
 msgid "under-%d-minutes"
 msgstr ""
 
 #. translators: %s: number of days a preparation step is done before the meal.
-#: includes/lib/class-mixmymeals-recipe.php:1515
+#: includes/lib/class-mixmymeals-recipe.php:1516
 #, php-format
 msgid "%s day before"
 msgid_plural "%s days before"
@@ -4852,7 +4854,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of hours a preparation step is done before the meal.
-#: includes/lib/class-mixmymeals-recipe.php:1519
+#: includes/lib/class-mixmymeals-recipe.php:1520
 #, php-format
 msgid "%s hour before"
 msgid_plural "%s hours before"
@@ -6383,12 +6385,46 @@ msgid_plural "together in %s recipes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:15769
+#: includes/lib/class-mixmymeals-shortcodes.php:15727
 msgid "Amount eaten"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:15779
+#: includes/lib/class-mixmymeals-shortcodes.php:15737
 msgid "Amount eaten in grams"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-shortcodes.php:15774
+msgid "Calculated with these products"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-shortcodes.php:15789
+msgid "Used a different product? Difference for the amount above:"
+msgstr ""
+
+#. translators: 1: ingredient, 2: the product (or "Typical values") the figures above are calculated with.
+#: includes/lib/class-mixmymeals-shortcodes.php:15796
+#, php-format
+msgid "%1$s instead of %2$s"
+msgstr ""
+
+#. translators: %s: diet, e.g. "Vegan".
+#: includes/lib/class-mixmymeals-shortcodes.php:15882
+#, php-format
+msgid "assumption: calculated with the least favourable product for %s"
+msgstr ""
+
+#. translators: %s: diet, e.g. "Vegan".
+#: includes/lib/class-mixmymeals-shortcodes.php:15886
+#, php-format
+msgid "chosen for %s"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-shortcodes.php:15889
+msgid "set by the recipe"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-shortcodes.php:15892
+msgid "default product"
 msgstr ""
 
 #. translators: %s: privacy policy URL.
