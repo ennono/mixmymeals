@@ -3358,7 +3358,7 @@ class Mixmymeals_Shortcodes {
 				<tr<?php echo in_array( $key, array( 'sugar', 'saturates' ), true ) ? ' class="mmm-nutri-table__sub mmm-nutrition-table__sub"' : ''; ?>>
 					<td data-label="<?php echo esc_attr( Mixmymeals_Nutrition_Table::heading_attr( $config['label'] ) ); ?>"><?php echo esc_html( $label ); ?></td>
 					<?php foreach ( $config['columns'] as $col => $title ) : ?>
-						<td class="mmm-nutri-table__col--<?php echo esc_attr( $col ); ?>" data-label="<?php echo esc_attr( Mixmymeals_Nutrition_Table::heading_attr( $title ) ); ?>"<?php echo $col === $live_col ? ' data-live-figure="' . esc_attr( $key ) . '"' : ''; ?>><?php
+						<td class="mmm-nutri-table__col--<?php echo esc_attr( $col ); ?>" data-label="<?php echo esc_attr( Mixmymeals_Nutrition_Table::heading_attr( $title ) ); ?>"<?php echo $col === $live_col ? ' data-live-figure="' . esc_attr( $key ) . '"' : ( $live_col && 'ri' === $col ? ' data-live-share="' . esc_attr( $key ) . '"' : '' ); ?>><?php
 							$printed = $data[ $col ][ $key ] ?? null;
 							echo esc_html( null === $printed ? '–' : $printed );
 						if ( 'per_100g' === $col && isset( $lights[ $key ] ) ) {
@@ -15854,19 +15854,25 @@ class Mixmymeals_Shortcodes {
 
 	/**
 	 * The words and decimals the calculator's script needs to write a figure
-	 * as the tables do: label, unit and nutrition_decimals() per key.
+	 * as the tables do: label, unit and nutrition_decimals() per key, then
+	 * the reference intake and the share cell's wording with `{percent}`
+	 * where format_nutrition_percentage() puts the share ("{percent} of max.
+	 * 70 g"), so the reference-intake column follows the amount too.
 	 *
-	 * @return array<string, array{0:string, 1:string, 2:int}>
+	 * @return array<string, array{0:string, 1:string, 2:int, 3:float, 4:string}>
 	 */
 	private static function calculator_figure_words(): array {
 
-		$words = array();
+		$words  = array();
+		$intake = Mixmymeals_Meal_Plan::reference_intake();
 
 		foreach ( Mixmymeals_Meal_Plan::nutrition_labels() as $key => $label ) {
 			$words[ $key ] = array(
 				$label,
 				'calories' === $key ? __( 'kcal', 'mixmymeals' ) : __( 'g', 'mixmymeals' ),
 				Mixmymeals_Meal_Plan::nutrition_decimals( $key ),
+				(float) ( $intake[ $key ] ?? 0 ),
+				str_replace( '999 %', '{percent}', Mixmymeals_Meal_Plan::format_nutrition_percentage( $key, 999.0 ) ),
 			);
 		}
 

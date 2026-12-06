@@ -2183,9 +2183,14 @@ jQuery(function ($) {
             : mmmMealCalcNumber(grams, 0, lang) + '\u00a0g');
 
         container.querySelectorAll('[data-live-heading]').forEach(function (th) {
-            if (th.mmmOriginal === undefined) th.mmmOriginal = th.innerHTML;
+            if (th.mmmOriginal === undefined) {
+                th.mmmOriginal = th.innerHTML;
+                // The footnote marks the column carried ("²,³") stay on it.
+                const marks = th.textContent.trim().match(/[\u2070\u00b9\u00b2\u00b3\u2074-\u2079,\s]+$/);
+                th.mmmMarks = marks ? marks[0].trim() : '';
+            }
             if (live) {
-                th.textContent = heading;
+                th.textContent = heading + th.mmmMarks;
             } else {
                 th.innerHTML = th.mmmOriginal;
             }
@@ -2213,6 +2218,20 @@ jQuery(function ($) {
                 return;
             }
             cell.textContent = mmmMealCalcNumber(Math.max(0, perGram[key] * grams), word[2], lang) + '\u00a0' + word[1];
+        });
+
+        // The reference-intake column: the same share of the same figure.
+        container.querySelectorAll('[data-live-share]').forEach(function (cell) {
+            if (cell.mmmOriginal === undefined) cell.mmmOriginal = cell.innerHTML;
+            cell.classList.toggle('is-live', live);
+            const key = cell.dataset.liveShare;
+            const word = words[key];
+            if (!live || !word || !(word[3] > 0) || typeof perGram[key] !== 'number' || !(grams > 0)) {
+                cell.innerHTML = live ? '–' : cell.mmmOriginal;
+                return;
+            }
+            const percent = Math.round(Math.max(0, perGram[key] * grams) / word[3] * 100);
+            cell.textContent = String(word[4]).replace('{percent}', percent + ' %');
         });
 
         const note = container.querySelector('.mmmm-meal-nutrition-calculator-choice-note');

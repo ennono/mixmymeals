@@ -226,6 +226,8 @@ try {
 	mmm_nc_assert( Mixmymeals_Meal_Plan::format_nutrition_value( 'calories', (float) $per['calories'] ) === mmm_nc_text( $html, '//td[@data-live-figure="calories"]' ), 'Rechner: Portionsspalte zeigt die Werte der Tabelle' );
 	mmm_nc_assert( 1 === preg_match( '/<button type="button" class="mmmm-meal-nutrition-calculator-reset" hidden>/', $html ), 'Rechner: Zurücksetzen da, aber verborgen' );
 	mmm_nc_assert( '200' === mmm_nc_attr( $html, 'data-initial' ), 'Rechner: Ausgangsmenge für Zurücksetzen' );
+	$words = json_decode( (string) mmm_nc_attr( $html, 'data-figures' ), true );
+	mmm_nc_assert( false !== strpos( (string) $words['fat'][4], '{percent}' ) && (float) $words['fat'][3] > 0, 'Rechner: Wortlaut und Referenzmenge für die RM-Spalte' );
 
 	mmm_nc_assert( 'ZZ Kuhjoghurt' === mmm_nc_text( $html, '//li[contains(@class,"products-item--reference")]//option[@value=""]' ), 'Produkte: Joghurt als Referenzprodukt, vorausgewählt' );
 	mmm_nc_assert( 'ZZ Zarte Flocken' === mmm_nc_text( $html, '//li[contains(@class,"products-item--pinned")]//*[contains(@class,"product-names")]' ), 'Produkte: Haferflocken vom Rezept vorgegeben, ohne Auswahl' );
