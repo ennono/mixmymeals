@@ -2159,8 +2159,8 @@ jQuery(function ($) {
     }
 
     // The other products' differences, per gram from the server, times the
-    // grams in the field: one span per figure that prints as something other
-    // than zero; a packet that moves nothing at this amount reads "±0".
+    // grams in the field, one cell each. A row whose every cell is ±0 at
+    // this amount is hidden, unless that would hide them all.
     function mmmMealCalcAlternatives(container, grams, lang) {
         let words = {};
         try {
@@ -2169,58 +2169,47 @@ jQuery(function ($) {
             words = {};
         }
 
-        container.querySelectorAll('.mmmm-meal-nutrition-calculator-alternative').forEach(function (item) {
-            const out = item.querySelector('.mmmm-meal-nutrition-calculator-alternative-deltas');
-            if (!out) return;
-            out.textContent = '';
+        container.querySelectorAll('.mmmm-meal-nutrition-calculator-alternatives-table').forEach(function (table) {
+            const rows = table.querySelectorAll('.mmmm-meal-nutrition-calculator-alternative-row');
+            let visible = 0;
 
-            const add = function (label, value, modifier) {
-                const chip = document.createElement('span');
-                chip.className = 'mmmm-meal-nutrition-calculator-delta' + (modifier ? ' mmmm-meal-nutrition-calculator-delta--' + modifier : '');
-                if (label) {
-                    const name = document.createElement('span');
-                    name.className = 'mmmm-meal-nutrition-calculator-delta-label';
-                    name.textContent = label;
-                    chip.appendChild(name);
-                    chip.appendChild(document.createTextNode(' '));
-                }
-                const number = document.createElement('span');
-                number.className = 'mmmm-meal-nutrition-calculator-delta-value';
-                number.textContent = value;
-                chip.appendChild(number);
-                out.appendChild(chip);
-            };
+            rows.forEach(function (row) {
+                let moves = false;
 
-            if (!(grams > 0)) {
-                add('', '–', 'none');
-                return;
-            }
+                row.querySelectorAll('[data-per-gram]').forEach(function (cell) {
+                    const word = words[cell.dataset.figure] || ['', '', 1];
+                    const digits = word[2];
+                    const factor = Math.pow(10, digits);
+                    const value = grams > 0 ? Math.round(parseFloat(cell.dataset.perGram) * grams * factor) / factor : NaN;
 
-            let perGram = {};
-            try {
-                perGram = JSON.parse(item.dataset.perGram || '{}');
-            } catch (err) {
-                perGram = {};
-            }
+                    cell.classList.remove('mmmm-meal-nutrition-calculator-delta--more', 'mmmm-meal-nutrition-calculator-delta--less');
 
-            let shown = 0;
-            Object.keys(words).forEach(function (key) {
-                if (typeof perGram[key] !== 'number') return;
-                const digits = words[key][2];
-                const factor = Math.pow(10, digits);
-                const value = Math.round(perGram[key] * grams * factor) / factor;
-                if (value === 0) return;
-                let text;
-                try {
-                    text = Math.abs(value).toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
-                } catch (err) {
-                    text = Math.abs(value).toFixed(digits);
-                }
-                add(words[key][0], (value > 0 ? '+' : '\u2212') + text + '\u00a0' + words[key][1], value > 0 ? 'more' : 'less');
-                shown++;
+                    if (isNaN(value)) {
+                        cell.textContent = '–';
+                        moves = true;
+                        return;
+                    }
+                    if (value === 0) {
+                        cell.textContent = '\u00b10';
+                        return;
+                    }
+
+                    let text;
+                    try {
+                        text = Math.abs(value).toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+                    } catch (err) {
+                        text = Math.abs(value).toFixed(digits);
+                    }
+                    cell.textContent = (value > 0 ? '+' : '\u2212') + text + '\u00a0' + word[1];
+                    cell.classList.add(value > 0 ? 'mmmm-meal-nutrition-calculator-delta--more' : 'mmmm-meal-nutrition-calculator-delta--less');
+                    moves = true;
+                });
+
+                row.hidden = !moves;
+                if (moves) visible++;
             });
 
-            if (!shown) add('', '\u00b10', 'none');
+            if (!visible) rows.forEach(function (row) { row.hidden = false; });
         });
     }
 

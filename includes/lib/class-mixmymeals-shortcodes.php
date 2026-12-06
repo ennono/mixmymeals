@@ -15769,8 +15769,15 @@ class Mixmymeals_Shortcodes {
 			</div>
 
 			<?php if ( $mmm_rows ) : ?>
-				<div class="mmmm-meal-nutrition-calculator-products">
-					<p class="mmmm-meal-nutrition-calculator-products-title"><?php esc_html_e( 'Calculated with these products', 'mixmymeals' ); ?></p>
+				<?php
+				/*
+				 * Folded: the figures above are what the visitor came for,
+				 * the packets behind them are for whoever asks.
+				 */
+				$mmm_words = self::calculator_figure_words();
+				?>
+				<details class="mmmm-meal-nutrition-calculator-products">
+					<summary class="mmmm-meal-nutrition-calculator-products-title"><?php esc_html_e( 'Calculated with these products', 'mixmymeals' ); ?></summary>
 					<ul class="mmmm-meal-nutrition-calculator-products-list">
 						<?php foreach ( $mmm_rows as $mmm_row ) : ?>
 							<li class="mmmm-meal-nutrition-calculator-products-item">
@@ -15787,23 +15794,51 @@ class Mixmymeals_Shortcodes {
 									</span>
 								<?php endif; ?>
 								<?php if ( $mmm_row['alternatives'] ) : ?>
+									<?php
+									// Rows for the figures at least one other packet states.
+									$mmm_keys = array_values(
+										array_filter(
+											array_keys( $mmm_words ),
+											static fn( $key ) => (bool) array_filter( $mmm_row['alternatives'], static fn( $alt ) => isset( $alt['per_gram'][ $key ] ) )
+										)
+									);
+									?>
 									<div class="mmmm-meal-nutrition-calculator-alternatives">
 										<p class="mmmm-meal-nutrition-calculator-alternatives-title"><?php esc_html_e( 'With a different product (for the amount above):', 'mixmymeals' ); ?></p>
-										<ul class="mmmm-meal-nutrition-calculator-alternative-list">
-											<?php foreach ( $mmm_row['alternatives'] as $mmm_alt ) : ?>
-												<li class="mmmm-meal-nutrition-calculator-alternative"
-													data-per-gram="<?php echo esc_attr( (string) wp_json_encode( $mmm_alt['per_gram'] ) ); ?>">
-													<span class="mmmm-meal-nutrition-calculator-alternative-name"><?php echo esc_html( $mmm_alt['label'] ); ?></span>
-													<span class="mmmm-meal-nutrition-calculator-alternative-deltas"></span>
-												</li>
-											<?php endforeach; ?>
-										</ul>
+										<div class="mmmm-meal-nutrition-calculator-alternatives-scroll">
+											<table class="mmmm-meal-nutrition-calculator-alternatives-table">
+												<thead>
+												<tr>
+													<td></td>
+													<?php foreach ( $mmm_row['alternatives'] as $mmm_alt ) : ?>
+														<th scope="col" class="mmmm-meal-nutrition-calculator-alternative-name"><?php echo esc_html( $mmm_alt['label'] ); ?></th>
+													<?php endforeach; ?>
+												</tr>
+												</thead>
+												<tbody>
+												<?php foreach ( $mmm_keys as $mmm_key ) : ?>
+													<tr class="mmmm-meal-nutrition-calculator-alternative-row">
+														<th scope="row"><?php echo esc_html( $mmm_words[ $mmm_key ][0] ); ?></th>
+														<?php foreach ( $mmm_row['alternatives'] as $mmm_alt ) : ?>
+															<?php if ( isset( $mmm_alt['per_gram'][ $mmm_key ] ) ) : ?>
+																<td class="mmmm-meal-nutrition-calculator-delta"
+																	data-figure="<?php echo esc_attr( $mmm_key ); ?>"
+																	data-per-gram="<?php echo esc_attr( (string) $mmm_alt['per_gram'][ $mmm_key ] ); ?>">–</td>
+															<?php else : ?>
+																<td class="mmmm-meal-nutrition-calculator-delta mmmm-meal-nutrition-calculator-delta--unstated">–</td>
+															<?php endif; ?>
+														<?php endforeach; ?>
+													</tr>
+												<?php endforeach; ?>
+												</tbody>
+											</table>
+										</div>
 									</div>
 								<?php endif; ?>
 							</li>
 						<?php endforeach; ?>
 					</ul>
-				</div>
+				</details>
 			<?php endif; ?>
 
 		</div>

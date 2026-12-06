@@ -103,9 +103,24 @@ function mmm_nc_attr( string $html, string $name ): ?string {
  */
 function mmm_nc_alternatives( string $html ): array {
 	$out = array();
-	preg_match_all( '/data-per-gram="([^"]*)">\s*<span class="mmmm-meal-nutrition-calculator-alternative-name">([^<]*)<\/span>/', $html, $m, PREG_SET_ORDER );
-	foreach ( $m as $hit ) {
-		$out[ html_entity_decode( $hit[2], ENT_QUOTES ) ] = json_decode( html_entity_decode( $hit[1], ENT_QUOTES ), true );
+	$doc = new DOMDocument();
+	libxml_use_internal_errors( true );
+	$doc->loadHTML( '<?xml encoding="utf-8"?>' . $html );
+	libxml_clear_errors();
+	$xp = new DOMXPath( $doc );
+	foreach ( $xp->query( '//table[contains(@class,"alternatives-table")]' ) as $table ) {
+		$names = array();
+		foreach ( $xp->query( './/thead//th', $table ) as $th ) {
+			$names[]                     = trim( $th->textContent );
+			$out[ trim( $th->textContent ) ] = array();
+		}
+		foreach ( $xp->query( './/tbody/tr', $table ) as $tr ) {
+			foreach ( $xp->query( './td', $tr ) as $i => $td ) {
+				if ( $td->hasAttribute( 'data-per-gram' ) ) {
+					$out[ $names[ $i ] ][ $td->getAttribute( 'data-figure' ) ] = (float) $td->getAttribute( 'data-per-gram' );
+				}
+			}
+		}
 	}
 	return $out;
 }
