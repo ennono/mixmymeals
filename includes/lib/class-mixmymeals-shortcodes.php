@@ -3265,7 +3265,10 @@ class Mixmymeals_Shortcodes {
 	 *                                                         (Mixmymeals_Recipe::get_open_products()),
 	 *                                                         `eaten`: ingredients only
 	 *                                                         partly eaten
-	 *                                                         (Mixmymeals_Recipe::get_eaten_ingredients()).
+	 *                                                         (Mixmymeals_Recipe::get_eaten_ingredients()),
+	 *                                                         `live`: the calculator's
+	 *                                                         column, `heading` and
+	 *                                                         `cells` (key → printed).
 	 * @return string '' when the site has switched every column off.
 	 */
 	private function render_nutrition_table( string $context, array $data, array $args = array() ): string {
@@ -3283,6 +3286,10 @@ class Mixmymeals_Shortcodes {
 		}
 
 		$lights = ( $config['light'] && ! empty( $args['lights'] ) ) ? (array) $args['lights'] : array();
+
+		// The calculator's column (meal only): heading and first figures from
+		// the server, rewritten by the script as the grams change.
+		$live = ! empty( $args['live'] ) ? (array) $args['live'] : array();
 
 		// The plan's verdict per day, beside the share it is a verdict on.
 		$ratings = isset( $args['ratings'] ) && isset( $config['columns']['ri'] ) ? (array) $args['ratings'] : null;
@@ -3329,6 +3336,9 @@ class Mixmymeals_Shortcodes {
 				<?php foreach ( $config['columns'] as $col => $title ) : ?>
 					<th class="mmm-nutri-table__col mmm-nutri-table__col--<?php echo esc_attr( $col ); ?>"><?php echo Mixmymeals_Nutrition_Table::heading_html( $title ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped there. ?></th>
 				<?php endforeach; ?>
+				<?php if ( $live ) : ?>
+					<th class="mmm-nutri-table__col mmm-nutri-table__col--live" data-live-heading><?php echo esc_html( $live['heading'] ); ?></th>
+				<?php endif; ?>
 			</tr>
 			</thead>
 			<tbody>
@@ -3347,6 +3357,9 @@ class Mixmymeals_Shortcodes {
 						}
 						?></td>
 					<?php endforeach; ?>
+					<?php if ( $live ) : ?>
+						<td class="mmm-nutri-table__col--live" data-label="<?php echo esc_attr( $live['heading'] ); ?>" data-live-figure="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $live['cells'][ $key ] ?? '–' ); ?></td>
+					<?php endif; ?>
 				</tr>
 			<?php endforeach; ?>
 			</tbody>
@@ -3687,13 +3700,16 @@ class Mixmymeals_Shortcodes {
 	}
 
 	/**
-	 * The meal's nutrition table, for [mmm_meal_nutrition_table_for_a_single_meal].
+	 * The meal's nutrition table, for [mmm_meal_nutrition_table_for_a_single_meal]
+	 * and, with the live column, for [mmm_meal_nutrition_calculator].
 	 *
+	 * @param int   $post_id The meal; 0 = the current post.
+	 * @param array $live    The calculator's column (see render_nutrition_table()).
 	 * @return string
 	 */
-	private function render_meal_nutrition_table(): string {
+	private function render_meal_nutrition_table( int $post_id = 0, array $live = array() ): string {
 
-		$post_id = get_the_ID();
+		$post_id = $post_id ? $post_id : (int) get_the_ID();
 
 		if ( ! $post_id || get_post_type( $post_id ) !== 'mmm_meal' ) {
 			return '<p>'
@@ -3749,6 +3765,7 @@ class Mixmymeals_Shortcodes {
 				'cooked' => $figures['cooked'] ?? array(),
 				'open'   => $meal->get_recipe()->get_open_products(),
 				'eaten'  => $meal->get_recipe()->get_eaten_ingredients(),
+				'live'   => $live,
 			)
 		);
 
@@ -15648,9 +15665,21 @@ class Mixmymeals_Shortcodes {
 
 	/**
 	 * Shortcode [mmm_meal_nutrition_calculator].
-	 * Renders an interactive nutrition calculator for the specified or current meal.
 	 *
-	 * @param array|string $atts Shortcode attributes: meal_id.
+	 * The meal's nutrition table with a field for the grams eaten and one
+	 * more column, "Your 200 g", which the script rewrites as the field
+	 * changes (BUS-132). Below it the packets the figures rest on; where an
+	 * ingredient comes in other packets, a select whose choice moves only
+	 * that column. Stands in place of
+	 * [mmm_meal_nutrition_table_for_a_single_meal], not beside it.
+	 *
+	 * Every number comes from the server: the table's own figures
+	 * (meal_nutrition_figures()), per gram for the column, and the product
+	 * comparison (calc_product_impact()) per gram for the select. The
+	 * browser multiplies and adds, nothing else.
+	 *
+	 * @param array|string $atts Shortcode attributes: meal_id, notes (`0`
+	 *                           keeps the footnotes back for [mmm_nutrition_notes]).
 	 * @return string
 	 */
 	public function mmm_meal_nutrition_calculator_callback( $atts ): string {
@@ -15658,69 +15687,73 @@ class Mixmymeals_Shortcodes {
 		$atts = shortcode_atts(
 			array(
 				'meal_id' => 0,
+				'notes'   => '1',
 			),
-			$atts
+			$atts,
+			'mmm_meal_nutrition_calculator'
 		);
 
-		$meal_id = ! empty( $atts['meal_id'] )
-			? intval( $atts['meal_id'] )
-			: get_the_ID();
+		$meal_id = ! empty( $atts['meal_id'] ) ? intval( $atts['meal_id'] ) : (int) get_the_ID();
 
 		if ( empty( $meal_id ) || get_post_type( $meal_id ) !== 'mmm_meal' ) {
-			return '<p>No valid meal found.</p>';
+			return '';
 		}
 
 		$meal = new Mixmymeals_Meal( $meal_id );
 
 		if ( ! $meal->get_recipe_id() ) {
-			return '<p>No recipe assigned.</p>';
+			return '';
 		}
 
-		$recipe = $meal->get_recipe();
+		$recipe  = $meal->get_recipe();
+		$figures = $recipe->is_valid() ? $this->meal_nutrition_figures( $meal ) : null;
 
-		if ( ! $recipe->is_valid() ) {
-			return '<p>Invalid recipe.</p>';
+		if ( null === $figures || $figures['weight_per_serving'] <= 0 ) {
+			return '';
 		}
 
-		/*
-		 * The meal's own figures, from the one method its nutrition table,
-		 * light and hero read, and the product comparison beside them
-		 * (BUS-132). Until 4.28.1 the calculator summed the rows itself,
-		 * scaled to the meal's servings: the unit snap moved its serving off
-		 * the table's (488 against 486 kcal), unstated figures counted as 0
-		 * and saturates were missing.
-		 */
-		$figures = $this->meal_nutrition_figures( $meal );
+		$weight   = (float) $figures['weight_per_serving'];
+		$per_gram = array();
 
-		if ( null === $figures ) {
-			return '<p>Invalid recipe.</p>';
+		foreach ( $figures['per_serving'] as $key => $value ) {
+			$per_gram[ $key ] = (float) $value / $weight;
 		}
 
-		$nutrition                       = $figures['per_serving'];
-		$nutrition['weight_per_serving'] = $figures['weight_per_serving'];
-
-		$mmm_rows = self::calculator_product_rows( $recipe, (float) $figures['weight_per_serving'] );
-
-		// The field starts at one serving, so the figures are there before
+		// The field starts at one serving, so the column is filled before
 		// anybody has typed; the slider reaches three servings (at least 1 kg).
-		$mmm_serving_g  = (int) round( $nutrition['weight_per_serving'] );
+		$mmm_serving_g  = (int) round( $weight );
 		$mmm_slider_max = max( 1000, (int) ( ceil( $mmm_serving_g * 3 / 100 ) * 100 ) );
 		$mmm_field_id   = wp_unique_id( 'mmm-meal-calc-' );
+		$mmm_rows       = self::calculator_product_rows( $recipe, $weight );
+
+		$cells = array();
+		foreach ( $per_gram as $key => $value ) {
+			$cells[ $key ] = Mixmymeals_Meal_Plan::format_nutrition_value( $key, $value * $mmm_serving_g );
+		}
+
+		$table = self::with_deferred_notes(
+			self::notes_deferred_by( $atts['notes'] ),
+			fn(): string => $this->render_meal_nutrition_table(
+				$meal_id,
+				array(
+					'heading' => self::calculator_heading( $mmm_serving_g ),
+					'cells'   => $cells,
+				)
+			)
+		);
+
+		if ( '' === $table ) {
+			return '';
+		}
 
 		ob_start();
 		?>
 
 		<div class="mmmm-meal-nutrition-calculator"
-			data-calories="<?php echo esc_attr( $nutrition['calories'] ?? 0 ); ?>"
-			data-fat="<?php echo esc_attr( $nutrition['fat'] ?? 0 ); ?>"
-			data-carbs="<?php echo esc_attr( $nutrition['carbs'] ?? 0 ); ?>"
-			data-protein="<?php echo esc_attr( $nutrition['protein'] ?? 0 ); ?>"
-			data-sugar="<?php echo esc_attr( $nutrition['sugar'] ?? 0 ); ?>"
-			data-fiber="<?php echo esc_attr( $nutrition['fiber'] ?? 0 ); ?>"
-			data-salt="<?php echo esc_attr( $nutrition['salt'] ?? 0 ); ?>"
-			data-saturates="<?php echo esc_attr( $nutrition['saturates'] ?? 0 ); ?>"
-			data-total-weight="<?php echo esc_attr( $nutrition['weight_per_serving'] ); ?>"
-			data-figures="<?php echo esc_attr( (string) wp_json_encode( self::calculator_figure_words() ) ); ?>">
+			data-per-gram="<?php echo esc_attr( (string) wp_json_encode( $per_gram ) ); ?>"
+			data-figures="<?php echo esc_attr( (string) wp_json_encode( self::calculator_figure_words() ) ); ?>"
+			data-heading="<?php echo esc_attr( self::calculator_heading( 0 ) ); ?>"
+			data-total-weight="<?php echo esc_attr( (string) $weight ); ?>">
 
 			<div class="mmmm-meal-nutrition-calculator-field">
 				<label class="mmmm-meal-nutrition-calculator-label" for="<?php echo esc_attr( $mmm_field_id ); ?>"><?php esc_html_e( 'Amount eaten', 'mixmymeals' ); ?></label>
@@ -15728,7 +15761,7 @@ class Mixmymeals_Shortcodes {
 					<input type="number" inputmode="numeric" min="0" step="1"
 							id="<?php echo esc_attr( $mmm_field_id ); ?>"
 							class="mmmm-meal-nutrition-calculator-grams"
-							value="<?php echo esc_attr( $mmm_serving_g > 0 ? (string) $mmm_serving_g : '' ); ?>">
+							value="<?php echo esc_attr( (string) $mmm_serving_g ); ?>">
 					<span class="mmmm-meal-nutrition-calculator-unit" aria-hidden="true"><?php echo esc_html__( 'g', 'mixmymeals' ); ?></span>
 				</span>
 				<input type="range"
@@ -15740,111 +15773,69 @@ class Mixmymeals_Shortcodes {
 						value="<?php echo esc_attr( (string) $mmm_serving_g ); ?>">
 			</div>
 
-			<div class="mmmm-meal-nutrition-calculator-result" aria-live="polite">
-				<?php
-				// Same labels as every other nutrition output; the CSS class names
-				// stay as they are, because the calculator's JS addresses them.
-				$mmm_labels = Mixmymeals_Meal_Plan::nutrition_labels();
-
-				$mmm_slots = array(
-					'calories'  => 'cal',
-					'fat'       => 'fat',
-					'saturates' => 'saturates',
-					'carbs'     => 'carbs',
-					'sugar'     => 'sugar',
-					'fiber'     => 'fiber',
-					'protein'   => 'protein',
-					'salt'      => 'salt',
-				);
-
-				foreach ( $mmm_slots as $mmm_key => $mmm_slot ) :
-					if ( ! isset( $mmm_labels[ $mmm_key ] ) ) {
-						continue;
-					}
-					?>
-				<p class="mmmm-meal-nutrition-calculator-row"><span class="mmmm-meal-nutrition-calculator-name"><?php echo esc_html( $mmm_labels[ $mmm_key ] ); ?>:</span> <span class="mmmm-meal-nutrition-calculator-value"><span
-							class="mmmm-meal-nutrition-calculator-<?php echo esc_attr( $mmm_slot ); ?>">–</span> <?php echo esc_html( 'calories' === $mmm_key ? __( 'kcal', 'mixmymeals' ) : __( 'g', 'mixmymeals' ) ); ?></span>
-				</p>
-				<?php endforeach; ?>
+			<div class="mmmm-meal-nutrition-calculator-table" aria-live="polite">
+				<?php echo $table; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built escaped. ?>
 			</div>
 
 			<?php if ( $mmm_rows ) : ?>
-				<?php
-				/*
-				 * Folded: the figures above are what the visitor came for,
-				 * the packets behind them are for whoever asks.
-				 */
-				$mmm_words = self::calculator_figure_words();
-				?>
-				<details class="mmmm-meal-nutrition-calculator-products">
-					<summary class="mmmm-meal-nutrition-calculator-products-title"><?php esc_html_e( 'Calculated with these products', 'mixmymeals' ); ?></summary>
+				<div class="mmmm-meal-nutrition-calculator-products">
+					<p class="mmmm-meal-nutrition-calculator-products-title"><?php esc_html_e( 'Calculated with', 'mixmymeals' ); ?></p>
 					<ul class="mmmm-meal-nutrition-calculator-products-list">
 						<?php foreach ( $mmm_rows as $mmm_row ) : ?>
-							<li class="mmmm-meal-nutrition-calculator-products-item">
-								<span class="mmmm-meal-nutrition-calculator-product-ingredient"><?php echo esc_html( $mmm_row['ingredient'] ); ?></span>
-								<?php foreach ( $mmm_row['products'] as $mmm_product ) : ?>
-									<span class="mmmm-meal-nutrition-calculator-product mmmm-meal-nutrition-calculator-product--<?php echo esc_attr( $mmm_product['kind'] ); ?>">
-										<span class="mmmm-meal-nutrition-calculator-product-name"><?php echo esc_html( $mmm_product['product'] ); ?></span>
-										<span class="mmmm-meal-nutrition-calculator-product-why"><?php echo esc_html( $mmm_product['why'] ); ?></span>
-									</span>
-								<?php endforeach; ?>
-								<?php if ( ! $mmm_row['products'] && '' !== $mmm_row['anchor'] ) : ?>
-									<span class="mmmm-meal-nutrition-calculator-product mmmm-meal-nutrition-calculator-product--own">
-										<span class="mmmm-meal-nutrition-calculator-product-name"><?php echo esc_html( $mmm_row['anchor'] ); ?></span>
+							<?php
+							$mmm_current   = $mmm_row['products'][0] ?? null;
+							$mmm_select    = $mmm_row['alternatives'] && count( $mmm_row['products'] ) <= 1;
+							$mmm_select_id = wp_unique_id( 'mmm-meal-calc-product-' );
+							?>
+							<li class="mmmm-meal-nutrition-calculator-products-item<?php echo $mmm_current ? ' mmmm-meal-nutrition-calculator-products-item--' . esc_attr( $mmm_current['kind'] ) : ''; ?>">
+								<?php if ( $mmm_select ) : ?>
+									<label class="mmmm-meal-nutrition-calculator-product-ingredient" for="<?php echo esc_attr( $mmm_select_id ); ?>"><?php echo esc_html( $mmm_row['ingredient'] ); ?></label>
+									<select id="<?php echo esc_attr( $mmm_select_id ); ?>" class="mmmm-meal-nutrition-calculator-product-select">
+										<option value="" data-per-gram="{}" selected><?php echo esc_html( $mmm_current ? $mmm_current['product'] : $mmm_row['anchor'] ); ?></option>
+										<?php foreach ( $mmm_row['alternatives'] as $mmm_index => $mmm_alt ) : ?>
+											<option value="<?php echo esc_attr( (string) ( $mmm_index + 1 ) ); ?>" data-per-gram="<?php echo esc_attr( (string) wp_json_encode( $mmm_alt['per_gram'] ) ); ?>"><?php echo esc_html( $mmm_alt['label'] ); ?></option>
+										<?php endforeach; ?>
+									</select>
+								<?php else : ?>
+									<span class="mmmm-meal-nutrition-calculator-product-ingredient"><?php echo esc_html( $mmm_row['ingredient'] ); ?></span>
+									<span class="mmmm-meal-nutrition-calculator-product-names">
+										<?php
+										echo esc_html(
+											$mmm_row['products']
+												? implode( ', ', array_column( $mmm_row['products'], 'product' ) )
+												: $mmm_row['anchor']
+										);
+										?>
 									</span>
 								<?php endif; ?>
-								<?php if ( $mmm_row['alternatives'] ) : ?>
-									<?php
-									// Rows for the figures at least one other packet states.
-									$mmm_keys = array_values(
-										array_filter(
-											array_keys( $mmm_words ),
-											static fn( $key ) => (bool) array_filter( $mmm_row['alternatives'], static fn( $alt ) => isset( $alt['per_gram'][ $key ] ) )
-										)
-									);
-									?>
-									<div class="mmmm-meal-nutrition-calculator-alternatives">
-										<p class="mmmm-meal-nutrition-calculator-alternatives-title"><?php esc_html_e( 'With a different product (for the amount above):', 'mixmymeals' ); ?></p>
-										<div class="mmmm-meal-nutrition-calculator-alternatives-scroll">
-											<table class="mmmm-meal-nutrition-calculator-alternatives-table">
-												<thead>
-												<tr>
-													<td></td>
-													<?php foreach ( $mmm_row['alternatives'] as $mmm_alt ) : ?>
-														<th scope="col" class="mmmm-meal-nutrition-calculator-alternative-name"><?php echo esc_html( $mmm_alt['label'] ); ?></th>
-													<?php endforeach; ?>
-												</tr>
-												</thead>
-												<tbody>
-												<?php foreach ( $mmm_keys as $mmm_key ) : ?>
-													<tr class="mmmm-meal-nutrition-calculator-alternative-row">
-														<th scope="row"><?php echo esc_html( $mmm_words[ $mmm_key ][0] ); ?></th>
-														<?php foreach ( $mmm_row['alternatives'] as $mmm_alt ) : ?>
-															<?php if ( isset( $mmm_alt['per_gram'][ $mmm_key ] ) ) : ?>
-																<td class="mmmm-meal-nutrition-calculator-delta"
-																	data-figure="<?php echo esc_attr( $mmm_key ); ?>"
-																	data-per-gram="<?php echo esc_attr( (string) $mmm_alt['per_gram'][ $mmm_key ] ); ?>">–</td>
-															<?php else : ?>
-																<td class="mmmm-meal-nutrition-calculator-delta mmmm-meal-nutrition-calculator-delta--unstated">–</td>
-															<?php endif; ?>
-														<?php endforeach; ?>
-													</tr>
-												<?php endforeach; ?>
-												</tbody>
-											</table>
-										</div>
-									</div>
+								<?php if ( $mmm_current ) : ?>
+									<span class="mmmm-meal-nutrition-calculator-product-why"><?php echo esc_html( $mmm_current['why'] ); ?></span>
 								<?php endif; ?>
 							</li>
 						<?php endforeach; ?>
 					</ul>
-				</details>
+					<p class="mmmm-meal-nutrition-calculator-choice-note" hidden><?php esc_html_e( 'The last column is calculated with your choice of products; the others stay as the recipe is calculated.', 'mixmymeals' ); ?></p>
+				</div>
 			<?php endif; ?>
 
 		</div>
 
 		<?php
 		return ob_get_clean();
+	}
+
+	/**
+	 * Heading of the calculator's column, "Your 200 g". With 0 grams the
+	 * pattern itself ("Your {grams}"), which data-heading hands the script
+	 * to fill as the field changes.
+	 *
+	 * @param int $grams Grams in the field; 0 for the pattern.
+	 * @return string Plain text.
+	 */
+	private static function calculator_heading( int $grams ): string {
+
+		/* translators: %s: grams eaten, e.g. "200 g". */
+		return sprintf( __( 'Your %s', 'mixmymeals' ), $grams > 0 ? Mixmymeals_Ingredient_Amount::format_weight( (float) $grams ) : '{grams}' );
 	}
 
 	/**

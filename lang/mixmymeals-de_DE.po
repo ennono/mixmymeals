@@ -8930,12 +8930,17 @@ msgid "Weight and figures per 100 g refer to the finished dish (%s)."
 msgstr "Gewicht und Werte pro 100 g beziehen sich auf das fertige Gericht (%s)."
 
 #: includes/lib/class-mixmymeals-shortcodes.php
-msgid "Calculated with these products"
-msgstr "Gerechnet mit diesen Produkten"
+msgid "Calculated with"
+msgstr "Gerechnet mit"
 
 #: includes/lib/class-mixmymeals-shortcodes.php
-msgid "With a different product (for the amount above):"
-msgstr "Mit einem anderen Produkt (für die Menge oben):"
+msgid "The last column is calculated with your choice of products; the others stay as the recipe is calculated."
+msgstr "Die letzte Spalte rechnet mit deiner Produktauswahl, die anderen wie das Rezept."
+
+#. translators: %s: grams eaten, e.g. "200 g".
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "Your %s"
+msgstr "Deine %s"
 
 #. translators: %s: diet, e.g. "Vegan".
 #: includes/lib/class-mixmymeals-shortcodes.php

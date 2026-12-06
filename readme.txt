@@ -118,11 +118,15 @@ privacy text under Settings → Privacy after installation.
 = 4.28.1 =
 
 Fixed:
-* The meal's nutrition calculator takes its figures from the meal's nutrition
-  table (per serving of the recipe, saturates included) instead of a sum of
-  its own, names the products they rest on (pinned, default, chosen by the
-  diet, or assumed as the least favourable where the diet leaves it open) and
-  shows, live for the grams entered, the difference other products would make.
+* The meal's nutrition calculator is now the meal's nutrition table with a
+  field for the grams eaten and a column that follows it live; its figures
+  come from the table's own calculation (per serving of the recipe,
+  saturates included) instead of a sum of its own. Below it the products the
+  figures rest on (pinned, default, chosen by the diet, or assumed as the
+  least favourable where the diet leaves it open); where an ingredient comes
+  in other products, choosing one moves the live column. Replace
+  [mmm_meal_nutrition_table_for_a_single_meal] with it rather than placing
+  both.
 
 = 4.28.0 =
 

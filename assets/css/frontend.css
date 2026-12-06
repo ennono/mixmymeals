@@ -1206,15 +1206,27 @@ body.mmm-cook-mode-open {
     min-width: 0;
 }
 
-.mmmm-meal-nutrition-calculator-result {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr));
-    gap: 8px;
-    margin-top: 12px;
+/* The table may be wider than a phone; it scrolls, the page does not. */
+.mmmm-meal-nutrition-calculator-table {
+    max-width: 100%;
+    overflow-x: auto;
 }
 
-.mmmm-meal-nutrition-calculator-row {
-    display: flex;
-    flex-direction: column;
+.mmmm-meal-nutrition-calculator-products-list {
     margin: 0;
+    padding: 0;
+    list-style: none;
 }
+
+.mmmm-meal-nutrition-calculator-products-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+}
+
+.mmmm-meal-nutrition-calculator-product-select {
+    max-width: 100%;
+}
+
+

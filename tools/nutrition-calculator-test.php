@@ -103,26 +103,37 @@ function mmm_nc_attr( string $html, string $name ): ?string {
  */
 function mmm_nc_alternatives( string $html ): array {
 	$out = array();
+	$xp  = mmm_nc_xpath( $html );
+	foreach ( $xp->query( '//select[contains(@class,"product-select")]/option[@value!=""]' ) as $option ) {
+		$out[ trim( $option->textContent ) ] = json_decode( $option->getAttribute( 'data-per-gram' ), true );
+	}
+	return $out;
+}
+
+/**
+ * XPath über das Markup.
+ *
+ * @param string $html Markup.
+ * @return DOMXPath
+ */
+function mmm_nc_xpath( string $html ): DOMXPath {
 	$doc = new DOMDocument();
 	libxml_use_internal_errors( true );
 	$doc->loadHTML( '<?xml encoding="utf-8"?>' . $html );
 	libxml_clear_errors();
-	$xp = new DOMXPath( $doc );
-	foreach ( $xp->query( '//table[contains(@class,"alternatives-table")]' ) as $table ) {
-		$names = array();
-		foreach ( $xp->query( './/thead//th', $table ) as $th ) {
-			$names[]                     = trim( $th->textContent );
-			$out[ trim( $th->textContent ) ] = array();
-		}
-		foreach ( $xp->query( './/tbody/tr', $table ) as $tr ) {
-			foreach ( $xp->query( './td', $tr ) as $i => $td ) {
-				if ( $td->hasAttribute( 'data-per-gram' ) ) {
-					$out[ $names[ $i ] ][ $td->getAttribute( 'data-figure' ) ] = (float) $td->getAttribute( 'data-per-gram' );
-				}
-			}
-		}
-	}
-	return $out;
+	return new DOMXPath( $doc );
+}
+
+/**
+ * Text des ersten Treffers.
+ *
+ * @param string $html  Markup.
+ * @param string $query XPath.
+ * @return string
+ */
+function mmm_nc_text( string $html, string $query ): string {
+	$hit = mmm_nc_xpath( $html )->query( $query );
+	return $hit && $hit->length ? trim( preg_replace( '/\s+/u', ' ', $hit->item( 0 )->textContent ) ) : '';
 }
 
 /**
@@ -205,14 +216,18 @@ try {
 
 	// 300 g Kuhjoghurt + 100 g Zarte Flocken, zwei Portionen.
 	mmm_nc_assert( mmm_nc_near( 336.0, (float) $per['calories'] ), 'Referenz: 336 kcal pro Portion' );
-	mmm_nc_assert( mmm_nc_near( (float) $per['calories'], (float) mmm_nc_attr( $html, 'data-calories' ) ), 'Rechner: Energie wie die Nährwerttabelle, nicht auf 3 Portionen skaliert' );
-	mmm_nc_assert( mmm_nc_near( (float) $per['saturates'], (float) mmm_nc_attr( $html, 'data-saturates' ) ), 'Rechner: gesättigte Fettsäuren dabei' );
+	$pg = json_decode( (string) mmm_nc_attr( $html, 'data-per-gram' ), true );
+	mmm_nc_assert( mmm_nc_near( (float) $per['calories'], (float) $pg['calories'] * 200 ), 'Rechner: Energie pro Gramm × Portion = Tabelle, nicht auf 3 Portionen skaliert' );
+	mmm_nc_assert( mmm_nc_near( (float) $per['saturates'], (float) $pg['saturates'] * 200 ), 'Rechner: gesättigte Fettsäuren dabei' );
 	mmm_nc_assert( mmm_nc_near( 200.0, (float) mmm_nc_attr( $html, 'data-total-weight' ) ), 'Rechner: 200 g pro Portion' );
-	mmm_nc_assert( false !== strpos( $html, 'mmmm-meal-nutrition-calculator-saturates' ), 'Rechner: Zeile für gesättigte Fettsäuren' );
+	mmm_nc_assert( 1 === substr_count( $html, 'mmm-nutri-table--meal' ), 'Rechner: druckt die Nährwerttabelle der Mahlzeit' );
+	mmm_nc_assert( 8 === substr_count( $html, 'data-live-figure=' ), 'Rechner: Live-Spalte mit acht Zeilen' );
+	mmm_nc_assert( in_array( mmm_nc_text( $html, '//th[@data-live-heading]' ), array( 'Deine 200 g', 'Your 200 g' ), true ), 'Rechner: Spaltenkopf mit der Menge' );
+	mmm_nc_assert( Mixmymeals_Meal_Plan::format_nutrition_value( 'calories', (float) $per['calories'] ) === mmm_nc_text( $html, '//td[@data-live-figure="calories"]' ), 'Rechner: Live-Spalte vorab gefüllt wie „pro Portion“' );
 
-	mmm_nc_assert( 1 === preg_match( '/product-ingredient">ZZ Joghurt<\/span>\s*<span class="[^"]*product--reference">\s*<span[^>]*>ZZ Kuhjoghurt<\/span>/', $html ), 'Produkte: Joghurt als Referenzprodukt' );
-	mmm_nc_assert( 1 === preg_match( '/product-ingredient">ZZ Haferflocken<\/span>\s*<span class="[^"]*product--pinned">\s*<span[^>]*>ZZ Zarte Flocken<\/span>/', $html ), 'Produkte: Haferflocken vom Rezept vorgegeben' );
-	mmm_nc_assert( false === strpos( $html, 'product--open' ), 'Produkte: nichts offen' );
+	mmm_nc_assert( 'ZZ Kuhjoghurt' === mmm_nc_text( $html, '//li[contains(@class,"products-item--reference")]//option[@value=""]' ), 'Produkte: Joghurt als Referenzprodukt, vorausgewählt' );
+	mmm_nc_assert( 'ZZ Zarte Flocken' === mmm_nc_text( $html, '//li[contains(@class,"products-item--pinned")]//*[contains(@class,"product-names")]' ), 'Produkte: Haferflocken vom Rezept vorgegeben, ohne Auswahl' );
+	mmm_nc_assert( false === strpos( $html, 'products-item--open' ), 'Produkte: nichts offen' );
 
 	$alt = mmm_nc_alternatives( $html );
 	mmm_nc_assert( array( 'ZZ Sojajoghurt', 'ZZ Kokosjoghurt' ) === array_keys( $alt ), 'Alternativen: Soja und Kokos, nicht der Kuhjoghurt, nicht die vorgegebenen Flocken' );
@@ -235,8 +250,9 @@ try {
 	$html = do_shortcode( '[mmm_meal_nutrition_calculator meal_id="' . $meal->get_id() . '"]' );
 	$per  = ( new Mixmymeals_Meal( $meal->get_id() ) )->get_recipe()->calculate_nutrition_per_serving();
 
-	mmm_nc_assert( mmm_nc_near( (float) $per['calories'], (float) mmm_nc_attr( $html, 'data-calories' ) ), 'vegan: Energie wie die Tabelle der Mahlzeit' );
-	mmm_nc_assert( 1 === preg_match( '/product-ingredient">ZZ Joghurt<\/span>\s*<span class="[^"]*product--open">\s*<span[^>]*>ZZ Kokosjoghurt<\/span>/', $html ), 'vegan: offen, gerechnet mit dem ungünstigsten (Kokos)' );
+	$pg = json_decode( (string) mmm_nc_attr( $html, 'data-per-gram' ), true );
+	mmm_nc_assert( mmm_nc_near( (float) $per['calories'], (float) $pg['calories'] * (float) $per['weight_per_serving'] ), 'vegan: Energie wie die Tabelle der Mahlzeit' );
+	mmm_nc_assert( 'ZZ Kokosjoghurt' === mmm_nc_text( $html, '//li[contains(@class,"products-item--open")]//option[@value=""]' ), 'vegan: offen, gerechnet mit dem ungünstigsten (Kokos)' );
 	mmm_nc_assert( 1 === preg_match( '/(ungünstigsten|least favourable)[^<]*ZZ NC Vegan/u', $html ), 'vegan: als Annahme gekennzeichnet' );
 	$alt = mmm_nc_alternatives( $html );
 	mmm_nc_assert( array( 'ZZ Sojajoghurt' ) === array_keys( $alt ), 'vegan: Alternative nur der Sojajoghurt' );

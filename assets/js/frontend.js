@@ -2133,91 +2133,91 @@ jQuery(function ($) {
    MEAL NUTRITION CALCULATOR
    ========================================================== */
 
-    function mmmMealCalcUpdate(container, grams) {
-        const totalWeight = parseFloat(container.dataset.totalWeight) || 0;
-        const factor = totalWeight > 0 ? grams / totalWeight : 0;
-        // Written as the page writes numbers (a decimal comma in German);
-        // energy in whole kilocalories, salt to two places like the tables.
-        const lang = document.documentElement.lang || undefined;
-        const slots = { cal: ['calories', 0], fat: ['fat', 1], saturates: ['saturates', 1], carbs: ['carbs', 1], protein: ['protein', 1], sugar: ['sugar', 1], fiber: ['fiber', 1], salt: ['salt', 2] };
-
-        Object.keys(slots).forEach(function (slot) {
-            const el = container.querySelector('.mmmm-meal-nutrition-calculator-' + slot);
-            if (!el) return;
-            const value = (parseFloat(container.dataset[slots[slot][0]]) || 0) * factor;
-            const digits = slots[slot][1];
-            let text;
-            try {
-                text = value.toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
-            } catch (err) {
-                text = value.toFixed(digits);
-            }
-            el.textContent = grams > 0 ? text : '–';
-        });
-
-        mmmMealCalcAlternatives(container, grams, lang);
+    function mmmMealCalcJson(text) {
+        try {
+            return JSON.parse(text || '{}') || {};
+        } catch (err) {
+            return {};
+        }
     }
 
-    // The other products' differences, per gram from the server, times the
-    // grams in the field, one cell each. A row whose every cell is ±0 at
-    // this amount is hidden, unless that would hide them all.
-    function mmmMealCalcAlternatives(container, grams, lang) {
-        let words = {};
+    function mmmMealCalcNumber(value, digits, lang) {
         try {
-            words = JSON.parse(container.dataset.figures || '{}');
+            return value.toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
         } catch (err) {
-            words = {};
+            return value.toFixed(digits);
+        }
+    }
+
+    // The last column of the meal's nutrition table: figures per gram from
+    // the server (plus the differences of the products chosen below, also
+    // per gram from the server) times the grams in the field.
+    function mmmMealCalcUpdate(container, grams) {
+        const lang = document.documentElement.lang || undefined;
+        const words = mmmMealCalcJson(container.dataset.figures);
+        const perGram = mmmMealCalcJson(container.dataset.perGram);
+        let changed = false;
+
+        container.querySelectorAll('.mmmm-meal-nutrition-calculator-product-select').forEach(function (select) {
+            const option = select.options[select.selectedIndex];
+            const item = select.closest('.mmmm-meal-nutrition-calculator-products-item');
+            const chosen = !!(option && option.value);
+            if (item) item.classList.toggle('is-changed', chosen);
+            if (!chosen) return;
+            changed = true;
+            const delta = mmmMealCalcJson(option.dataset.perGram);
+            Object.keys(delta).forEach(function (key) {
+                perGram[key] = (perGram[key] || 0) + delta[key];
+            });
+        });
+
+        let heading = container.dataset.heading || '{grams}';
+        if (grams > 0) {
+            heading = heading.replace('{grams}', grams >= 1000
+                ? mmmMealCalcNumber(grams / 1000, grams % 1000 ? 1 : 0, lang) + '\u00a0kg'
+                : mmmMealCalcNumber(grams, 0, lang) + '\u00a0g');
+        } else {
+            heading = heading.replace('{grams}', '–');
         }
 
-        container.querySelectorAll('.mmmm-meal-nutrition-calculator-alternatives-table').forEach(function (table) {
-            const rows = table.querySelectorAll('.mmmm-meal-nutrition-calculator-alternative-row');
-            let visible = 0;
-
-            rows.forEach(function (row) {
-                let moves = false;
-
-                row.querySelectorAll('[data-per-gram]').forEach(function (cell) {
-                    const word = words[cell.dataset.figure] || ['', '', 1];
-                    const digits = word[2];
-                    const factor = Math.pow(10, digits);
-                    const value = grams > 0 ? Math.round(parseFloat(cell.dataset.perGram) * grams * factor) / factor : NaN;
-
-                    cell.classList.remove('mmmm-meal-nutrition-calculator-delta--more', 'mmmm-meal-nutrition-calculator-delta--less');
-
-                    if (isNaN(value)) {
-                        cell.textContent = '–';
-                        moves = true;
-                        return;
-                    }
-                    if (value === 0) {
-                        cell.textContent = '\u00b10';
-                        return;
-                    }
-
-                    let text;
-                    try {
-                        text = Math.abs(value).toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
-                    } catch (err) {
-                        text = Math.abs(value).toFixed(digits);
-                    }
-                    cell.textContent = (value > 0 ? '+' : '\u2212') + text + '\u00a0' + word[1];
-                    cell.classList.add(value > 0 ? 'mmmm-meal-nutrition-calculator-delta--more' : 'mmmm-meal-nutrition-calculator-delta--less');
-                    moves = true;
-                });
-
-                row.hidden = !moves;
-                if (moves) visible++;
-            });
-
-            if (!visible) rows.forEach(function (row) { row.hidden = false; });
+        container.querySelectorAll('[data-live-heading]').forEach(function (th) {
+            th.textContent = heading;
         });
+
+        container.querySelectorAll('[data-live-figure]').forEach(function (cell) {
+            const key = cell.dataset.liveFigure;
+            const word = words[key];
+            cell.dataset.label = heading;
+            cell.classList.toggle('is-changed', changed);
+            if (!word || typeof perGram[key] !== 'number' || !(grams > 0)) {
+                cell.textContent = '–';
+                return;
+            }
+            cell.textContent = mmmMealCalcNumber(Math.max(0, perGram[key] * grams), word[2], lang) + '\u00a0' + word[1];
+        });
+
+        container.querySelectorAll('.mmmm-meal-nutrition-calculator-table th[data-live-heading]').forEach(function (th) {
+            th.classList.toggle('is-changed', changed);
+        });
+
+        const note = container.querySelector('.mmmm-meal-nutrition-calculator-choice-note');
+        if (note) note.hidden = !changed;
     }
 
-    // The field starts at one serving: show that serving's figures at once.
+    // The column is filled on the server; redraw only if the browser kept a
+    // different amount or product (back button, form restore).
     document.querySelectorAll('.mmmm-meal-nutrition-calculator').forEach(function (container) {
         const input = container.querySelector('.mmmm-meal-nutrition-calculator-grams');
         const grams = input ? parseFloat(input.value) || 0 : 0;
-        if (grams > 0) mmmMealCalcUpdate(container, grams);
+        mmmMealCalcUpdate(container, grams);
+    });
+
+    document.addEventListener('change', function (e) {
+        if (!e.target.classList || !e.target.classList.contains('mmmm-meal-nutrition-calculator-product-select')) return;
+        const container = e.target.closest('.mmmm-meal-nutrition-calculator');
+        if (!container) return;
+        const input = container.querySelector('.mmmm-meal-nutrition-calculator-grams');
+        mmmMealCalcUpdate(container, input ? parseFloat(input.value) || 0 : 0);
     });
 
     document.addEventListener("input", function (e) {
