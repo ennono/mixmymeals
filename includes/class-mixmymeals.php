@@ -523,11 +523,13 @@ class Mixmymeals {
 				),
 				'cook_mode'             => array(
 					/* translators: %1$s: current step number, %2$s: total number of steps */
-					'step_of' => __( 'Step %1$s of %2$s', 'mixmymeals' ),
-					'exit'    => __( 'Exit', 'mixmymeals' ),
-					'prev'    => __( 'Back', 'mixmymeals' ),
-					'next'    => __( 'Next', 'mixmymeals' ),
-					'done'    => __( 'Done', 'mixmymeals' ),
+					'step_of'  => __( 'Step %1$s of %2$s', 'mixmymeals' ),
+					'exit'     => __( 'Exit', 'mixmymeals' ),
+					'prev'     => __( 'Back', 'mixmymeals' ),
+					'next'     => __( 'Next', 'mixmymeals' ),
+					'done'     => __( 'Done', 'mixmymeals' ),
+					/* translators: %s: title of the next recipe of the same meal */
+					'continue' => __( 'Continue with %s', 'mixmymeals' ),
 				),
 			)
 		);

@@ -297,6 +297,35 @@ body.mmm-cook-mode-open {
     cursor: pointer;
 }
 
+/* "Weiter mit …" an der letzten Stelle: die nächste Rezeptseite derselben
+   Mahlzeit, genauso groß wie die Knöpfe daneben. */
+.mmm-cook-mode .mmm-cook-mode-continue {
+    flex: 1 1 0;
+    min-height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.mmm-cook-mode .mmm-cook-mode-continue[hidden] {
+    display: none;
+}
+
+/* Vorheriges / nächstes Rezept derselben Mahlzeit ([mmm_meal_slot_nav]). */
+.mmm-meal-slot-nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 16px;
+}
+
+.mmm-meal-slot-nav__link--next {
+    margin-inline-start: auto;
+    text-align: end;
+}
+
 .mmm-cook-mode-exit {
     min-width: 44px;
     min-height: 44px;

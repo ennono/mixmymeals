@@ -290,6 +290,11 @@ class Mixmymeals_Shortcodes {
 		);
 
 		add_shortcode(
+			'mmm_meal_slot_nav',
+			array( $this, 'mmm_meal_slot_nav_callback' )
+		);
+
+		add_shortcode(
 			'mmm_meal_nutrition_table_for_a_single_meal',
 			array( $this, 'mmm_meal_nutrition_table_for_a_single_meal_callback' )
 		);
@@ -4693,7 +4698,7 @@ class Mixmymeals_Shortcodes {
 		}
 
 		return '<button type="button" class="mmm-cook-mode-start"'
-				. self::tracking_attr( 'cook_mode', self::cook_mode_facts( $meal, $recipe ) ) . '>'
+				. self::cook_mode_attrs( $meal, $recipe ) . '>'
 				. esc_html__( 'Start cooking mode', 'mixmymeals' )
 				. '</button>';
 	}
@@ -6768,6 +6773,17 @@ class Mixmymeals_Shortcodes {
 					'steps' => __( 'Number of steps', 'mixmymeals' ),
 				),
 			),
+			'cook_next'  => array(
+				'label'       => __( 'Cooking mode: next recipe', 'mixmymeals' ),
+				'description' => __( 'Sent when somebody follows "Continue with …" at the end of the cooking mode to the next recipe of the same meal (same day and meal type). {recipe} is the next recipe, {position} its place among the recipes of that meal, {count} how many there are.', 'mixmymeals' ),
+				'category'    => __( 'Cooking mode', 'mixmymeals' ),
+				'action'      => __( 'Next recipe', 'mixmymeals' ),
+				'tokens'      => array( 'recipe', 'recipe_id', 'meal_id', 'plan_id', 'position', 'count' ),
+				'values'      => array(
+					'position' => __( 'Place of the next recipe', 'mixmymeals' ),
+					'count'    => __( 'Recipes of the meal', 'mixmymeals' ),
+				),
+			),
 		);
 	}
 
@@ -7028,6 +7044,127 @@ class Mixmymeals_Shortcodes {
 			'plan_id'   => (int) $meal->get_parent_plan_id(),
 			'steps'     => count( $recipe->get_steps() ),
 		);
+	}
+
+	/**
+	 * Attributes of a button that opens the cooking mode on a meal page:
+	 * its Matomo event and, where another recipe of the same meal follows
+	 * (Mixmymeals_Meal::slot_neighbours()), where "Continue with …" at the
+	 * last step leads — data-cook-next-url (that meal's page, opening the
+	 * cooking mode there), data-cook-next-title and its own event in
+	 * data-cook-next-track.
+	 *
+	 * @param Mixmymeals_Meal   $meal   The meal.
+	 * @param Mixmymeals_Recipe $recipe Its dish (Mixmymeals_Meal::get_recipe()).
+	 * @return string Escaped attributes, each with a leading space.
+	 */
+	private static function cook_mode_attrs( Mixmymeals_Meal $meal, Mixmymeals_Recipe $recipe ): string {
+
+		$attrs = self::tracking_attr( 'cook_mode', self::cook_mode_facts( $meal, $recipe ) );
+		$slot  = $meal->slot_neighbours();
+
+		if ( null === $slot || ! $slot['next'] ) {
+			return $attrs;
+		}
+
+		$next      = new Mixmymeals_Meal( $slot['next'] );
+		$recipe_id = (int) $next->get_recipe_id();
+		$url       = $meal->slot_url( $slot['next'], true );
+
+		if ( $recipe_id <= 0 || '' === $url ) {
+			return $attrs;
+		}
+
+		$title = html_entity_decode( get_the_title( $recipe_id ), ENT_QUOTES, 'UTF-8' );
+		$track = self::tracking_event(
+			'cook_next',
+			array(
+				'recipe'    => $title,
+				'recipe_id' => $recipe_id,
+				'meal_id'   => (int) $slot['next'],
+				'plan_id'   => (int) $meal->get_parent_plan_id(),
+				'position'  => $slot['position'] + 1,
+				'count'     => $slot['count'],
+			)
+		);
+
+		return $attrs
+			. ' data-cook-next-url="' . esc_url( $url ) . '"'
+			. ' data-cook-next-title="' . esc_attr( $title ) . '"'
+			. ( null !== $track ? ' data-cook-next-track="' . esc_attr( (string) wp_json_encode( $track ) ) . '"' : '' );
+	}
+
+	/**
+	 * Shortcode [mmm_meal_slot_nav meal_id=""].
+	 *
+	 * Previous and next recipe of the same meal — the meals of the plan on
+	 * the same day with the same meal type (Mixmymeals_Meal::slot_meal_ids()),
+	 * in the plan page's order. Nothing where the meal stands alone, has no
+	 * weekday or its plan is locked. Links keep the page's servings and
+	 * access code (Mixmymeals_Meal::slot_url()). Markup only; where it
+	 * stands and how it looks is the theme's:
+	 * nav.mmm-meal-slot-nav › a.mmm-meal-slot-nav__link(--prev|--next)
+	 * › span.__dir + span.__title, between them span.__position ("2 / 3").
+	 *
+	 * @param array|string $atts Shortcode attributes: meal_id (default: the current post).
+	 * @return string
+	 */
+	public function mmm_meal_slot_nav_callback( $atts = array() ): string {
+
+		$atts = shortcode_atts( array( 'meal_id' => 0 ), $atts, 'mmm_meal_slot_nav' );
+
+		$meal_id = (int) $atts['meal_id'];
+
+		if ( $meal_id <= 0 ) {
+			$meal_id = (int) get_the_ID();
+		}
+
+		if ( $meal_id <= 0 || 'mmm_meal' !== get_post_type( $meal_id ) ) {
+			return '';
+		}
+
+		$meal = new Mixmymeals_Meal( $meal_id );
+		$slot = $meal->slot_neighbours();
+
+		if ( null === $slot ) {
+			return '';
+		}
+
+		$link = static function ( int $target, string $dir ) use ( $meal ): string {
+
+			if ( $target <= 0 ) {
+				return '';
+			}
+
+			$recipe_id = (int) ( new Mixmymeals_Meal( $target ) )->get_recipe_id();
+			$url       = $meal->slot_url( $target );
+
+			if ( $recipe_id <= 0 || '' === $url ) {
+				return '';
+			}
+
+			$label = 'prev' === $dir
+				? __( 'Previous recipe', 'mixmymeals' )
+				: __( 'Next recipe', 'mixmymeals' );
+
+			return '<a class="mmm-meal-slot-nav__link mmm-meal-slot-nav__link--' . esc_attr( $dir ) . '" href="' . esc_url( $url ) . '" rel="' . esc_attr( $dir ) . '">'
+				. '<span class="mmm-meal-slot-nav__dir">' . esc_html( $label ) . '</span> '
+				. '<span class="mmm-meal-slot-nav__title">' . esc_html( get_the_title( $recipe_id ) ) . '</span>'
+				. '</a>';
+		};
+
+		$position = sprintf(
+			/* translators: 1: place of this recipe, 2: number of recipes of the meal */
+			__( 'Recipe %1$s of %2$s', 'mixmymeals' ),
+			number_format_i18n( $slot['position'] ),
+			number_format_i18n( $slot['count'] )
+		);
+
+		return '<nav class="mmm-meal-slot-nav" aria-label="' . esc_attr__( 'Recipes of this meal', 'mixmymeals' ) . '">'
+			. $link( $slot['prev'], 'prev' )
+			. '<span class="mmm-meal-slot-nav__position">' . esc_html( $position ) . '</span>'
+			. $link( $slot['next'], 'next' )
+			. '</nav>';
 	}
 
 	/**
@@ -10216,7 +10353,7 @@ class Mixmymeals_Shortcodes {
 
 			<div class="mmm-plan-hero__actions">
 				<?php if ( $has_steps ) : ?>
-					<button type="button" class="mmm-btn mmm-btn--primary mmm-cook-mode-start"<?php echo self::tracking_attr( 'cook_mode', self::cook_mode_facts( $meal, $recipe ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?>>
+					<button type="button" class="mmm-btn mmm-btn--primary mmm-cook-mode-start"<?php echo self::cook_mode_attrs( $meal, $recipe ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?>>
 						<i class="mmm-icon fa-solid fa-fire" aria-hidden="true"></i><?php esc_html_e( 'Start cooking mode', 'mixmymeals' ); ?>
 					</button>
 				<?php endif; ?>

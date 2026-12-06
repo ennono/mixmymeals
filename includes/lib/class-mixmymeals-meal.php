@@ -840,6 +840,116 @@ class Mixmymeals_Meal {
 		}
 	}
 
+	/**
+	 * Query parameter that opens the cooking mode as soon as a meal page has
+	 * loaded — what "Continue with …" at the end of the cooking mode leads
+	 * to (frontend.js takes it off the address again).
+	 */
+	const COOK_QUERY_VAR = 'mmm_cook';
+
+	/**
+	 * The meals that share this one's place on its plan: same day, same
+	 * meal type (main dish and side for Monday's dinner), in the order the
+	 * plan page lists them — Mixmymeals_Meal_Plan::get_meals(), which the
+	 * plan page groups by day and type without reordering.
+	 *
+	 * A meal without a weekday belongs to no such place, and neither does
+	 * a meal the list does not hold (a draft): both get [].
+	 *
+	 * @return int[] Meal IDs, this one included; [] where there is no place.
+	 */
+	public function slot_meal_ids(): array {
+
+		$day     = (int) $this->get_day();
+		$plan_id = (int) $this->get_parent_plan_id();
+
+		if ( $day < 1 || $day > 7 || $plan_id <= 0 ) {
+			return array();
+		}
+
+		// The plan page files a meal without a type under "other".
+		$type = '' !== $this->get_type() ? $this->get_type() : 'other';
+		$ids  = array();
+
+		foreach ( ( new Mixmymeals_Meal_Plan( $plan_id ) )->get_meals() as $post ) {
+
+			$meal      = new self( (int) $post->ID );
+			$meal_type = '' !== $meal->get_type() ? $meal->get_type() : 'other';
+
+			if ( (int) $meal->get_day() === $day && $meal_type === $type ) {
+				$ids[] = (int) $post->ID;
+			}
+		}
+
+		return in_array( $this->post_id, $ids, true ) ? $ids : array();
+	}
+
+	/**
+	 * Where this meal stands among the meals of its place on the plan
+	 * (slot_meal_ids()): the one before and after it (0 at either end), its
+	 * position from 1 and how many there are. Null where it stands alone
+	 * or its plan is locked to the visitor — a locked plan shows nothing
+	 * of its meals, so it names none of them either.
+	 *
+	 * @return array{prev:int, next:int, position:int, count:int}|null
+	 */
+	public function slot_neighbours(): ?array {
+
+		$ids = $this->slot_meal_ids();
+
+		if ( count( $ids ) < 2 || Mixmymeals_Post_Types::is_locked( $this->post_id ) ) {
+			return null;
+		}
+
+		$index = (int) array_search( $this->post_id, $ids, true );
+
+		return array(
+			'prev'     => $ids[ $index - 1 ] ?? 0,
+			'next'     => $ids[ $index + 1 ] ?? 0,
+			'position' => $index + 1,
+			'count'    => count( $ids ),
+		);
+	}
+
+	/**
+	 * Address of another meal of this one's place, carrying what the
+	 * current page was opened with: its own servings (?mmm_servings), the
+	 * plan's difference (?mmm_persons_to_add) and the access code (added by
+	 * Mixmymeals_Meal_Plan::filter_access_link() to every link of a plan
+	 * the request's code opens).
+	 *
+	 * @param int  $meal_id Target meal.
+	 * @param bool $cook    Whether the target page opens the cooking mode.
+	 * @return string '' where the meal has no address.
+	 */
+	public function slot_url( int $meal_id, bool $cook = false ): string {
+
+		$url = (string) get_permalink( $meal_id );
+
+		if ( '' === $url ) {
+			return '';
+		}
+
+		$own = $this->requested_own_servings();
+
+		if ( null !== $own ) {
+			$url = add_query_arg( self::SERVINGS_QUERY_VAR, $own, $url );
+		}
+
+		$plan_id = (int) $this->get_parent_plan_id();
+
+		if ( $plan_id > 0 && Mixmymeals_Meal_Plan::has_servings_param() ) {
+			$plan = new Mixmymeals_Meal_Plan( $plan_id );
+			$url  = $plan->add_servings_arg( $url, $plan->requested_servings_offset() );
+		}
+
+		if ( $cook ) {
+			$url = add_query_arg( self::COOK_QUERY_VAR, '1', $url );
+		}
+
+		return $url;
+	}
+
 	/*
 	 * Returns an array to map meal type code to plaintext.
 	 */
