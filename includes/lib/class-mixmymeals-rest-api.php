@@ -6544,6 +6544,7 @@ class Mixmymeals_Rest_Api {
 
 		if ( in_array( $scope, array( 'recipes', 'all' ), true ) ) {
 			$groups += $this->audit_recipes();
+			$groups += $this->audit_legacy_author();
 		}
 		if ( in_array( $scope, array( 'ingredients', 'all' ), true ) ) {
 			$groups += $this->audit_ingredients();
@@ -7050,6 +7051,335 @@ class Mixmymeals_Rest_Api {
 		foreach ( array( 'ingredients_products_without_reference', 'products_without_package_weight', 'products_without_price', 'ingredients_package_unit_candidates', 'shopping_lines_without_price' ) as $key ) {
 			$groups[ $key ] = self::sort_by_plans( $groups[ $key ] );
 		}
+
+		return $groups + $this->audit_legacy_ingredients( $shopping );
+	}
+
+	/**
+	 * Where the plugin still reads legacy author meta (BUS-137, part A):
+	 * recipes and plans with no `mmm_author` term whose old per-post fields
+	 * get_author_data() falls back to. Read only — a measurement before the
+	 * fallback can be removed, which happens only once this is empty.
+	 *
+	 * @return array{legacy_reads_author: array<int, array<string, mixed>>}
+	 */
+	private function audit_legacy_author(): array {
+
+		$out  = array();
+		$keys = array(
+			Mixmymeals_Post_Meta::AUTHOR_NAME,
+			Mixmymeals_Post_Meta::AUTHOR_TEXT,
+			Mixmymeals_Post_Meta::AUTHOR_URL,
+			Mixmymeals_Post_Meta::AUTHOR_LINK_TEXT,
+			Mixmymeals_Post_Meta::AUTHOR_NOFOLLOW,
+			Mixmymeals_Post_Meta::AUTHOR_SOCIAL,
+			Mixmymeals_Post_Meta::AUTHOR_IMAGE,
+		);
+
+		/*
+		 * One query on the meta table: a meta_query with seven OR'ed EXISTS
+		 * clauses joins postmeta seven times and does not come back.
+		 */
+		global $wpdb;
+
+		$placeholders = implode( ', ', array_fill( 0, count( $keys ), '%s' ) );
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQLPlaceholders, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- one %s per key built above; read-only audit.
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT DISTINCT pm.post_id FROM {$wpdb->postmeta} pm
+				INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+				WHERE pm.meta_key IN ( {$placeholders} )
+				AND p.post_type IN ( 'mmm_recipe', 'mmm_meal_plan' )
+				AND p.post_status NOT IN ( 'trash', 'auto-draft' )
+				ORDER BY p.post_title ASC",
+				$keys
+			)
+		);
+		// phpcs:enable
+
+		foreach ( $ids as $post_id ) {
+
+			$post_id = (int) $post_id;
+
+			if ( ! empty( Mixmymeals_Author::get_post_data( $post_id ) ) ) {
+				continue;
+			}
+
+			$value = array();
+			foreach ( $keys as $key ) {
+				$raw = get_post_meta( $post_id, $key, true );
+				if ( '' !== $raw && array() !== $raw && null !== $raw ) {
+					$value[ $key ] = $raw;
+				}
+			}
+
+			if ( ! $value ) {
+				continue;
+			}
+
+			$out[] = $this->audit_entry( $post_id ) + array(
+				'type'  => (string) get_post_type( $post_id ),
+				'value' => $value,
+			);
+		}
+
+		return array( 'legacy_reads_author' => $out );
+	}
+
+	/**
+	 * Legacy reads and legacy zeros on the ingredient side (BUS-137). All
+	 * read only.
+	 *
+	 * - `legacy_reads_diet`: ingredients and products without `mmm_diet`
+	 *   terms whose old single-value meta Mixmymeals_Diet::for_post() reads.
+	 *   These are listed, never migrated automatically: whether "no
+	 *   classification" is intended is the site owner's call.
+	 * - `legacy_reads_indivisible`: units with no divisor of their own whose
+	 *   `_mmm_is_indivisible` get_divisor() still reads.
+	 * - `nutrition_legacy_zeros`: ingredients and products with a stored 0
+	 *   in a nutrition field and no review mark
+	 *   (Mixmymeals_Ingredient::META_ZEROS_REVIEWED). Before 3.52.0 a blank
+	 *   field was saved as 0, and nothing can tell the two apart
+	 *   automatically, so each entry carries the zero fields, reasons for
+	 *   suspicion and `plans` (published plans it reaches); sorted by the
+	 *   number of reasons, then by reach.
+	 *
+	 * @param array $shopping plan_shopping_usage().
+	 * @return array<string, array<int, array<string, mixed>>>
+	 */
+	private function audit_legacy_ingredients( array $shopping ): array {
+
+		$groups = array(
+			'legacy_reads_diet'        => array(),
+			'legacy_reads_indivisible' => array(),
+			'nutrition_legacy_zeros'   => array(),
+		);
+
+		// --- Diet ------------------------------------------------------
+
+		foreach ( array(
+			'mmm_ingredient' => Mixmymeals_Diet::LEGACY_META_INGREDIENT,
+			'mmm_product'    => Mixmymeals_Diet::LEGACY_META_PRODUCT,
+		) as $post_type => $meta_key ) {
+
+			$ids = get_posts(
+				array(
+					'post_type'      => $post_type,
+					'post_status'    => 'any',
+					'posts_per_page' => -1,
+					'orderby'        => 'title',
+					'order'          => 'ASC',
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+					'meta_query'     => array(
+						array(
+							'key'     => $meta_key,
+							'value'   => '',
+							'compare' => '!=',
+						),
+					),
+				)
+			);
+
+			foreach ( $ids as $post_id ) {
+
+				$post_id = (int) $post_id;
+				$terms   = get_the_terms( $post_id, Mixmymeals_Diet::TAXONOMY );
+
+				if ( $terms && ! is_wp_error( $terms ) ) {
+					continue;
+				}
+
+				$groups['legacy_reads_diet'][] = $this->audit_entry( $post_id ) + array(
+					'type'  => 'mmm_product' === $post_type ? 'product' : 'ingredient',
+					'value' => (string) get_post_meta( $post_id, $meta_key, true ),
+				);
+			}
+		}
+
+		// --- Units -----------------------------------------------------
+
+		$unit_ids = get_posts(
+			array(
+				'post_type'      => 'mmm_ingr_unit',
+				'post_status'    => 'any',
+				'posts_per_page' => -1,
+				'orderby'        => 'title',
+				'order'          => 'ASC',
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				'meta_query'     => array(
+					array(
+						'key'     => Mixmymeals_Ingredient_Amount::META_LEGACY_INDIVISIBLE,
+						'compare' => 'EXISTS',
+					),
+				),
+			)
+		);
+
+		foreach ( $unit_ids as $unit_id ) {
+
+			$unit_id = (int) $unit_id;
+
+			// Read only where it decides something: no divisor of its own, and
+			// a truthy old flag (get_divisor() ignores a falsy one).
+			if ( (int) get_post_meta( $unit_id, Mixmymeals_Ingredient_Amount::META_DIVISOR, true ) >= 1
+				|| ! get_post_meta( $unit_id, Mixmymeals_Ingredient_Amount::META_LEGACY_INDIVISIBLE, true ) ) {
+				continue;
+			}
+
+			$groups['legacy_reads_indivisible'][] = $this->audit_entry( $unit_id ) + array(
+				'type'          => 'unit',
+				'ingredient_id' => (int) wp_get_post_parent_id( $unit_id ),
+				'value'         => get_post_meta( $unit_id, Mixmymeals_Ingredient_Amount::META_LEGACY_INDIVISIBLE, true ),
+			);
+		}
+
+		// --- Zeros -----------------------------------------------------
+
+		$ingredient_ids = array_map(
+			'intval',
+			get_posts(
+				array(
+					'post_type'      => 'mmm_ingredient',
+					'post_status'    => array( 'publish', 'draft', 'pending', 'private' ),
+					'posts_per_page' => -1,
+					'orderby'        => 'title',
+					'order'          => 'ASC',
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+				)
+			)
+		);
+		update_meta_cache( 'post', $ingredient_ids );
+		update_object_term_cache( $ingredient_ids, 'mmm_ingredient' );
+
+		$keys       = Mixmymeals_Ingredient::NUTRITION_FIGURE_KEYS;
+		$own        = array();
+		$categories = array();
+
+		foreach ( $ingredient_ids as $ingredient_id ) {
+			$own[ $ingredient_id ] = ( new Mixmymeals_Ingredient( $ingredient_id ) )->get_nutrition_with_product( 0 );
+			$terms                 = get_the_terms( $ingredient_id, 'mmm_ingredient_category' );
+
+			$categories[ $ingredient_id ] = ( $terms && ! is_wp_error( $terms ) ) ? array_map( 'intval', wp_list_pluck( $terms, 'term_id' ) ) : array();
+		}
+
+		/*
+		 * Per category and figure: how many ingredients state it, and how
+		 * many of those state 0. A 0 where the rest of its category never has
+		 * one (lentils among pulses without fibre) is the strongest hint of
+		 * a pre-3.52.0 blank.
+		 */
+		$stats = array();
+		foreach ( $own as $ingredient_id => $figures ) {
+			foreach ( $categories[ $ingredient_id ] as $term_id ) {
+				foreach ( $keys as $key ) {
+					if ( null === ( $figures[ $key ] ?? null ) ) {
+						continue;
+					}
+					$stats[ $term_id ][ $key ]['stated'] = ( $stats[ $term_id ][ $key ]['stated'] ?? 0 ) + 1;
+					if ( 0.0 === (float) $figures[ $key ] ) {
+						$stats[ $term_id ][ $key ]['zero'] = ( $stats[ $term_id ][ $key ]['zero'] ?? 0 ) + 1;
+					}
+				}
+			}
+		}
+
+		$check = function ( array $figures, array $term_ids, bool $counted ) use ( $keys, $stats ): array {
+
+			$zeros = array();
+			foreach ( $keys as $key ) {
+				if ( null !== ( $figures[ $key ] ?? null ) && 0.0 === (float) $figures[ $key ] ) {
+					$zeros[] = $key;
+				}
+			}
+
+			if ( ! $zeros ) {
+				return array( array(), array() );
+			}
+
+			$reasons = array();
+			$nonzero = array_diff( $keys, $zeros );
+
+			if ( (float) ( $figures['calories_100'] ?? 0 ) > 0 && array( 'calories_100' ) === array_values( $nonzero ) ) {
+				$reasons[] = 'all_zero_but_energy';
+			}
+
+			foreach ( $zeros as $key ) {
+				foreach ( $term_ids as $term_id ) {
+					$stated = (int) ( $stats[ $term_id ][ $key ]['stated'] ?? 0 );
+					$zero   = (int) ( $stats[ $term_id ][ $key ]['zero'] ?? 0 );
+
+					// Others in the category, the post itself taken out when
+					// it was counted there.
+					$others_stated = $stated - ( $counted ? 1 : 0 );
+					$others_zero   = $zero - ( $counted ? 1 : 0 );
+
+					if ( $others_stated >= 2 && 0 === $others_zero ) {
+						$reasons[] = 'category_never_zero:' . $key;
+						break;
+					}
+				}
+			}
+
+			if ( Mixmymeals_Ingredient::saturates_zero_is_gap( $figures ) ) {
+				$reasons[] = 'saturates_gap';
+			}
+
+			return array( $zeros, $reasons );
+		};
+
+		$zeros_group = array();
+
+		foreach ( $ingredient_ids as $ingredient_id ) {
+
+			if ( empty( get_post_meta( $ingredient_id, Mixmymeals_Ingredient::META_ZEROS_REVIEWED, true ) ) ) {
+
+				list( $zeros, $reasons ) = $check( $own[ $ingredient_id ], $categories[ $ingredient_id ], true );
+
+				if ( $zeros ) {
+					$zeros_group[] = $this->audit_entry( $ingredient_id ) + array(
+						'type'    => 'ingredient',
+						'zeros'   => $zeros,
+						'reasons' => $reasons,
+						'plans'   => count( $shopping['ingredients'][ $ingredient_id ] ?? array() ),
+					);
+				}
+			}
+
+			foreach ( Mixmymeals_Product::for_ingredient( $ingredient_id ) as $product ) {
+
+				if ( ! empty( get_post_meta( $product->get_id(), Mixmymeals_Ingredient::META_ZEROS_REVIEWED, true ) ) ) {
+					continue;
+				}
+
+				list( $zeros, $reasons ) = $check( $product->get_nutrition(), $categories[ $ingredient_id ], false );
+
+				if ( $zeros ) {
+					$zeros_group[] = array(
+						'id'            => $product->get_id(),
+						'title'         => $product->label(),
+						'type'          => 'product',
+						'ingredient_id' => $ingredient_id,
+						'zeros'         => $zeros,
+						'reasons'       => $reasons,
+						'plans'         => count( $shopping['products'][ $product->get_id() ] ?? array() ),
+					);
+				}
+			}
+		}
+
+		usort(
+			$zeros_group,
+			static fn( array $a, array $b ): int => array( count( $b['reasons'] ), $b['plans'], $a['title'] )
+				<=> array( count( $a['reasons'] ), $a['plans'], $b['title'] )
+		);
+
+		$groups['nutrition_legacy_zeros'] = $zeros_group;
 
 		return $groups;
 	}

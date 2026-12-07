@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.32.0
+Stable tag: 4.33.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,15 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.33.0 =
+
+Added:
+* /audit measures where old data is still read (BUS-137, release 1 of the
+  clean-up; read only, nothing changes on the site): `legacy_reads_diet`,
+  `legacy_reads_indivisible`, `legacy_reads_author`, and
+  `nutrition_legacy_zeros` — stored zeros in nutrition fields that may be
+  blanks from before 3.52.0, with reasons for suspicion and reach.
 
 = 4.32.0 =
 

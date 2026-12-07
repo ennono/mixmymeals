@@ -43,7 +43,7 @@ wp --exec="define('DB_HOST','localhost:<socket>');" \
    eval-file wp-content/plugins/mixmymeals/tools/diet-test.php
 ```
 
-Test posts are titled `T …` or `R<n>` and carry the brand `ZZ`, so a run cut short leaves something recognisable to clean up. One script per subject — `diet`, `meal-diet`, `excluded-products`, `reference-product`, `product-usage`, `bulk-update`, `cooking-factor`, `nutrition-coverage`, `traffic-light`, `reference-intake`, `prep-steps`, `ingredient-units`, `meal-text`, `ingredient-list`, `password`, `premium`, `plan-meals`, `plan-number`, `plan-servings`, `plan-eaters`, `plan-subscribe`, `planner-shopping`, `planner-templates`, `planner-tools`, `cart-share`, `recipe-ranking`, `ingredient-ranking`, `equipment`, `privacy-policy`, `admin-structure`, `author-image`, `access-key`, `subscription-message`, `mail-campaign`, `disclosure`, `amount-format`, `plan-cost`, `shopping-packages`, `eaten-share`, `unlisted`, `nutrition-calculator`, `nutrition-filter`, `meal-slot`. Run the one for the subject you touched.
+Test posts are titled `T …` or `R<n>` and carry the brand `ZZ`, so a run cut short leaves something recognisable to clean up. One script per subject — `diet`, `meal-diet`, `excluded-products`, `reference-product`, `product-usage`, `bulk-update`, `cooking-factor`, `nutrition-coverage`, `traffic-light`, `reference-intake`, `prep-steps`, `ingredient-units`, `meal-text`, `ingredient-list`, `password`, `premium`, `plan-meals`, `plan-number`, `plan-servings`, `plan-eaters`, `plan-subscribe`, `planner-shopping`, `planner-templates`, `planner-tools`, `cart-share`, `recipe-ranking`, `ingredient-ranking`, `equipment`, `privacy-policy`, `admin-structure`, `author-image`, `access-key`, `subscription-message`, `mail-campaign`, `disclosure`, `amount-format`, `plan-cost`, `shopping-packages`, `eaten-share`, `unlisted`, `nutrition-calculator`, `nutrition-filter`, `meal-slot`, `legacy`. Run the one for the subject you touched.
 
 Conventions the scripts rely on:
 - Save callbacks are tested by a **round trip through the callback**, not through the setter behind it (see *Recipes*).
@@ -583,6 +583,15 @@ The plugin loads no tracker; consent is Matomo's. Both features live on the Mato
 - A site owner who copied the HTML instead of using the shortcode does not get changes — the tab says so.
 
 IPs (and the e-mail in the mailer's rate limit) are hashed with `wp_hash()`, never `md5()` (unsalted md5 of IPv4 is reversible). Option `mixmymeals_disable_wp_emoji` (`OPT_DISABLE_EMOJI`, `maybe_disable_emoji()`) unhooks WordPress's emoji script and `wp_staticize_emoji_for_email()` — the site's only third-party request — on `init` (front) and `admin_init` (admin).
+
+### Legacy reads and legacy zeros (BUS-137)
+
+Being taken down in steps on live, each its own release: **measure → finish migrations → remove a fallback once its group is 0 → export, then delete old meta**. Release 1 (4.33.0) only measures, read only, in `/audit`:
+- `legacy_reads_diet` (scope `ingredients`): ingredients/products without `mmm_diet` terms whose `_mmm_diet_type` / `_mmm_product_diet_type` `Mixmymeals_Diet::for_post()` still reads (`type`, `value`). **Never migrated automatically** — whether "no classification" is meant is the site owner's call.
+- `legacy_reads_indivisible` (scope `ingredients`): units without `_mmm_unit_divisor` and a truthy `_mmm_is_indivisible` (`get_divisor()`'s fallback; `migrate_indivisible()` runs only on `admin_init`).
+- `legacy_reads_author` (scope `recipes`): recipes/plans without an `mmm_author` term but with old `_mmm_author_*` post meta (`get_author_data()`'s fallback). Read with one `IN` query — a meta_query of seven OR'ed `EXISTS` joins postmeta seven times and never returns.
+- `nutrition_legacy_zeros` (scope `ingredients`): ingredients and products with a stored 0 in a nutrition field and no review mark `Mixmymeals_Ingredient::META_ZEROS_REVIEWED` (`_mmm_nutrition_zeros_reviewed`, `{time, user}`; nothing writes it yet). Entries: `zeros`, `reasons` (`all_zero_but_energy`, `category_never_zero:<key>` — at least two others in a category state the figure and none as 0 —, `saturates_gap`), `plans`; sorted by number of reasons, then reach.
+State of the fallbacks: all three still in place.
 
 ### Cleanup
 

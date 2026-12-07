@@ -586,6 +586,16 @@ class Mixmymeals_Ingredient {
 	 *
 	 * @var string[]
 	 */
+	/**
+	 * Review mark for stored zeros (BUS-137), on an ingredient or a product:
+	 * `{time, user}` once somebody confirmed that its zeros are real. Before
+	 * 3.52.0 a blank field was saved as 0, so an unreviewed 0 may be a blank.
+	 * Read by /audit's `nutrition_legacy_zeros`; nothing writes it yet.
+	 *
+	 * @var string
+	 */
+	const META_ZEROS_REVIEWED = '_mmm_nutrition_zeros_reviewed';
+
 	const NUTRITION_FIGURE_KEYS = array( 'calories_100', 'fat', 'saturates', 'carbs', 'sugar', 'fiber', 'protein', 'salt' );
 
 	/**
