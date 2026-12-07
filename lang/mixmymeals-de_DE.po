@@ -9018,3 +9018,38 @@ msgstr "Sortieren"
 
 msgid "Default"
 msgstr "Standard"
+
+#. translators: %s: title of the next recipe of the same meal
+msgid "Continue with %s"
+msgstr "Weiter mit %s"
+
+msgid "Cooking mode: next recipe"
+msgstr "Kochmodus: nächstes Rezept"
+
+msgid "Sent when somebody follows \"Continue with …\" at the end of the cooking mode to the next recipe of the same meal (same day and meal type). {recipe} is the next recipe, {position} its place among the recipes of that meal, {count} how many there are."
+msgstr "Wird gesendet, wenn jemand am Ende des Kochmodus „Weiter mit …“ zum nächsten Rezept derselben Mahlzeit (gleicher Tag und Mahlzeittyp) folgt. {recipe} ist das nächste Rezept, {position} seine Stelle unter den Rezepten dieser Mahlzeit, {count} ihre Anzahl."
+
+msgid "Next recipe"
+msgstr "Nächstes Rezept"
+
+msgid "Place of the next recipe"
+msgstr "Stelle des nächsten Rezepts"
+
+msgid "Recipes of the meal"
+msgstr "Rezepte der Mahlzeit"
+
+msgid "Previous recipe"
+msgstr "Vorheriges Rezept"
+
+#. translators: 1: place of this recipe, 2: number of recipes of the meal
+msgid "Recipe %1$s of %2$s"
+msgstr "Rezept %1$s von %2$s"
+
+msgid "Recipes of this meal"
+msgstr "Rezepte dieser Mahlzeit"
+
+msgid "moving on in the cooking mode to the next recipe of the same meal, with that recipe, its place in the meal and the number of the meal and its plan"
+msgstr "das Weiterblättern im Kochmodus zum nächsten Rezept derselben Mahlzeit, mit diesem Rezept, seiner Stelle in der Mahlzeit und der Nummer der Mahlzeit und ihres Plans"
+
+msgid "moving on in the cooking mode to the next recipe of the same meal, with that recipe and its place in the meal"
+msgstr "das Weiterblättern im Kochmodus zum nächsten Rezept derselben Mahlzeit, mit diesem Rezept und seiner Stelle in der Mahlzeit"

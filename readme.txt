@@ -130,6 +130,15 @@ Added:
   with a diet chosen, the figures are those of the dish cooked for it.
   Such pages are noindex.
 
+= 4.29.0 =
+
+Added:
+* Paging between the recipes of one meal (the meals of a plan on the same
+  day with the same meal type): `[mmm_meal_slot_nav]` on the meal page, and
+  "Continue with …" at the end of the cooking mode, which opens the next
+  meal's page with the cooking mode already open. Links keep the page's
+  servings and access code. New Matomo event "Cooking mode: next recipe".
+
 = 4.28.2 =
 
 Fixed:
