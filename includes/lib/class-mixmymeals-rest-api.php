@@ -7066,6 +7066,8 @@ class Mixmymeals_Rest_Api {
 			'plans_with_placeholder_recipes' => array(),
 		);
 
+		$groups += $this->audit_meal_fallbacks();
+
 		$plan_ids = get_posts(
 			array(
 				'post_type'      => 'mmm_meal_plan',
@@ -7122,6 +7124,93 @@ class Mixmymeals_Rest_Api {
 				);
 				$groups['plans_with_placeholder_recipes'][] = $entry;
 			}
+		}
+
+		return $groups;
+	}
+
+	/**
+	 * Meals that silently show something other than was planned (BUS-138):
+	 * a stored diet choice the recipe no longer offers
+	 * (`meals_diet_fallback`, Mixmymeals_Meal::diet_fallback()) and a recipe
+	 * that is gone, in the trash or unpublished (`meals_recipe_missing`,
+	 * Mixmymeals_Meal::recipe_status()). Read only; which recipe or diet a
+	 * meal gets instead is the site owner's call.
+	 *
+	 * Meals of published plans first, since those are what visitors see.
+	 * One query for the meals, their meta and the posts they point at; the
+	 * recipes' diet choices are memoised per recipe.
+	 *
+	 * @return array<string, array<int, array<string, mixed>>>
+	 */
+	private function audit_meal_fallbacks(): array {
+
+		$groups = array(
+			'meals_diet_fallback'  => array(),
+			'meals_recipe_missing' => array(),
+		);
+
+		$meal_ids = get_posts(
+			array(
+				'post_type'      => 'mmm_meal',
+				'post_status'    => 'any',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+			)
+		);
+
+		if ( ! $meal_ids ) {
+			return $groups;
+		}
+
+		_prime_post_caches( $meal_ids, false, true );
+
+		$related = array();
+		foreach ( $meal_ids as $meal_id ) {
+			$related[] = (int) get_post_meta( (int) $meal_id, 'recipe_id', true );
+			$related[] = (int) wp_get_post_parent_id( (int) $meal_id );
+		}
+		$related = array_values( array_filter( array_unique( $related ) ) );
+
+		if ( $related ) {
+			_prime_post_caches( $related, false, true );
+		}
+
+		foreach ( $meal_ids as $meal_id ) {
+
+			$meal_id = (int) $meal_id;
+			$meal    = new Mixmymeals_Meal( $meal_id );
+			$status  = $meal->recipe_status();
+			$plan_id = (int) wp_get_post_parent_id( $meal_id );
+			$entry   = array(
+				'meal_id'       => $meal_id,
+				'plan_id'       => $plan_id,
+				'plan_title'    => $plan_id ? get_the_title( $plan_id ) : '',
+				'plan_status'   => $plan_id ? (string) get_post_status( $plan_id ) : '',
+				'recipe_id'     => $meal->get_recipe_id(),
+				'recipe_status' => '' === $status ? 'publish' : $status,
+			);
+
+			if ( '' !== $status ) {
+				$groups['meals_recipe_missing'][] = $entry;
+				continue;
+			}
+
+			$fallback = $meal->diet_fallback();
+
+			if ( $fallback ) {
+				$groups['meals_diet_fallback'][] = $entry + $fallback;
+			}
+		}
+
+		foreach ( $groups as $key => $entries ) {
+			usort(
+				$entries,
+				static fn( array $a, array $b ): int => array( 'publish' !== $a['plan_status'], $a['plan_title'], $a['meal_id'] )
+					<=> array( 'publish' !== $b['plan_status'], $b['plan_title'], $b['meal_id'] )
+			);
+			$groups[ $key ] = $entries;
 		}
 
 		return $groups;

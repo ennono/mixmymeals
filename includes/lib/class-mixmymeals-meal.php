@@ -167,6 +167,64 @@ class Mixmymeals_Meal {
 	}
 
 	/**
+	 * A diet choice that no longer holds (BUS-138).
+	 *
+	 * Mixmymeals_Meal::get_diet() quietly falls back to the recipe's first choice when the
+	 * stored one is not among the recipe's choices any more — an ingredient
+	 * lost its vegan packet, a product was excluded, the diet tree changed —
+	 * and a meal planned as vegan then shops the recipe as written. This says
+	 * so; it changes nothing. A meal whose recipe is gone is not reported
+	 * here but by recipe_status().
+	 *
+	 * @return array{stored:string, applied:string}|null Null while the stored
+	 *         choice holds or none is stored. `applied` is get_diet(), '' when
+	 *         the recipe offers no choice at all any more.
+	 */
+	public function diet_fallback(): ?array {
+
+		$raw = (string) get_post_meta( $this->post_id, self::META_DIET, true );
+
+		if ( '' === $raw || '' !== $this->recipe_status() ) {
+			return null;
+		}
+
+		$stored  = Mixmymeals_Diet::NONE === $raw ? $raw : Mixmymeals_Diet::resolve( $raw );
+		$choices = ( new Mixmymeals_Recipe( $this->get_recipe_id() ) )->get_diet_choices();
+
+		if ( '' !== $stored && in_array( $stored, $choices, true ) ) {
+			return null;
+		}
+
+		return array(
+			'stored'  => '' === $stored ? $raw : $stored,
+			'applied' => $this->get_diet(),
+		);
+	}
+
+	/**
+	 * Whether the meal's recipe can be shown (BUS-138).
+	 *
+	 * Cleanup deletes meals whose plan is gone, but nothing reports a meal
+	 * whose recipe is: resolve_credit_source() then answers 0 and the meal
+	 * stands on its plan without a dish.
+	 *
+	 * @return string '' for a published recipe; else `missing` (no recipe set,
+	 *                deleted, or not a recipe), `trash`, or the recipe's post
+	 *                status (`draft`, `pending`, `private`, `future`).
+	 */
+	public function recipe_status(): string {
+
+		$recipe_id = $this->get_recipe_id();
+		$post      = $recipe_id > 0 ? get_post( $recipe_id ) : null;
+
+		if ( ! $post || 'mmm_recipe' !== $post->post_type ) {
+			return 'missing';
+		}
+
+		return 'publish' === $post->post_status ? '' : (string) $post->post_status;
+	}
+
+	/**
 	 * Settles the diet. Checked against the meal's recipe, so set the recipe
 	 * first.
 	 *

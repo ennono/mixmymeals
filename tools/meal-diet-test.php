@@ -474,6 +474,103 @@ mmm_md_assert( $jgroup && $expect === $ids, 'der Produktvergleich bleibt und zei
 $anchor = $jgroup ? array_values( array_filter( $jgroup['products'], static fn( $r ) => $r['is_anchor'] ) ) : array();
 mmm_md_assert( $anchor && $vanil === (int) $anchor[0]['id'], 'verankert auf dem Paket, mit dem gerechnet wird' );
 
+echo "\n-- 8. Stille Rückfälle sichtbar (BUS-138)\n";
+
+$bohne  = mmm_md_ingredient( 'ZZ Bohnenhack', 200, '' );
+$bohnev = mmm_md_product( $bohne, 'ZZ Bohnenhack vegan', 150, $VEGAN );
+$fb_rid = mmm_md_post( 'mmm_recipe', 'ZZ Bohnenpfanne' );
+$fb_rec = new Mixmymeals_Recipe( $fb_rid );
+$fb_rec->set_servings( 2 );
+$fb_rec->set_steps( array( array( 'title' => 'x', 'ingredients' => array( array( 'id' => $bohne, 'amount' => 300 ) ) ) ) );
+$fb_plan = mmm_md_post( 'mmm_meal_plan', 'ZZ Rückfallplan' );
+$fb_meal = Mixmymeals_Meal::create( 'ZZ Bohnen Mi', $fb_plan );
+$GLOBALS['MMM_MD_TRASH'][] = $fb_meal->get_id();
+$fb_meal->set_recipe_id( $fb_rid );
+$fb_meal->set_day( 3 );
+$fb_meal->set_type( 'dinner' );
+
+/**
+ * Die beiden neuen /audit-Gruppen, nach Mahlzeit.
+ *
+ * @return array{diet: array<int,array>, recipe: array<int,array>, counts: array}
+ */
+function mmm_md_audit(): array {
+	$request = new WP_REST_Request( 'GET', '/mixmymeals/v1/audit' );
+	$request->set_param( 'scope', 'plans' );
+	$data = rest_get_server()->dispatch( $request )->get_data();
+	return array(
+		'diet'   => array_column( $data['groups']['meals_diet_fallback'] ?? array(), null, 'meal_id' ),
+		'recipe' => array_column( $data['groups']['meals_recipe_missing'] ?? array(), null, 'meal_id' ),
+		'counts' => $data['counts'] ?? array(),
+		'groups' => array_keys( $data['groups'] ?? array() ),
+	);
+}
+
+mmm_md_assert( $fb_meal->set_diet( $VEGAN ) && null === $fb_meal->diet_fallback(), 'als vegan geplant: kein Rückfall' );
+$audit = mmm_md_audit();
+mmm_md_assert( in_array( 'meals_diet_fallback', $audit['groups'], true ) && in_array( 'meals_recipe_missing', $audit['groups'], true ) && array_key_exists( 'meals_diet_fallback', $audit['counts'] ), 'beide Gruppen sind da, mit Anzahl' );
+mmm_md_assert( in_array( 'plans_days_below_500_kcal', $audit['groups'], true ) && in_array( 'plans_with_placeholder_recipes', $audit['groups'], true ), 'die bisherigen Gruppen bleiben' );
+mmm_md_assert( ! isset( $audit['diet'][ $fb_meal->get_id() ] ) && ! isset( $audit['recipe'][ $fb_meal->get_id() ] ), 'die Mahlzeit steht in keiner' );
+
+// Das vegane Paket ist nur noch vegetarisch: vegan steht nicht mehr zur Wahl.
+Mixmymeals_Diet::set_for_post( $bohnev, array( $VEGGI ) );
+$fb_rec->set_steps( $fb_rec->get_steps() );
+$fb_meal = new Mixmymeals_Meal( $fb_meal->get_id() );
+mmm_md_assert( array( Mixmymeals_Diet::NONE, $VEGGI ) === ( new Mixmymeals_Recipe( $fb_rid ) )->get_diet_choices(), 'zur Wahl stehen nur noch Original und vegetarisch' );
+$fb = $fb_meal->diet_fallback();
+mmm_md_assert( null !== $fb && $VEGAN === $fb['stored'] && Mixmymeals_Diet::NONE === $fb['applied'], 'diet_fallback(): gespeichert vegan, gilt jetzt das Originalrezept' );
+$audit = mmm_md_audit();
+$entry = $audit['diet'][ $fb_meal->get_id() ] ?? array();
+mmm_md_assert( $VEGAN === ( $entry['stored'] ?? '' ) && Mixmymeals_Diet::NONE === ( $entry['applied'] ?? '' ) && $fb_plan === ( $entry['plan_id'] ?? 0 ) && $fb_rid === ( $entry['recipe_id'] ?? 0 ) && 'publish' === ( $entry['plan_status'] ?? '' ) && 'publish' === ( $entry['recipe_status'] ?? '' ), '/audit meals_diet_fallback mit stored, applied, Plan und Rezept' );
+
+ob_start();
+( new Mixmymeals_Post_Meta() )->render_meal_plan_overview_meta_box( get_post( $fb_plan ) );
+$box = (string) ob_get_clean();
+mmm_md_assert( 1 === substr_count( $box, 'mmm-plan-meals__fallback' ) && false !== strpos( $box, Mixmymeals_Diet::choice_label( $VEGAN ) ), 'der Mahlzeiten-Kasten nennt den Rückfall' );
+
+// Den Plan speichern, ohne die Auswahl anzufassen: die Planung bleibt.
+$_POST = array(
+	'mmm_plan_meals_nonce' => wp_create_nonce( 'mmm_plan_meals_meta_box' ),
+	'mmm_plan_meals'       => array(
+		$fb_meal->get_id() => array(
+			'diet'       => Mixmymeals_Diet::NONE,
+			'diet_shown' => Mixmymeals_Diet::NONE,
+			'day'        => 3,
+		),
+	),
+);
+( new Mixmymeals_Post_Meta() )->save_plan_meals( $fb_plan );
+$_POST = array();
+mmm_md_assert( $VEGAN === get_post_meta( $fb_meal->get_id(), Mixmymeals_Meal::META_DIET, true ), 'Speichern ohne Änderung lässt die gespeicherte Wahl stehen' );
+
+// Kein veganes und kein vegetarisches Paket mehr: gar keine Wahl.
+Mixmymeals_Diet::set_for_post( $bohnev, array() );
+$fb_rec->set_steps( $fb_rec->get_steps() );
+$fb = ( new Mixmymeals_Meal( $fb_meal->get_id() ) )->diet_fallback();
+mmm_md_assert( null !== $fb && $VEGAN === $fb['stored'] && '' === $fb['applied'], 'ohne Wahl: gespeichert vegan, gilt jetzt nichts Festgelegtes' );
+
+// Fall 2: Rezept als Entwurf, im Papierkorb, gelöscht.
+wp_update_post( array( 'ID' => $fb_rid, 'post_status' => 'draft' ) );
+clean_post_cache( $fb_rid );
+$audit = mmm_md_audit();
+mmm_md_assert( 'draft' === ( $audit['recipe'][ $fb_meal->get_id() ]['recipe_status'] ?? '' ) && ! isset( $audit['diet'][ $fb_meal->get_id() ] ), 'Rezept als Entwurf: meals_recipe_missing mit draft, nicht doppelt' );
+wp_trash_post( $fb_rid );
+$audit = mmm_md_audit();
+mmm_md_assert( 'trash' === ( $audit['recipe'][ $fb_meal->get_id() ]['recipe_status'] ?? '' ), 'Rezept im Papierkorb: trash' );
+ob_start();
+( new Mixmymeals_Post_Meta() )->render_meal_plan_overview_meta_box( get_post( $fb_plan ) );
+$box = (string) ob_get_clean();
+mmm_md_assert( 1 === substr_count( $box, 'mmm-plan-meals__fallback' ), 'der Kasten nennt das fehlende Rezept' );
+wp_delete_post( $fb_rid, true );
+$audit = mmm_md_audit();
+mmm_md_assert( 'missing' === ( $audit['recipe'][ $fb_meal->get_id() ]['recipe_status'] ?? '' ), 'Rezept gelöscht: missing' );
+$fb_draft = Mixmymeals_Meal::create( 'ZZ Entwurfsplan-Mahlzeit', mmm_md_post( 'mmm_meal_plan', 'ZZ AAA Entwurfsplan' ) );
+$GLOBALS['MMM_MD_TRASH'][] = $fb_draft->get_id();
+wp_update_post( array( 'ID' => wp_get_post_parent_id( $fb_draft->get_id() ), 'post_status' => 'draft' ) );
+$audit = mmm_md_audit();
+$order = array_keys( $audit['recipe'] );
+mmm_md_assert( array_search( $fb_meal->get_id(), $order, true ) < array_search( $fb_draft->get_id(), $order, true ), 'veröffentlichte Pläne zuerst' );
+
 echo "\n=== Aufräumen ===\n";
 
 foreach ( array_reverse( $GLOBALS['MMM_MD_TRASH'] ) as $trash_id ) {

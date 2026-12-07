@@ -1295,7 +1295,15 @@ class Mixmymeals_Post_Meta {
 			esc_attr( $field . '[servings_shown]' )
 		);
 
-		$out .= '<td>' . self::meal_diet_select( $field . '[diet]', new Mixmymeals_Recipe( $meal_obj->get_recipe_id() ), $meal_obj->get_diet() ) . '</td>';
+		/*
+		 * `diet_shown` is what the select was printed with, so a save that
+		 * posts it unchanged leaves a stored choice that no longer holds
+		 * where it is (BUS-138): the hint below reports it, and only the
+		 * site owner decides what the meal is cooked as instead.
+		 */
+		$out .= '<td>' . self::meal_diet_select( $field . '[diet]', new Mixmymeals_Recipe( $meal_obj->get_recipe_id() ), $meal_obj->get_diet() )
+			. '<input type="hidden" name="' . esc_attr( $field . '[diet_shown]' ) . '" value="' . esc_attr( $meal_obj->get_diet() ) . '">'
+			. self::meal_fallback_note( $meal_obj ) . '</td>';
 
 		if ( $plan->has_eaters() ) {
 			$out .= '<td>' . self::meal_eaters_checkboxes( $field, $plan, $meal_obj->get_eaters(), $meal_obj->get_eater_portions_raw() ) . '</td>';
@@ -1341,6 +1349,44 @@ class Mixmymeals_Post_Meta {
 		);
 
 		return $out . '</tr>';
+	}
+
+	/**
+	 * What a meal silently shows other than planned (BUS-138), as a note in
+	 * its row of the Meals box: a diet choice that no longer holds, or a
+	 * recipe that is gone or unpublished. Text only; it posts nothing.
+	 *
+	 * @param Mixmymeals_Meal $meal The meal.
+	 * @return string Markup, '' when nothing is amiss.
+	 */
+	private static function meal_fallback_note( Mixmymeals_Meal $meal ): string {
+
+		$status = $meal->recipe_status();
+		$text   = match ( $status ) {
+			''        => '',
+			'missing' => __( 'Recipe deleted', 'mixmymeals' ),
+			'trash'   => __( 'Recipe in the trash', 'mixmymeals' ),
+			default   => sprintf(
+				/* translators: %s: post status, e.g. "Draft". */
+				__( 'Recipe not published (%s)', 'mixmymeals' ),
+				(string) ( get_post_status_object( $status )->label ?? $status )
+			),
+		};
+
+		$fallback = '' === $text ? $meal->diet_fallback() : null;
+
+		if ( $fallback ) {
+			$text = sprintf(
+				/* translators: 1: diet the meal was planned as, 2: what applies now. */
+				__( 'Planned: %1$s, applies now: %2$s', 'mixmymeals' ),
+				Mixmymeals_Diet::choice_label( $fallback['stored'] ),
+				'' === $fallback['applied']
+					? __( 'recipe as written', 'mixmymeals' )
+					: Mixmymeals_Diet::choice_label( $fallback['applied'] )
+			);
+		}
+
+		return '' === $text ? '' : '<br><span class="description mmm-plan-meals__fallback">' . esc_html( $text ) . '</span>';
 	}
 
 	/**
@@ -2228,6 +2274,8 @@ class Mixmymeals_Post_Meta {
 		 * without a recipe is a meal nothing can render, and the way to get rid
 		 * of one is the delete box in the same row.
 		 */
+		$recipe_before = $meal->get_recipe_id();
+
 		if ( ! empty( $row['recipe_id'] ) ) {
 
 			$recipe = get_post( absint( $row['recipe_id'] ) );
@@ -2274,10 +2322,20 @@ class Mixmymeals_Post_Meta {
 			$meal->set_servings( ( new Mixmymeals_Meal_Plan( (int) $meal->get_parent_plan_id() ) )->default_servings( $meal->get_eaters(), $meal->get_eater_portions_raw() ) );
 		}
 
-		// After the recipe, because set_diet() checks the diet against it,
-		// and always: a new meal, or one whose recipe changed in this row,
-		// is settled on the recipe's first choice unless one was picked.
-		$meal->set_diet( (string) ( $row['diet'] ?? '' ) );
+		/*
+		 * After the recipe, because set_diet() checks the diet against it,
+		 * and always: a new meal, or one whose recipe changed in this row,
+		 * is settled on the recipe's first choice unless one was picked.
+		 * Except a choice posted as it was printed (`diet_shown`) on a meal
+		 * whose stored choice no longer holds: saving the plan for something
+		 * else must not overwrite what the meal was planned as (BUS-138).
+		 */
+		$diet_same = isset( $row['diet_shown'] ) && (string) ( $row['diet'] ?? '' ) === (string) $row['diet_shown']
+			&& $recipe_before === $meal->get_recipe_id();
+
+		if ( ! $diet_same || null === $meal->diet_fallback() ) {
+			$meal->set_diet( (string) ( $row['diet'] ?? '' ) );
+		}
 	}
 
 	/**

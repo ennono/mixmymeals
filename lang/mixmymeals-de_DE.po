@@ -9065,3 +9065,22 @@ msgstr "das Weiterblättern im Kochmodus zum nächsten Rezept derselben Mahlzeit
 
 msgid "moving on in the cooking mode to the next recipe of the same meal, with that recipe and its place in the meal"
 msgstr "das Weiterblättern im Kochmodus zum nächsten Rezept derselben Mahlzeit, mit diesem Rezept und seiner Stelle in der Mahlzeit"
+
+msgid "Recipe deleted"
+msgstr "Rezept gelöscht"
+
+msgid "Recipe in the trash"
+msgstr "Rezept im Papierkorb"
+
+#. translators: %s: post status, e.g. "Draft".
+#, php-format
+msgid "Recipe not published (%s)"
+msgstr "Rezept nicht veröffentlicht (%s)"
+
+#. translators: 1: diet the meal was planned as, 2: what applies now.
+#, php-format
+msgid "Planned: %1$s, applies now: %2$s"
+msgstr "Geplant: %1$s, gilt jetzt: %2$s"
+
+msgid "recipe as written"
+msgstr "Rezept wie geschrieben"

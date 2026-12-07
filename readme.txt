@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.31.0
+Stable tag: 4.32.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,16 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.32.0 =
+
+Added:
+* /audit (scope plans) reports meals that silently show something other than
+  planned (BUS-138): `meals_diet_fallback` (a diet choice the recipe no longer
+  offers, with what applies now) and `meals_recipe_missing` (recipe deleted,
+  in the trash or unpublished). The plan's Meals box notes both in the
+  meal's row. Nothing is corrected automatically, and saving the plan without
+  touching the diet keeps what the meal was planned as.
 
 = 4.31.0 =
 
