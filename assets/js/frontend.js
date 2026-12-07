@@ -960,9 +960,22 @@ jQuery(function ($) {
                 '<div class="mmm-cook-mode-nav">' +
                     '<button type="button" class="mmm-cook-mode-prev" aria-label="Vorheriger Schritt">' + (labels.prev || '\u2039') + '</button>' +
                     '<button type="button" class="mmm-cook-mode-next" aria-label="N\u00e4chster Schritt">' + (labels.next || '\u203a') + '</button>' +
+                    '<a class="mmm-cook-mode-continue" hidden></a>' +
                 '</div>' +
             '</div>'
         );
+
+        // The next recipe of the same meal (same day and meal type), where
+        // the server put one on the button: offered at the last step.
+        const nextUrl = String($(origin).data('cookNextUrl') || '');
+        const nextTitle = String($(origin).data('cookNextTitle') || '');
+        const $continue = overlay.find('.mmm-cook-mode-continue');
+
+        if (nextUrl) {
+            $continue.attr('href', nextUrl).text(
+                (labels['continue'] || '%s').replace('%s', nextTitle)
+            );
+        }
 
         function renderStep() {
             const total = steps.length;
@@ -975,7 +988,17 @@ jQuery(function ($) {
             overlay.find('.mmm-cook-mode-next').text(
                 current === total - 1 ? (labels.done || '') : (labels.next || '')
             );
+            $continue.prop('hidden', !nextUrl || current !== total - 1);
         }
+
+        // Matomo first (at most 600 ms), then the next meal's page.
+        $continue.on('click', function (e) {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.which === 2) return;
+            e.preventDefault();
+            mmmTrackEvent($(origin).data('cookNextTrack')).always(function () {
+                window.location.href = nextUrl;
+            });
+        });
 
         overlay.find('.mmm-cook-mode-exit').on('click', mmmCloseCookMode);
         overlay.find('.mmm-cook-mode-prev').on('click', function () {
@@ -1021,6 +1044,18 @@ jQuery(function ($) {
         e.preventDefault();
         mmmOpenCookMode(this);
     });
+
+    // Arrived through "Continue with …" (?mmm_cook=1): cooking goes on
+    // here. The parameter leaves the address, so a reload shows the page.
+    try {
+        const cookUrl = new URL(window.location.href);
+        if (cookUrl.searchParams.get('mmm_cook') === '1') {
+            cookUrl.searchParams.delete('mmm_cook');
+            window.history.replaceState(window.history.state, '', cookUrl.toString());
+            const $cookStart = $('.mmm-cook-mode-start').first();
+            if ($cookStart.length) mmmOpenCookMode($cookStart.get(0));
+        }
+    } catch (err) {}
 
     /* ==========================================================
        START DAY SELECTION (reorders the day rail)

@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.28.2
+Stable tag: 4.29.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,15 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.29.0 =
+
+Added:
+* Paging between the recipes of one meal (the meals of a plan on the same
+  day with the same meal type): `[mmm_meal_slot_nav]` on the meal page, and
+  "Continue with …" at the end of the cooking mode, which opens the next
+  meal's page with the cooking mode already open. Links keep the page's
+  servings and access code. New Matomo event "Cooking mode: next recipe".
 
 = 4.28.2 =
 
