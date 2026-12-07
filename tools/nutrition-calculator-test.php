@@ -237,7 +237,8 @@ try {
 	mmm_nc_assert( array( 'ZZ Sojajoghurt', 'ZZ Kokosjoghurt' ) === array_keys( $alt ), 'Alternativen: Soja und Kokos, nicht der Kuhjoghurt, nicht die vorgegebenen Flocken' );
 	// (50 − 100) kcal × 150 g ÷ 100 = −75 kcal pro Portion, ÷ 200 g.
 	mmm_nc_assert( mmm_nc_near( -0.375, (float) ( $alt['ZZ Sojajoghurt']['calories'] ?? 0 ) ), 'Alternativen: Soja −0,375 kcal pro Gramm' );
-	mmm_nc_assert( ! isset( $alt['ZZ Sojajoghurt']['salt'] ), 'Alternativen: nicht angegebenes Salz fehlt, statt 0' );
+	// Seit 4.31.0 (BUS-135) jeder Wert: beide nennen kein Salz, also 0.
+	mmm_nc_assert( isset( $alt['ZZ Sojajoghurt']['salt'] ) && mmm_nc_near( 0.0, (float) $alt['ZZ Sojajoghurt']['salt'] ), 'Alternativen: Salz, das keiner nennt, bewegt nichts' );
 
 	$impact = ( new Mixmymeals_Meal( $meal->get_id() ) )->get_recipe()->calc_product_impact();
 	$delta  = null;

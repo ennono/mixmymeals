@@ -2412,7 +2412,27 @@ class Mixmymeals_Post_Meta {
 
 	public function render_ingredient_meta_box_content( WP_Post $post ): void {
 		$ingredient_obj = new Mixmymeals_Ingredient( $post->ID );
-		$values         = $ingredient_obj->get_nutrition();
+
+		/*
+		 * Two layers, kept apart (BUS-136). The fields write back as the
+		 * ingredient's own figures, so they show the own layer — filling them
+		 * with the resolved values copied the reference product's figures into
+		 * the ingredient on every save, the mistake price and cooking factor
+		 * already avoid. The warnings below describe what recipes compute and
+		 * so read the resolved values.
+		 */
+		$values   = $ingredient_obj->get_nutrition_with_product( 0 );
+		$resolved = $ingredient_obj->get_nutrition();
+
+		/*
+		 * A reference product that states any figure supplies all eight
+		 * (BUS-135), so the own figures have no effect and are greyed out.
+		 * Disabled, not readonly: a disabled field is not posted, and
+		 * save_ingredient_meta() leaves a field that was not posted alone,
+		 * so the own figures survive the save untouched.
+		 */
+		$mmm_reference = Mixmymeals_Product::get_reference_id( $post->ID );
+		$mmm_supplied  = Mixmymeals_Ingredient::product_supplies_nutrition( $mmm_reference );
 
 		wp_nonce_field(
 			'rmm_ingredient_meta_box',
@@ -2482,9 +2502,22 @@ class Mixmymeals_Post_Meta {
 		 * half is wrong on its own. The panel below shows which packet
 		 * supplies what.
 		 */
-		foreach ( Mixmymeals_Ingredient::nutrition_warnings( $values ) as $mmm_warning ) {
+		foreach ( Mixmymeals_Ingredient::nutrition_warnings( $resolved ) as $mmm_warning ) {
 			echo '<div class="notice notice-error inline"><p>' . esc_html( $mmm_warning ) . '</p></div>';
 		}
+
+		/*
+		 * Rendered always and hidden while it does not apply, so admin.js can
+		 * show it when the reference radio in the Products box changes; the
+		 * product's name is filled in from that radio's data-label.
+		 */
+		echo '<p class="mmm-nutrition-supplied description"' . ( $mmm_supplied ? '' : ' hidden' ) . '>'
+			. sprintf(
+				/* translators: %s: product name, e.g. "ZZ Vollmilch". */
+				esc_html__( 'The nutrition comes from %s. To edit the ingredient\'s own figures, choose "Use the ingredient\'s own nutrition and price" in the Products box.', 'mixmymeals' ),
+				'<strong class="mmm-nutrition-supplied__product">' . esc_html( $mmm_supplied ? Mixmymeals_Product::reference_label( $post->ID ) : '' ) . '</strong>'
+			)
+			. '</p>';
 
 		echo '<table class="form-table mixmymeals-meta-table"><tbody>';
 
@@ -2495,7 +2528,9 @@ class Mixmymeals_Post_Meta {
 			. '</label></th>';
 		echo '<td><input type="number" step="1" min="0" name="rmm_calories_100" id="rmm_calories_100" value="'
 			. esc_attr( $values['calories_100'] ?? '' )
-			. '" class="small-text"> <span class="unit">kcal</span></td>';
+			. '" class="small-text mmm-own-nutrition-input"';
+		disabled( $mmm_supplied );
+		echo '> <span class="unit">kcal</span></td>';
 		echo '</tr>';
 
 		echo '</tbody></table>';
@@ -2538,7 +2573,9 @@ class Mixmymeals_Post_Meta {
 			echo '<td><input type="number" step="0.01" min="0" name="rmm_'
 				. esc_attr( $key ) . '" id="rmm_' . esc_attr( $key )
 				. '" value="' . esc_attr( $values[ $key ] ?? '' )
-				. '" class="small-text"></td>';
+				. '" class="small-text mmm-own-nutrition-input"';
+			disabled( $mmm_supplied );
+			echo '></td>';
 			echo '</tr>';
 		}
 
@@ -3679,7 +3716,7 @@ class Mixmymeals_Post_Meta {
 		$reference = Mixmymeals_Product::get_reference_id( $post->ID );
 
 		echo '<p class="description">'
-			. esc_html__( 'A product is one specific article of this ingredient. Its nutrition replaces the ingredient\'s — value by value; anything it does not state stays with the ingredient. Its price replaces the ingredient\'s once both price and package weight are filled in.', 'mixmymeals' )
+			. esc_html__( 'A product is one specific article of this ingredient. Once it states any nutrition figure, its nutrition replaces the ingredient\'s completely; a figure it leaves empty stays open and is not taken from the ingredient. Its price replaces the ingredient\'s once both price and package weight are filled in.', 'mixmymeals' )
 			. '</p>';
 
 		/*
@@ -3693,7 +3730,7 @@ class Mixmymeals_Post_Meta {
 		 * own" (Mixmymeals_Product::set_reference_id( $post_id, 0 )); only
 		 * the form never offered it.
 		 */
-		echo '<p class="mmm-products__own"><label><input type="radio" name="mmm_products_reference" value="0" '
+		echo '<p class="mmm-products__own"><label><input type="radio" name="mmm_products_reference" value="0" data-supplies-nutrition="0" '
 			. checked( 0, $reference, false ) . '> '
 			. esc_html__( "Use the ingredient's own nutrition and price", 'mixmymeals' )
 			. '</label></p>';
@@ -3923,7 +3960,10 @@ class Mixmymeals_Post_Meta {
 		echo '<td class="mmm-products__actions">';
 		if ( ! $is_new ) {
 			echo '<label class="mmm-products__use"><input type="radio" name="mmm_products_reference" value="'
-				. esc_attr( (string) $id ) . '" ' . checked( $reference, $id, false ) . '> '
+				. esc_attr( (string) $id ) . '" data-supplies-nutrition="'
+				. ( Mixmymeals_Ingredient::product_supplies_nutrition( $id ) ? '1' : '0' )
+				. '" data-label="' . esc_attr( $product->label() ) . '" '
+				. checked( $reference, $id, false ) . '> '
 				. esc_html__( 'Use this product\'s nutrition and price', 'mixmymeals' ) . '</label>';
 			echo '<label class="mmm-products__delete"><input type="checkbox" name="' . esc_attr( $name )
 				. '[delete]" value="1"> ' . esc_html__( 'Delete', 'mixmymeals' ) . '</label>';

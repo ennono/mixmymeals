@@ -5608,6 +5608,8 @@ class Mixmymeals_Rest_Api {
 	 *
 	 * Same precedence as Mixmymeals_Ingredient::apply_product() and the price
 	 * and diet getters: a stated product value wins over the ingredient's own.
+	 * Nutrition is all or nothing (4.31.0, BUS-135): once the reference states
+	 * any figure, every nutrition key is shadowed, stated or not.
 	 *
 	 * @param int      $ingredient_id Ingredient.
 	 * @param string[] $keys          Field keys.
@@ -5623,6 +5625,7 @@ class Mixmymeals_Rest_Api {
 
 		$product   = new Mixmymeals_Product( $ref );
 		$nutrition = $product->get_nutrition();
+		$supplies  = Mixmymeals_Ingredient::product_supplies_nutrition( $ref );
 		$out       = array();
 
 		foreach ( $keys as $key ) {
@@ -5630,7 +5633,9 @@ class Mixmymeals_Rest_Api {
 				'price_per_100g' => null !== $product->get_price_per_100g(),
 				'diet_type'      => '' !== $product->get_diet_type(),
 				'cooking_factor' => null !== $product->get_cooking_factor(),
-				default          => null !== ( $nutrition[ $key ] ?? null ),
+				default          => in_array( $key, Mixmymeals_Ingredient::NUTRITION_FIGURE_KEYS, true )
+					? $supplies
+					: null !== ( $nutrition[ $key ] ?? null ),
 			};
 
 			if ( $stated ) {
@@ -5818,6 +5823,16 @@ class Mixmymeals_Rest_Api {
 
 			// Product first, own second — the merge every getter applies.
 			$effective = ( 'diet_type' === $field ? '' !== $inherited : null !== $inherited ) ? $inherited : $own_ing;
+
+			/*
+			 * Nutrition is all or nothing since 4.31.0 (BUS-135): a reference
+			 * that states any figure supplies all eight, so a figure it leaves
+			 * blank is missing even where the ingredient has one.
+			 */
+			if ( $ref && in_array( $field, Mixmymeals_Ingredient::NUTRITION_FIGURE_KEYS, true )
+				&& Mixmymeals_Ingredient::product_supplies_nutrition( $ref ) ) {
+				$effective = $inherited;
+			}
 
 			if ( $is_missing( 'own' === $mode ? $own_ing : $effective ) ) {
 				$rows[] = array(

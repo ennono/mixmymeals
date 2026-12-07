@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.30.2
+Stable tag: 4.31.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,26 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.31.0 =
+
+Changed:
+* A product's nutrition counts all or nothing (BUS-135). A reference product,
+  a pinned product or the product a meal's diet picks that states at least
+  one figure now supplies all eight; a figure it leaves empty stays open and
+  is no longer taken from the ingredient. A product that states none (only
+  price or package) leaves the ingredient's figures in force. /bulk-update
+  reports every nutrition key as `shadowed` under such a reference, and
+  /missing (mode effective) lists the figures it leaves empty. The meal's
+  nutrition calculator previews a product exactly as pinning it would count.
+
+Fixed:
+* Ingredient screen: the nutrition fields showed the reference product's
+  figures, so every save copied them into the ingredient and its own figures
+  were lost (BUS-136). The fields now show the ingredient's own figures and
+  are greyed out while a reference product supplies the nutrition, with a
+  note naming it; switching the reference in the Products box toggles them
+  without reloading.
 
 = 4.30.2 =
 

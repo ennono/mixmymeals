@@ -36,6 +36,22 @@ jQuery(document).ready(function ($) {
     $mealPlanSelect.on("change", updateMealDateLimits);
 
     /* ===========================
+       OWN NUTRITION vs. REFERENCE PRODUCT (BUS-136)
+       A reference product that states any figure supplies all eight, so
+       the ingredient's own fields are disabled while one is chosen —
+       disabled fields are not posted and the own figures stay stored.
+       Delegated to document: the block editor re-renders meta boxes.
+    ============================ */
+    $(document).on('change', 'input[name="mmm_products_reference"]', function () {
+        const $radio = $('input[name="mmm_products_reference"]:checked');
+        const supplied = $radio.attr('data-supplies-nutrition') === '1';
+        $('.mmm-own-nutrition-input').prop('disabled', supplied);
+        const $note = $('.mmm-nutrition-supplied');
+        $note.find('.mmm-nutrition-supplied__product').text(supplied ? ($radio.attr('data-label') || '') : '');
+        $note.prop('hidden', !supplied);
+    });
+
+    /* ===========================
        CALORIE CALCULATION
     ============================ */
     const updateCaloriesPerItem = () => {

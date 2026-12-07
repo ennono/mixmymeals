@@ -2765,15 +2765,27 @@ msgstr "Produkte"
 
 #: includes/lib/class-mixmymeals-post-meta.php:2523
 msgid ""
-"A product is one specific article of this ingredient. Its nutrition replaces"
-" the ingredient's — value by value; anything it does not state stays with "
-"the ingredient. Its price replaces the ingredient's once both price and "
-"package weight are filled in."
+"A product is one specific article of this ingredient. Once it states any "
+"nutrition figure, its nutrition replaces the ingredient's completely; a "
+"figure it leaves empty stays open and is not taken from the ingredient. Its "
+"price replaces the ingredient's once both price and package weight are "
+"filled in."
 msgstr ""
-"Ein Produkt ist ein konkreter Artikel dieser Zutat. Seine Nährwerte ersetzen"
-" die der Zutat — Wert für Wert; was es nicht angibt, bleibt bei der Zutat. "
-"Sein Preis ersetzt den der Zutat, sobald Preis und Packungsgewicht "
-"eingetragen sind."
+"Ein Produkt ist ein konkreter Artikel dieser Zutat. Sobald es einen Nährwert "
+"angibt, ersetzen seine Nährwerte die der Zutat vollständig; was es leer "
+"lässt, bleibt offen und wird nicht von der Zutat übernommen. Sein Preis "
+"ersetzt den der Zutat, sobald Preis und Packungsgewicht eingetragen sind."
+
+#. translators: %s: product name, e.g. "ZZ Vollmilch".
+#: includes/lib/class-mixmymeals-post-meta.php
+#, php-format
+msgid ""
+"The nutrition comes from %s. To edit the ingredient's own figures, choose "
+"\"Use the ingredient's own nutrition and price\" in the Products box."
+msgstr ""
+"Die Nährwerte kommen von %s. Um die eigenen Werte der Zutat zu bearbeiten, "
+"im Kasten „Produkte“ „Nährwerte und Preis der Zutat selbst verwenden“ "
+"wählen."
 
 #: includes/lib/class-mixmymeals-post-meta.php:2539
 msgid "Use the ingredient's own nutrition and price"

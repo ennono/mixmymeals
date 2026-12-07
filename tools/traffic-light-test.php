@@ -169,12 +169,13 @@ try {
 	mmm_tl_assert( 1 <= substr_count( $table, 'mmm-traffic-light--' ), 'die Rezepttabelle trägt Ampeln' );
 
 	/*
-	 * Das Produkt nennt nur Salz, die Zutat darunter aber Fett — fehlen darf
-	 * also nur, was weder Produkt noch Zutat angeben: gesättigte Fettsäuren
-	 * und Zucker der Brühe. Für die gibt es keine Ampel, nicht eine grüne.
+	 * Das Produkt nennt nur Salz. Seit 4.31.0 (BUS-135) liefert es damit alle
+	 * acht Werte, auch das Fett, das die Zutat darunter nennt: Fett und
+	 * gesättigte Fettsäuren der Brühe sind Lücken, und für eine Lücke gibt es
+	 * keine Ampel, nicht eine grüne.
 	 */
 	mmm_tl_assert( '' === mmm_tl_row_colour( $recipe, 'saturates' ), 'Lücke bei gesättigten Fettsäuren: keine Ampel statt grün' );
-	mmm_tl_assert( 'green' === mmm_tl_row_colour( $recipe, 'fat' ), 'vollständig angegebenes Fett: grün' );
+	mmm_tl_assert( '' === mmm_tl_row_colour( $recipe, 'fat' ), 'Fett, das nur die Zutat nennt: Lücke, keine Ampel (BUS-135)' );
 
 	$plan = mmm_tl_post( array( 'post_type' => 'mmm_meal_plan', 'post_title' => 'ZZ Plan' ) );
 	update_post_meta( $plan, 'start_day', 1 );

@@ -22,10 +22,14 @@ if ( ! defined( 'ABSPATH' ) ) {
  * 41 kcal is smaller than the error from cooking losses and portion size, and
  * maintaining it would be maintaining noise.
  *
- * Nutrition here is optional **per value**. A packet may list energy and fat
- * and nothing else, and discarding the two precise figures because the other
- * five are missing would be the wrong trade — so Mixmymeals_Ingredient
- * resolves key by key, product first, ingredient behind it.
+ * Nutrition here is **all or nothing** (4.31.0, BUS-135). A product that
+ * states at least one figure supplies all eight, and a figure it leaves blank
+ * stays open rather than being filled from the ingredient — a brand's energy
+ * beside the generic ingredient's fat and salt describes no packet anybody can
+ * buy. A product that states none (only price or package) leaves the
+ * ingredient's figures in force. The test is
+ * Mixmymeals_Ingredient::product_supplies_nutrition(); weight_item is always
+ * the ingredient's.
  */
 class Mixmymeals_Product {
 
@@ -858,10 +862,21 @@ class Mixmymeals_Product {
 
 				$deltas = array();
 				$known  = array();
+				$pinned = array();
 
 				foreach ( $keys as $key ) {
 
 					$field = 'calories' === $key ? 'calories_100' : $key;
+
+					/*
+					 * What pinning this packet would do to the dish (BUS-135):
+					 * the recipe sums read an unstated figure as 0, and since
+					 * 4.31.0 a packet that states anything supplies all eight,
+					 * so a figure it leaves blank drops the current one rather
+					 * than keeping it. The meal calculator moves by this; the
+					 * comparison's cells below stay a statement about packets.
+					 */
+					$pinned[ $key ] = ( (float) ( $with[ $field ] ?? 0 ) - (float) ( $now[ $field ] ?? 0 ) ) * $factor;
 
 					/*
 					 * A figure the product does not state stays null and takes
@@ -898,6 +913,7 @@ class Mixmymeals_Product {
 					'title'        => $product->get_title(),
 					'brand'        => $product->get_brand(),
 					'deltas'       => $deltas,
+					'pin_deltas'   => $pinned,
 					'stated'       => $known,
 					/*
 					 * The packet's own classification, not the one that would

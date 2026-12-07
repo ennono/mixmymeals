@@ -468,8 +468,10 @@ class Mixmymeals_Ingredient {
 	 * miss two hams of equal kilocalories and twice the salt.
 	 *
 	 * Each product is scored with the figures it would actually supply
-	 * (get_nutrition_with_product(), so an unstated value is the
-	 * ingredient's): a packet must not come out ahead by staying silent.
+	 * (get_nutrition_with_product()). Since 4.31.0 a figure a product leaves
+	 * blank stays open rather than being the ingredient's, so a silent packet
+	 * can come out ahead here; accepted, because the gap is reported through
+	 * the recipe's nutrition coverage instead.
 	 * Ties go to the lower ID, so the answer does not move between requests.
 	 *
 	 * @param int[] $product_ids Products of this ingredient.
@@ -1466,12 +1468,43 @@ class Mixmymeals_Ingredient {
 	}
 
 	/**
-	 * Lays a product's figures over an ingredient's, key by key.
+	 * Whether a product states any of the eight nutrition figures.
 	 *
-	 * Per key rather than wholesale because a packet often states energy and
-	 * fat and stops there — dropping two precise numbers because the other five
-	 * are missing would be the wrong trade. weight_item is never overridden: it
-	 * describes the ingredient (one medium onion), not a packet.
+	 * The one test for "this packet supplies the nutrition" (BUS-135): such a
+	 * product supplies all eight, and the ingredient's own figures stop
+	 * counting; a product that states none (only a price or a package) leaves
+	 * the ingredient's figures in force, as price and cooking factor fall back.
+	 * Public so the REST predictions (`shadowed`, `/missing`) and the edit
+	 * screen's greying-out ask the same question as the read.
+	 *
+	 * @param int $product_id Product ID, 0 for none.
+	 * @return bool
+	 */
+	public static function product_supplies_nutrition( int $product_id ): bool {
+
+		if ( $product_id <= 0 ) {
+			return false;
+		}
+
+		foreach ( ( new Mixmymeals_Product( $product_id ) )->get_nutrition() as $key => $value ) {
+			if ( null !== $value && in_array( $key, self::NUTRITION_FIGURE_KEYS, true ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Lays a product's figures over an ingredient's: all or nothing.
+	 *
+	 * Wholesale since 4.31.0 (BUS-135). A product stating at least one figure
+	 * supplies all eight, and a figure it leaves blank stays open (null)
+	 * rather than being filled from the ingredient — a brand's energy beside
+	 * the generic ingredient's fat and salt describes no packet anybody can
+	 * buy. A product stating none leaves the ingredient's figures in force.
+	 * weight_item is never overridden: it describes the ingredient (one medium
+	 * onion), not a packet.
 	 *
 	 * The single implementation of that merge on purpose. get_nutrition() and
 	 * get_nutrition_with_product() differ only in which product they name, and
@@ -1484,13 +1517,15 @@ class Mixmymeals_Ingredient {
 	 */
 	private static function apply_product( array $data, int $product_id ): array {
 
-		if ( $product_id <= 0 ) {
+		if ( ! self::product_supplies_nutrition( $product_id ) ) {
 			return $data;
 		}
 
-		foreach ( ( new Mixmymeals_Product( $product_id ) )->get_nutrition() as $key => $value ) {
-			if ( null !== $value && array_key_exists( $key, $data ) ) {
-				$data[ $key ] = $value;
+		$product = ( new Mixmymeals_Product( $product_id ) )->get_nutrition();
+
+		foreach ( self::NUTRITION_FIGURE_KEYS as $key ) {
+			if ( array_key_exists( $key, $data ) ) {
+				$data[ $key ] = $product[ $key ] ?? null;
 			}
 		}
 

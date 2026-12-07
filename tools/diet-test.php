@@ -231,7 +231,7 @@ t( 'mit Pin: das Produkt rechnet', '100',
    (string) (int) round( ( new Mixmymeals_Recipe( $r_pin2 ) )->calculate_nutrition_per_serving()['calories'] ) );
 t( 'Pin schlaegt Referenz beim Fett', '7.5',
    (string) round( ( new Mixmymeals_Recipe( $r_pin2 ) )->calculate_nutrition_per_serving()['fat'], 2 ) );
-t( 'stumme Werte fallen auf die Zutat zurueck', '2',
+t( 'stumme Werte bleiben offen statt der Zutat (BUS-135)', '0',
    (string) round( ( new Mixmymeals_Recipe( $r_pin2 ) )->calculate_nutrition_per_serving()['protein'], 2 ) );
 
 t( 'ohne Pin: Preis der Zutat', '0.5',

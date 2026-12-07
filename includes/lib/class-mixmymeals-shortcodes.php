@@ -16639,8 +16639,9 @@ class Mixmymeals_Shortcodes {
 	 * calc_product_impact() states each other packet's difference per
 	 * serving; divided by the weight of one serving it is a difference per
 	 * gram eaten, which the script multiplies by the grams in the field. The
-	 * browser converts, it computes nothing. A figure the packet does not
-	 * state stays out (null in the comparison, absent here).
+	 * browser converts, it computes nothing. Since 4.31.0 every figure takes
+	 * part: one the packet does not state moves the column as the recipe sums
+	 * would after pinning it (to 0 for that packet's share).
 	 *
 	 * @param Mixmymeals_Recipe $recipe             The dish as the meal cooks it.
 	 * @param float             $weight_per_serving Grams of one serving.
@@ -16670,7 +16671,13 @@ class Mixmymeals_Shortcodes {
 
 				$per_gram = array();
 
-				foreach ( (array) $row['deltas'] as $key => $delta ) {
+				/*
+				 * The difference pinning this packet would make (4.31.0,
+				 * BUS-135), not the comparison's cells: a packet that states
+				 * anything supplies all eight figures, so one it leaves blank
+				 * must not keep the current packet's value in the preview.
+				 */
+				foreach ( (array) ( $row['pin_deltas'] ?? $row['deltas'] ) as $key => $delta ) {
 					if ( null !== $delta ) {
 						$per_gram[ $key ] = (float) $delta / $weight_per_serving;
 					}

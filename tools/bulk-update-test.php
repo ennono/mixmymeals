@@ -160,7 +160,7 @@ $first = (array) $data['results'][0]['changes'];
 mmm_bu_assert( array( 3.6, 3.5 ) === $first['fat'] && array( null, 2.0 ) === $first['saturates'], 'fat 3,6→3,5 und saturates null→2' );
 mmm_bu_assert( ! isset( $first['calories_100'] ), 'unveränderte Werte erscheinen nicht' );
 mmm_bu_assert( array( 'calories_100' ) !== ( $data['results'][0]['shadowed'] ?? array() ) && in_array( 'saturates', $data['results'][0]['shadowed'] ?? array(), true ), 'saturates als shadowed gemeldet' );
-mmm_bu_assert( ! in_array( 'fat', $data['results'][0]['shadowed'] ?? array(), true ), 'fat nicht (Produkt nennt es nicht)' );
+mmm_bu_assert( in_array( 'fat', $data['results'][0]['shadowed'] ?? array(), true ), 'fat auch: die Referenz nennt Nährwerte, also gelten alle acht (BUS-135)' );
 mmm_bu_assert( 3.6 === $milk->get_nutrition_with_product( 0 )['fat'], 'nichts geschrieben' );
 $errors = wp_list_pluck( $data['errors'], 'error', 'id' );
 mmm_bu_assert( 'not_found' === ( $errors[99999999] ?? '' ), 'fehlende ID: not_found' );
@@ -273,6 +273,18 @@ $r = mmm_bu_call(
 	)
 );
 mmm_bu_assert( ! in_array( $milk->get_id(), wp_list_pluck( $r->get_data()['items'], 'id' ), true ), 'effective: Milch nicht (Referenz liefert 2,3)' );
+$milk->set_nutrition( array( 'fat' => 3.6 ) );
+$r = mmm_bu_call(
+	'GET',
+	'/missing',
+	array(),
+	array(
+		'field'           => 'fat',
+		'zero_is_missing' => false,
+		'per_page'        => 200,
+	)
+);
+mmm_bu_assert( in_array( $milk->get_id(), wp_list_pluck( $r->get_data()['items'], 'id' ), true ), 'effective: Milch ohne fat gelistet, obwohl sie selbst 3,6 hat — die Referenz nennt kein Fett (BUS-135)' );
 $r    = mmm_bu_call(
 	'GET',
 	'/missing',
