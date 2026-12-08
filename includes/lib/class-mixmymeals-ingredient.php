@@ -1224,8 +1224,8 @@ class Mixmymeals_Ingredient {
 	 * (META_ZEROS_REVIEWED). Before 3.52.0 a blank field was saved as 0, and
 	 * nothing can tell the two apart, so these are a work list, not errors.
 	 *
-	 * The one rule for /audit's `nutrition_legacy_zeros`, the list view
-	 * "Check zeros" and the notice in the nutrition box. An ingredient is read
+	 * The rule for /audit's `nutrition_legacy_zeros` and the review endpoint.
+	 * An ingredient is read
 	 * on its own layer (get_nutrition_with_product( 0 ), what its fields
 	 * store), a product on its own figures. Each entry: `id`, `type`
 	 * (`ingredient` | `product`), `ingredient_id`, `zeros` (keys) and
@@ -1409,17 +1409,6 @@ class Mixmymeals_Ingredient {
 	}
 
 	/**
-	 * Ingredients the list view "Check zeros" shows: those with an entry in
-	 * legacy_zeros() themselves or through one of their products.
-	 *
-	 * @return int[]
-	 */
-	public static function ids_with_legacy_zeros(): array {
-
-		return array_values( array_unique( array_map( static fn( array $entry ): int => $entry['ingredient_id'], self::legacy_zeros() ) ) );
-	}
-
-	/**
 	 * Whether somebody confirmed the stored zeros of an ingredient or product.
 	 *
 	 * @param int $post_id Ingredient or product ID.
@@ -1432,10 +1421,10 @@ class Mixmymeals_Ingredient {
 
 	/**
 	 * Sets the review mark on an ingredient or product: its stored zeros are
-	 * real. Written by the button "Zeros are correct", by REST
-	 * (`POST /nutrition-zeros/review`) and on every save of the nutrition box
-	 * or a product row that changed a figure — whoever changed one has seen
-	 * the fields. A wrong 0 is not marked but emptied: then it is not stated.
+	 * real. Written by REST (`POST /nutrition-zeros/review`) and on every
+	 * save of the nutrition box or a product row that changed a figure —
+	 * whoever changed one has seen the fields. A wrong 0 is not marked but
+	 * emptied: then it is not stated.
 	 *
 	 * @param int $post_id Ingredient or product ID.
 	 * @return bool False for anything that is neither.

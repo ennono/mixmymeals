@@ -7335,8 +7335,7 @@ class Mixmymeals_Rest_Api {
 
 		// --- Zeros -----------------------------------------------------
 
-		// One rule with the list view "Check zeros" and the nutrition box;
-		// read afresh, since a request may have written figures before.
+		// Read afresh, since a request may have written figures before.
 		$zeros_group = array();
 
 		foreach ( Mixmymeals_Ingredient::legacy_zeros( true ) as $entry ) {

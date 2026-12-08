@@ -118,15 +118,13 @@ privacy text under Settings → Privacy after installation.
 = 4.37.0 =
 
 Added:
-* Stored zeros in nutrition fields (BUS-137, part B): ingredient list view
-  "Check zeros" beside "No nutrition data"; in the nutrition box and under
-  each product a notice naming the fields stored as 0, with a tick "The
-  zeros are correct". The review mark `_mmm_nutrition_zeros_reviewed` is set
-  by that tick, by `POST /nutrition-zeros/review` (`ids`, `dry_run`; MCP
-  `mmm_review_nutrition_zeros`) and by any save that changes a figure — not
-  by a save that changes nothing. One rule for list, box and `/audit`'s
-  `nutrition_legacy_zeros`: `Mixmymeals_Ingredient::legacy_zeros()`. Nothing
-  changes on public pages.
+* Review mark for stored zeros in nutrition fields (BUS-137, part B):
+  `_mmm_nutrition_zeros_reviewed` is set by `POST /nutrition-zeros/review`
+  (`ids`, `dry_run`; MCP `mmm_review_nutrition_zeros`) and by any save of
+  the nutrition box or a product row that changes a figure — not by a save
+  that changes nothing. Read by `/audit`'s `nutrition_legacy_zeros` through
+  `Mixmymeals_Ingredient::legacy_zeros()`. No screen of its own (site
+  owner's decision); nothing changes on public pages.
 
 = 4.36.0 =
 

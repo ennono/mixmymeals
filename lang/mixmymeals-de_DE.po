@@ -9089,12 +9089,3 @@ msgid "%d ingredient or product: zeros confirmed"
 msgid_plural "%d ingredients or products: zeros confirmed"
 msgstr[0] "%d Zutat oder Produkt: Nullwerte bestätigt"
 msgstr[1] "%d Zutaten oder Produkte: Nullwerte bestätigt"
-
-msgid "Stored as 0: %s. Until version 3.52.0 an empty field was saved as 0, so check whether the packet really states 0. Empty a field that was never stated."
-msgstr "Als 0 gespeichert: %s. Bis Version 3.52.0 wurde ein leeres Feld als 0 gespeichert. Bitte prüfen, ob die Packung wirklich 0 angibt. Ein Feld, das nie angegeben war, leeren."
-
-msgid "The zeros are correct"
-msgstr "Die Nullwerte sind korrekt"
-
-msgid "Check zeros"
-msgstr "Nullwerte prüfen"

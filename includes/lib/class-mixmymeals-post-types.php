@@ -1447,8 +1447,6 @@ class Mixmymeals_Post_Types {
 	 */
 	public function add_ingredient_nutrition_view( $views ) {
 
-		$views = $this->add_ingredient_zeros_view( $views );
-
 		$missing = Mixmymeals_Ingredient::ids_without_nutrition();
 		$count   = count( $missing );
 
@@ -1479,66 +1477,14 @@ class Mixmymeals_Post_Types {
 	}
 
 	/**
-	 * Adds "Check zeros" (BUS-137): ingredients whose own fields or whose
-	 * products store a 0 nobody has confirmed since blanks stopped being saved
-	 * as 0 (3.52.0). Mixmymeals_Ingredient::ids_with_legacy_zeros(), the rule
-	 * /audit's `nutrition_legacy_zeros` reads, so both list the same posts.
-	 *
-	 * @param array<string,string> $views The links so far.
-	 * @return array<string,string>
-	 */
-	private function add_ingredient_zeros_view( array $views ): array {
-
-		$count = count( Mixmymeals_Ingredient::ids_with_legacy_zeros() );
-
-		if ( ! $count ) {
-			return $views;
-		}
-
-		$url = add_query_arg(
-			array(
-				'post_type'              => 'mmm_ingredient',
-				self::NUTRITION_VIEW_VAR => 'zeros',
-			),
-			admin_url( 'edit.php' )
-		);
-
-		$views['mmm_nutrition_zeros'] = sprintf(
-			'<a href="%1$s"%2$s>%3$s <span class="count">(%4$s)</span></a>',
-			esc_url( $url ),
-			'zeros' === $this->nutrition_view() ? ' class="current" aria-current="page"' : '',
-			esc_html__( 'Check zeros', 'mixmymeals' ),
-			esc_html( number_format_i18n( $count ) )
-		);
-
-		return $views;
-	}
-
-	/**
-	 * Which of the two views the ingredient list shows: `missing`, `zeros`
-	 * or ''.
-	 *
-	 * @return string
-	 */
-	private function nutrition_view(): string {
-
-		if ( ! isset( $_GET[ self::NUTRITION_VIEW_VAR ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a list filter, see add_ingredient_nutrition_view().
-			return '';
-		}
-
-		$view = sanitize_key( wp_unslash( $_GET[ self::NUTRITION_VIEW_VAR ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- same.
-
-		return in_array( $view, array( 'missing', 'zeros' ), true ) ? $view : '';
-	}
-
-	/**
 	 * Whether the ingredient list is currently showing that view.
 	 *
 	 * @return bool
 	 */
 	private function nutrition_view_is_active(): bool {
 
-		return 'missing' === $this->nutrition_view();
+		return isset( $_GET[ self::NUTRITION_VIEW_VAR ] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a list filter, see add_ingredient_nutrition_view().
+			&& 'missing' === sanitize_key( wp_unslash( $_GET[ self::NUTRITION_VIEW_VAR ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- same.
 	}
 
 	/**
@@ -1564,13 +1510,11 @@ class Mixmymeals_Post_Types {
 			return;
 		}
 
-		$view = $this->nutrition_view();
-
-		if ( '' === $view ) {
+		if ( ! $this->nutrition_view_is_active() ) {
 			return;
 		}
 
-		$ids = 'zeros' === $view ? Mixmymeals_Ingredient::ids_with_legacy_zeros() : Mixmymeals_Ingredient::ids_without_nutrition();
+		$ids = Mixmymeals_Ingredient::ids_without_nutrition();
 
 		// An empty post__in is ignored by WP_Query, which would show the whole
 		// list under a heading promising the opposite.

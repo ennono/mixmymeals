@@ -2564,8 +2564,6 @@ class Mixmymeals_Post_Meta {
 			echo '<div class="notice notice-error inline"><p>' . esc_html( $mmm_warning ) . '</p></div>';
 		}
 
-		echo self::zeros_review_notice( $post->ID, 'mmm_zeros_reviewed' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in zeros_review_notice().
-
 		/*
 		 * Rendered always and hidden while it does not apply, so admin.js can
 		 * show it when the reference radio in the Products box changes; the
@@ -2692,42 +2690,6 @@ class Mixmymeals_Post_Meta {
 			. '</p>';
 	}
 
-	/**
-	 * Notice for stored zeros nobody has confirmed (BUS-137), with a tick
-	 * "The zeros are correct" that the surrounding form posts: in the
-	 * nutrition box of an ingredient and under each product row. Names the
-	 * fields from Mixmymeals_Ingredient::legacy_zeros_of(); '' where there
-	 * is nothing to confirm. A tick, not a button of its own, because the
-	 * box is saved with the post (block editor included) and needs no
-	 * request of its own; a 0 that is wrong is emptied instead.
-	 *
-	 * @param int    $post_id Ingredient or product ID.
-	 * @param string $name    Name of the checkbox.
-	 * @return string HTML.
-	 */
-	private static function zeros_review_notice( int $post_id, string $name ): string {
-
-		$entry = Mixmymeals_Ingredient::legacy_zeros_of( $post_id );
-
-		if ( null === $entry ) {
-			return '';
-		}
-
-		$fields = implode( ', ', array_map( array( 'Mixmymeals_Ingredient', 'nutrition_label' ), $entry['zeros'] ) );
-
-		return '<div class="notice notice-info inline mmm-zeros-review"><p>'
-			. esc_html(
-				sprintf(
-					/* translators: %s: comma-separated nutrition figures stored as 0, e.g. "Fibre, Salt". */
-					__( 'Stored as 0: %s. Until version 3.52.0 an empty field was saved as 0, so check whether the packet really states 0. Empty a field that was never stated.', 'mixmymeals' ),
-					$fields
-				)
-			)
-			. '</p><p><label class="mmm-zeros-review__confirm"><input type="checkbox" name="' . esc_attr( $name ) . '" value="1"> '
-			. esc_html__( 'The zeros are correct', 'mixmymeals' )
-			. '</label></p></div>';
-	}
-
 	public function save_ingredient_meta( int $post_ID ): void {
 
 		// Sicherheitsprüfungen
@@ -2781,13 +2743,9 @@ class Mixmymeals_Post_Meta {
 		$mmm_before     = $ingredient_obj->get_nutrition_with_product( 0 );
 		$ingredient_obj->set_nutrition( $data );
 
-		/*
-		 * Review mark for stored zeros (BUS-137): the box's own tick, or any
-		 * figure changed here — whoever changed one has seen the fields. A
-		 * save that changes nothing leaves the zeros unreviewed.
-		 */
-		if ( ! empty( $_POST['mmm_zeros_reviewed'] )
-			|| $ingredient_obj->get_nutrition_with_product( 0 ) !== $mmm_before ) {
+		// Review mark for stored zeros (BUS-137): whoever changed a figure
+		// here has seen the fields. A save that changes nothing does not mark.
+		if ( $ingredient_obj->get_nutrition_with_product( 0 ) !== $mmm_before ) {
 			Mixmymeals_Ingredient::mark_zeros_reviewed( $post_ID );
 		}
 
@@ -3784,9 +3742,8 @@ class Mixmymeals_Post_Meta {
 			$before = $product->get_nutrition();
 			$product->set_nutrition( $nutrition );
 
-			// Review mark for stored zeros, as in save_ingredient_meta(): the
-			// row's tick, or a figure changed in it.
-			if ( ! empty( $row['zeros_reviewed'] ) || $product->get_nutrition() !== $before ) {
+			// Review mark for stored zeros, as in save_ingredient_meta().
+			if ( $product->get_nutrition() !== $before ) {
 				Mixmymeals_Ingredient::mark_zeros_reviewed( $product->get_id() );
 			}
 		}
@@ -4111,10 +4068,6 @@ class Mixmymeals_Post_Meta {
 		// they are typed, and a warning has to be fixable where it appears.
 		foreach ( Mixmymeals_Ingredient::nutrition_warnings( $nutrition ) as $mmm_warning ) {
 			echo '<p class="mmm-products__warning">' . esc_html( $mmm_warning ) . '</p>';
-		}
-
-		if ( ! $is_new ) {
-			echo self::zeros_review_notice( $product->get_id(), $name . '[zeros_reviewed]' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in zeros_review_notice().
 		}
 
 		$mmm_product_factor = $is_new ? null : $product->get_cooking_factor();
