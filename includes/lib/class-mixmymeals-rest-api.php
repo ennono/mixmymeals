@@ -1351,6 +1351,34 @@ class Mixmymeals_Rest_Api {
 			)
 		);
 
+		/*
+		 * Review mark for stored zeros (BUS-137): confirms that the zeros of
+		 * ingredients and products are real. Answers per id with the zeros it
+		 * confirmed; `dry_run` writes nothing.
+		 */
+		register_rest_route(
+			'mixmymeals/v1',
+			'/nutrition-zeros/review',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'review_nutrition_zeros' ),
+				'permission_callback' => $auth,
+				'args'                => array(
+					'ids'     => array(
+						'required' => true,
+						'type'     => 'array',
+						'maxItems' => 500,
+						'items'    => array( 'type' => 'integer' ),
+					),
+					'dry_run' => array(
+						'required' => false,
+						'type'     => 'boolean',
+						'default'  => false,
+					),
+				),
+			)
+		);
+
 		register_rest_route(
 			'mixmymeals/v1',
 			'/keeping/bulk',
@@ -5102,6 +5130,84 @@ class Mixmymeals_Rest_Api {
 	}
 
 	/**
+	 * POST /nutrition-zeros/review: sets Mixmymeals_Ingredient::
+	 * mark_zeros_reviewed() on each id. Per item `ok` with `zeros` (what
+	 * was unconfirmed) or `error`: `not_found` (no ingredient or product),
+	 * `forbidden`, `nothing_to_review` (no unconfirmed zero; not marked, so
+	 * a later 0 is still asked about). Written marks go into the cleanup
+	 * report via record().
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response
+	 */
+	public function review_nutrition_zeros( WP_REST_Request $request ): WP_REST_Response {
+
+		$dry_run = (bool) $request->get_param( 'dry_run' );
+		$items   = array();
+		$marked  = 0;
+
+		foreach ( array_unique( array_map( 'intval', (array) $request->get_param( 'ids' ) ) ) as $id ) {
+
+			$type = get_post_type( $id );
+
+			if ( ! in_array( $type, array( 'mmm_ingredient', Mixmymeals_Product::POST_TYPE ), true ) ) {
+				$items[] = array(
+					'id'    => $id,
+					'ok'    => false,
+					'error' => 'not_found',
+				);
+				continue;
+			}
+
+			if ( ! current_user_can( 'edit_post', $id ) ) {
+				$items[] = array(
+					'id'    => $id,
+					'ok'    => false,
+					'error' => 'forbidden',
+				);
+				continue;
+			}
+
+			$entry = Mixmymeals_Ingredient::legacy_zeros_of( $id );
+
+			if ( null === $entry ) {
+				$items[] = array(
+					'id'    => $id,
+					'ok'    => false,
+					'error' => 'nothing_to_review',
+				);
+				continue;
+			}
+
+			if ( ! $dry_run ) {
+				Mixmymeals_Ingredient::mark_zeros_reviewed( $id );
+				++$marked;
+			}
+
+			$items[] = array(
+				'id'    => $id,
+				'type'  => $entry['type'],
+				'ok'    => true,
+				'zeros' => $entry['zeros'],
+			);
+		}
+
+		if ( $marked ) {
+			Mixmymeals_Cleanup::record( 'nutrition_zeros_reviewed', $marked );
+		}
+
+		return new WP_REST_Response(
+			array(
+				'dry_run'  => $dry_run,
+				'reviewed' => count( array_filter( $items, static fn( array $item ): bool => $item['ok'] ) ),
+				'written'  => $marked,
+				'items'    => $items,
+			),
+			200
+		);
+	}
+
+	/**
 	 * Writes shelf life and storage for many recipes and ingredients at once.
 	 *
 	 * Mixed types on purpose: the caller works through a library, not through
@@ -7229,137 +7335,29 @@ class Mixmymeals_Rest_Api {
 
 		// --- Zeros -----------------------------------------------------
 
-		$ingredient_ids = array_map(
-			'intval',
-			get_posts(
-				array(
-					'post_type'      => 'mmm_ingredient',
-					'post_status'    => array( 'publish', 'draft', 'pending', 'private' ),
-					'posts_per_page' => -1,
-					'orderby'        => 'title',
-					'order'          => 'ASC',
-					'fields'         => 'ids',
-					'no_found_rows'  => true,
-				)
-			)
-		);
-		update_meta_cache( 'post', $ingredient_ids );
-		update_object_term_cache( $ingredient_ids, 'mmm_ingredient' );
-
-		$keys       = Mixmymeals_Ingredient::NUTRITION_FIGURE_KEYS;
-		$own        = array();
-		$categories = array();
-
-		foreach ( $ingredient_ids as $ingredient_id ) {
-			$own[ $ingredient_id ] = ( new Mixmymeals_Ingredient( $ingredient_id ) )->get_nutrition_with_product( 0 );
-			$terms                 = get_the_terms( $ingredient_id, 'mmm_ingredient_category' );
-
-			$categories[ $ingredient_id ] = ( $terms && ! is_wp_error( $terms ) ) ? array_map( 'intval', wp_list_pluck( $terms, 'term_id' ) ) : array();
-		}
-
-		/*
-		 * Per category and figure: how many ingredients state it, and how
-		 * many of those state 0. A 0 where the rest of its category never has
-		 * one (lentils among pulses without fibre) is the strongest hint of
-		 * a pre-3.52.0 blank.
-		 */
-		$stats = array();
-		foreach ( $own as $ingredient_id => $figures ) {
-			foreach ( $categories[ $ingredient_id ] as $term_id ) {
-				foreach ( $keys as $key ) {
-					if ( null === ( $figures[ $key ] ?? null ) ) {
-						continue;
-					}
-					$stats[ $term_id ][ $key ]['stated'] = ( $stats[ $term_id ][ $key ]['stated'] ?? 0 ) + 1;
-					if ( 0.0 === (float) $figures[ $key ] ) {
-						$stats[ $term_id ][ $key ]['zero'] = ( $stats[ $term_id ][ $key ]['zero'] ?? 0 ) + 1;
-					}
-				}
-			}
-		}
-
-		$check = function ( array $figures, array $term_ids, bool $counted ) use ( $keys, $stats ): array {
-
-			$zeros = array();
-			foreach ( $keys as $key ) {
-				if ( null !== ( $figures[ $key ] ?? null ) && 0.0 === (float) $figures[ $key ] ) {
-					$zeros[] = $key;
-				}
-			}
-
-			if ( ! $zeros ) {
-				return array( array(), array() );
-			}
-
-			$reasons = array();
-			$nonzero = array_diff( $keys, $zeros );
-
-			if ( (float) ( $figures['calories_100'] ?? 0 ) > 0 && array( 'calories_100' ) === array_values( $nonzero ) ) {
-				$reasons[] = 'all_zero_but_energy';
-			}
-
-			foreach ( $zeros as $key ) {
-				foreach ( $term_ids as $term_id ) {
-					$stated = (int) ( $stats[ $term_id ][ $key ]['stated'] ?? 0 );
-					$zero   = (int) ( $stats[ $term_id ][ $key ]['zero'] ?? 0 );
-
-					// Others in the category, the post itself taken out when
-					// it was counted there.
-					$others_stated = $stated - ( $counted ? 1 : 0 );
-					$others_zero   = $zero - ( $counted ? 1 : 0 );
-
-					if ( $others_stated >= 2 && 0 === $others_zero ) {
-						$reasons[] = 'category_never_zero:' . $key;
-						break;
-					}
-				}
-			}
-
-			if ( Mixmymeals_Ingredient::saturates_zero_is_gap( $figures ) ) {
-				$reasons[] = 'saturates_gap';
-			}
-
-			return array( $zeros, $reasons );
-		};
-
+		// One rule with the list view "Check zeros" and the nutrition box;
+		// read afresh, since a request may have written figures before.
 		$zeros_group = array();
 
-		foreach ( $ingredient_ids as $ingredient_id ) {
+		foreach ( Mixmymeals_Ingredient::legacy_zeros( true ) as $entry ) {
 
-			if ( empty( get_post_meta( $ingredient_id, Mixmymeals_Ingredient::META_ZEROS_REVIEWED, true ) ) ) {
+			$is_product = 'product' === $entry['type'];
+			$row        = $is_product
+				? array(
+					'id'    => $entry['id'],
+					'title' => ( new Mixmymeals_Product( $entry['id'] ) )->label(),
+				)
+				: $this->audit_entry( $entry['id'] );
 
-				list( $zeros, $reasons ) = $check( $own[ $ingredient_id ], $categories[ $ingredient_id ], true );
-
-				if ( $zeros ) {
-					$zeros_group[] = $this->audit_entry( $ingredient_id ) + array(
-						'type'    => 'ingredient',
-						'zeros'   => $zeros,
-						'reasons' => $reasons,
-						'plans'   => count( $shopping['ingredients'][ $ingredient_id ] ?? array() ),
-					);
-				}
+			$row['type'] = $entry['type'];
+			if ( $is_product ) {
+				$row['ingredient_id'] = $entry['ingredient_id'];
 			}
+			$row['zeros']   = $entry['zeros'];
+			$row['reasons'] = $entry['reasons'];
+			$row['plans']   = count( $shopping[ $is_product ? 'products' : 'ingredients' ][ $entry['id'] ] ?? array() );
 
-			foreach ( Mixmymeals_Product::for_ingredient( $ingredient_id ) as $product ) {
-
-				if ( ! empty( get_post_meta( $product->get_id(), Mixmymeals_Ingredient::META_ZEROS_REVIEWED, true ) ) ) {
-					continue;
-				}
-
-				list( $zeros, $reasons ) = $check( $product->get_nutrition(), $categories[ $ingredient_id ], false );
-
-				if ( $zeros ) {
-					$zeros_group[] = array(
-						'id'            => $product->get_id(),
-						'title'         => $product->label(),
-						'type'          => 'product',
-						'ingredient_id' => $ingredient_id,
-						'zeros'         => $zeros,
-						'reasons'       => $reasons,
-						'plans'         => count( $shopping['products'][ $product->get_id() ] ?? array() ),
-					);
-				}
-			}
+			$zeros_group[] = $row;
 		}
 
 		usort(

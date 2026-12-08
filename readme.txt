@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.36.0
+Stable tag: 4.37.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,19 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.37.0 =
+
+Added:
+* Stored zeros in nutrition fields (BUS-137, part B): ingredient list view
+  "Check zeros" beside "No nutrition data"; in the nutrition box and under
+  each product a notice naming the fields stored as 0, with a tick "The
+  zeros are correct". The review mark `_mmm_nutrition_zeros_reviewed` is set
+  by that tick, by `POST /nutrition-zeros/review` (`ids`, `dry_run`; MCP
+  `mmm_review_nutrition_zeros`) and by any save that changes a figure — not
+  by a save that changes nothing. One rule for list, box and `/audit`'s
+  `nutrition_legacy_zeros`: `Mixmymeals_Ingredient::legacy_zeros()`. Nothing
+  changes on public pages.
 
 = 4.36.0 =
 

@@ -581,21 +581,21 @@ class Mixmymeals_Ingredient {
 	}
 
 	/**
-	 * The nutrition keys of an ingredient, in the order a food label lists
-	 * them and without `weight_item`, which is not nutrition.
-	 *
-	 * @var string[]
-	 */
-	/**
 	 * Review mark for stored zeros (BUS-137), on an ingredient or a product:
 	 * `{time, user}` once somebody confirmed that its zeros are real. Before
 	 * 3.52.0 a blank field was saved as 0, so an unreviewed 0 may be a blank.
-	 * Read by /audit's `nutrition_legacy_zeros`; nothing writes it yet.
+	 * Written by mark_zeros_reviewed(); read by legacy_zeros().
 	 *
 	 * @var string
 	 */
 	const META_ZEROS_REVIEWED = '_mmm_nutrition_zeros_reviewed';
 
+	/**
+	 * The nutrition keys of an ingredient, in the order a food label lists
+	 * them and without `weight_item`, which is not nutrition.
+	 *
+	 * @var string[]
+	 */
 	const NUTRITION_FIGURE_KEYS = array( 'calories_100', 'fat', 'saturates', 'carbs', 'sugar', 'fiber', 'protein', 'salt' );
 
 	/**
@@ -1216,6 +1216,248 @@ class Mixmymeals_Ingredient {
 		}
 
 		return $labels[ $key ] ?? $key;
+	}
+
+	/**
+	 * Stored zeros nobody has confirmed yet (BUS-137): every ingredient and
+	 * product with a 0 in a nutrition field and no review mark
+	 * (META_ZEROS_REVIEWED). Before 3.52.0 a blank field was saved as 0, and
+	 * nothing can tell the two apart, so these are a work list, not errors.
+	 *
+	 * The one rule for /audit's `nutrition_legacy_zeros`, the list view
+	 * "Check zeros" and the notice in the nutrition box. An ingredient is read
+	 * on its own layer (get_nutrition_with_product( 0 ), what its fields
+	 * store), a product on its own figures. Each entry: `id`, `type`
+	 * (`ingredient` | `product`), `ingredient_id`, `zeros` (keys) and
+	 * `reasons` for suspicion:
+	 * - `all_zero_but_energy`: everything 0 except the energy;
+	 * - `category_never_zero:<key>`: at least two others in a category of
+	 *   the ingredient state the figure, and none of them as 0;
+	 * - `saturates_gap`: saturates_zero_is_gap().
+	 * Ordered by title of the ingredient, products after their ingredient.
+	 * Drafts, pending and private ingredients count; memoised per request,
+	 * emptied by mark_zeros_reviewed().
+	 *
+	 * @param bool $reset Drop the memo first.
+	 * @return array<int, array{id:int, type:string, ingredient_id:int, zeros:string[], reasons:string[]}>
+	 */
+	public static function legacy_zeros( bool $reset = false ): array {
+
+		static $cache = null;
+
+		if ( $reset ) {
+			$cache = null;
+		}
+
+		if ( null !== $cache ) {
+			return $cache;
+		}
+
+		$ingredient_ids = array_map(
+			'intval',
+			get_posts(
+				array(
+					'post_type'      => 'mmm_ingredient',
+					'post_status'    => array( 'publish', 'draft', 'pending', 'private' ),
+					'posts_per_page' => -1,
+					'orderby'        => 'title',
+					'order'          => 'ASC',
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+				)
+			)
+		);
+		update_meta_cache( 'post', $ingredient_ids );
+		update_object_term_cache( $ingredient_ids, 'mmm_ingredient' );
+
+		$keys       = self::NUTRITION_FIGURE_KEYS;
+		$own        = array();
+		$categories = array();
+
+		foreach ( $ingredient_ids as $ingredient_id ) {
+			$own[ $ingredient_id ] = ( new self( $ingredient_id ) )->get_nutrition_with_product( 0 );
+			$terms                 = get_the_terms( $ingredient_id, 'mmm_ingredient_category' );
+
+			$categories[ $ingredient_id ] = ( $terms && ! is_wp_error( $terms ) ) ? array_map( 'intval', wp_list_pluck( $terms, 'term_id' ) ) : array();
+		}
+
+		/*
+		 * Per category and figure: how many ingredients state it, and how
+		 * many of those state 0. A 0 where the rest of its category never has
+		 * one (lentils among pulses without fibre) is the strongest hint of
+		 * a pre-3.52.0 blank.
+		 */
+		$stats = array();
+		foreach ( $own as $ingredient_id => $figures ) {
+			foreach ( $categories[ $ingredient_id ] as $term_id ) {
+				foreach ( $keys as $key ) {
+					if ( null === ( $figures[ $key ] ?? null ) ) {
+						continue;
+					}
+					$stats[ $term_id ][ $key ]['stated'] = ( $stats[ $term_id ][ $key ]['stated'] ?? 0 ) + 1;
+					if ( 0.0 === (float) $figures[ $key ] ) {
+						$stats[ $term_id ][ $key ]['zero'] = ( $stats[ $term_id ][ $key ]['zero'] ?? 0 ) + 1;
+					}
+				}
+			}
+		}
+
+		$check = static function ( array $figures, array $term_ids, bool $counted ) use ( $keys, $stats ): array {
+
+			$zeros = array();
+			foreach ( $keys as $key ) {
+				if ( null !== ( $figures[ $key ] ?? null ) && 0.0 === (float) $figures[ $key ] ) {
+					$zeros[] = $key;
+				}
+			}
+
+			if ( ! $zeros ) {
+				return array( array(), array() );
+			}
+
+			$reasons = array();
+			$nonzero = array_diff( $keys, $zeros );
+
+			if ( (float) ( $figures['calories_100'] ?? 0 ) > 0 && array( 'calories_100' ) === array_values( $nonzero ) ) {
+				$reasons[] = 'all_zero_but_energy';
+			}
+
+			foreach ( $zeros as $key ) {
+				foreach ( $term_ids as $term_id ) {
+					$stated = (int) ( $stats[ $term_id ][ $key ]['stated'] ?? 0 );
+					$zero   = (int) ( $stats[ $term_id ][ $key ]['zero'] ?? 0 );
+
+					// Others in the category, the post itself taken out when
+					// it was counted there.
+					$others_stated = $stated - ( $counted ? 1 : 0 );
+					$others_zero   = $zero - ( $counted ? 1 : 0 );
+
+					if ( $others_stated >= 2 && 0 === $others_zero ) {
+						$reasons[] = 'category_never_zero:' . $key;
+						break;
+					}
+				}
+			}
+
+			if ( self::saturates_zero_is_gap( $figures ) ) {
+				$reasons[] = 'saturates_gap';
+			}
+
+			return array( $zeros, $reasons );
+		};
+
+		$out = array();
+
+		foreach ( $ingredient_ids as $ingredient_id ) {
+
+			if ( ! self::zeros_reviewed( $ingredient_id ) ) {
+
+				list( $zeros, $reasons ) = $check( $own[ $ingredient_id ], $categories[ $ingredient_id ], true );
+
+				if ( $zeros ) {
+					$out[] = array(
+						'id'            => $ingredient_id,
+						'type'          => 'ingredient',
+						'ingredient_id' => $ingredient_id,
+						'zeros'         => $zeros,
+						'reasons'       => $reasons,
+					);
+				}
+			}
+
+			foreach ( Mixmymeals_Product::for_ingredient( $ingredient_id ) as $product ) {
+
+				if ( self::zeros_reviewed( $product->get_id() ) ) {
+					continue;
+				}
+
+				list( $zeros, $reasons ) = $check( $product->get_nutrition(), $categories[ $ingredient_id ], false );
+
+				if ( $zeros ) {
+					$out[] = array(
+						'id'            => $product->get_id(),
+						'type'          => 'product',
+						'ingredient_id' => $ingredient_id,
+						'zeros'         => $zeros,
+						'reasons'       => $reasons,
+					);
+				}
+			}
+		}
+
+		$cache = $out;
+
+		return $cache;
+	}
+
+	/**
+	 * The entry of legacy_zeros() for one ingredient or product, null where
+	 * it has no unreviewed zero.
+	 *
+	 * @param int $post_id Ingredient or product ID.
+	 * @return array{id:int, type:string, ingredient_id:int, zeros:string[], reasons:string[]}|null
+	 */
+	public static function legacy_zeros_of( int $post_id ): ?array {
+
+		foreach ( self::legacy_zeros() as $entry ) {
+			if ( $entry['id'] === $post_id ) {
+				return $entry;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Ingredients the list view "Check zeros" shows: those with an entry in
+	 * legacy_zeros() themselves or through one of their products.
+	 *
+	 * @return int[]
+	 */
+	public static function ids_with_legacy_zeros(): array {
+
+		return array_values( array_unique( array_map( static fn( array $entry ): int => $entry['ingredient_id'], self::legacy_zeros() ) ) );
+	}
+
+	/**
+	 * Whether somebody confirmed the stored zeros of an ingredient or product.
+	 *
+	 * @param int $post_id Ingredient or product ID.
+	 * @return bool
+	 */
+	public static function zeros_reviewed( int $post_id ): bool {
+
+		return ! empty( get_post_meta( $post_id, self::META_ZEROS_REVIEWED, true ) );
+	}
+
+	/**
+	 * Sets the review mark on an ingredient or product: its stored zeros are
+	 * real. Written by the button "Zeros are correct", by REST
+	 * (`POST /nutrition-zeros/review`) and on every save of the nutrition box
+	 * or a product row that changed a figure — whoever changed one has seen
+	 * the fields. A wrong 0 is not marked but emptied: then it is not stated.
+	 *
+	 * @param int $post_id Ingredient or product ID.
+	 * @return bool False for anything that is neither.
+	 */
+	public static function mark_zeros_reviewed( int $post_id ): bool {
+
+		if ( ! in_array( get_post_type( $post_id ), array( 'mmm_ingredient', Mixmymeals_Product::POST_TYPE ), true ) ) {
+			return false;
+		}
+
+		update_post_meta(
+			$post_id,
+			self::META_ZEROS_REVIEWED,
+			array(
+				'time' => time(),
+				'user' => get_current_user_id(),
+			)
+		);
+
+		self::legacy_zeros( true );
+
+		return true;
 	}
 
 	/**

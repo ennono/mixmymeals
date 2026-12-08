@@ -217,6 +217,81 @@ $order = array_keys( $rows );
 mmm_lg_assert( array_search( $blank, $order, true ) < array_search( $product->get_id(), $order, true ), 'nach Verdacht sortiert (Gründe zuerst)' );
 mmm_lg_assert( 0.0 === ( new Mixmymeals_Ingredient( $lentil ) )->get_nutrition()['fiber'], 'nichts geändert: die 0 bleibt' );
 
+echo "\n-- 6. Prüfvermerk, Listenansicht, Kasten (Teil B)\n";
+
+$mmm_audit_ids = array();
+foreach ( mmm_lg_audit( 'ingredients' )['groups']['nutrition_legacy_zeros'] as $mmm_row ) {
+	$mmm_audit_ids[] = 'product' === $mmm_row['type'] ? $mmm_row['ingredient_id'] : $mmm_row['id'];
+}
+Mixmymeals_Ingredient::legacy_zeros( true );
+$mmm_view_ids = Mixmymeals_Ingredient::ids_with_legacy_zeros();
+sort( $mmm_view_ids );
+$mmm_audit_ids = array_values( array_unique( $mmm_audit_ids ) );
+sort( $mmm_audit_ids );
+mmm_lg_assert( $mmm_view_ids === $mmm_audit_ids, 'Ansicht „Nullwerte prüfen“ = Audit-Gruppe' );
+
+$mmm_views = ( new Mixmymeals_Post_Types() )->add_ingredient_nutrition_view( array() );
+mmm_lg_assert( isset( $mmm_views['mmm_nutrition_zeros'] ) && false !== strpos( $mmm_views['mmm_nutrition_zeros'], 'mmm_nutrition=zeros' ), 'Link in der Zutatenliste' );
+
+// Kasten: Hinweis mit Feldern und Haken.
+ob_start();
+( new Mixmymeals_Post_Meta() )->render_ingredient_meta_box_content( get_post( $lentil ) );
+$mmm_box = (string) ob_get_clean();
+mmm_lg_assert( false !== strpos( $mmm_box, 'mmm-zeros-review' ) && false !== strpos( $mmm_box, 'name="mmm_zeros_reviewed"' ), 'Nährwert-Kasten zeigt Hinweis und Haken' );
+
+// REST: Probelauf schreibt nichts.
+$mmm_req = new WP_REST_Request( 'POST', '/mixmymeals/v1/nutrition-zeros/review' );
+$mmm_req->set_param( 'ids', array( $lentil, $full_id = mmm_lg_post( 'mmm_ingredient', 'T Ohne Null' ), 999999999 ) );
+$mmm_req->set_param( 'dry_run', true );
+$mmm_res = rest_get_server()->dispatch( $mmm_req )->get_data();
+$mmm_items = array_column( $mmm_res['items'], null, 'id' );
+mmm_lg_assert( true === $mmm_items[ $lentil ]['ok'] && array( 'fiber' ) === $mmm_items[ $lentil ]['zeros'] && 'nothing_to_review' === $mmm_items[ $full_id ]['error'] && 'not_found' === $mmm_items[999999999]['error'], 'REST: je id ok/zeros bzw. Fehler' );
+mmm_lg_assert( ! Mixmymeals_Ingredient::zeros_reviewed( $lentil ) && 0 === $mmm_res['written'], 'dry_run schreibt nichts' );
+
+$mmm_req->set_param( 'dry_run', false );
+$mmm_req->set_param( 'ids', array( $lentil ) );
+rest_get_server()->dispatch( $mmm_req );
+mmm_lg_assert( Mixmymeals_Ingredient::zeros_reviewed( $lentil ) && null === Mixmymeals_Ingredient::legacy_zeros_of( $lentil ), 'REST setzt den Vermerk, Eintrag verschwindet' );
+mmm_lg_assert( 0.0 === ( new Mixmymeals_Ingredient( $lentil ) )->get_nutrition()['fiber'], 'Vermerk ändert keinen Wert' );
+
+// Speichern im Formular (Rundreise durch den Callback).
+$mmm_post_nutrition = static function ( int $id, array $figures, bool $tick ): void {
+	$_POST = array( 'mmm_ingredient_amounts_meta_nonce' => wp_create_nonce( 'mmm_ingredient_amounts_meta_box' ) );
+	foreach ( $figures as $mmm_k => $mmm_v ) {
+		$_POST[ 'rmm_' . $mmm_k ] = null === $mmm_v ? '' : (string) $mmm_v;
+	}
+	if ( $tick ) {
+		$_POST['mmm_zeros_reviewed'] = '1';
+	}
+	( new Mixmymeals_Post_Meta() )->save_ingredient_meta( $id );
+	$_POST = array();
+};
+$mmm_cheese_own = ( new Mixmymeals_Ingredient( $cheese ) )->get_nutrition_with_product( 0 );
+$mmm_post_nutrition( $cheese, $mmm_cheese_own, false );
+mmm_lg_assert( ! Mixmymeals_Ingredient::zeros_reviewed( $cheese ), 'Speichern ohne Änderung: kein Vermerk' );
+$mmm_post_nutrition( $cheese, $mmm_cheese_own, true );
+mmm_lg_assert( Mixmymeals_Ingredient::zeros_reviewed( $cheese ), 'Haken „Nullwerte sind korrekt“ setzt den Vermerk' );
+$mmm_post_nutrition( $blank, array( 'fiber' => null ) + ( new Mixmymeals_Ingredient( $blank ) )->get_nutrition_with_product( 0 ), false );
+mmm_lg_assert( Mixmymeals_Ingredient::zeros_reviewed( $blank ) && null === ( new Mixmymeals_Ingredient( $blank ) )->get_nutrition_with_product( 0 )['fiber'], 'geänderter Wert setzt den Vermerk' );
+
+// Produktzeile.
+$mmm_post_product = static function ( Mixmymeals_Product $p, bool $tick ): void {
+	$row = array( 'title' => 'T Bergkäse', 'brand' => 'ZZ' ) + array_map( static fn( $v ) => null === $v ? '' : (string) $v, $p->get_nutrition() );
+	if ( $tick ) {
+		$row['zeros_reviewed'] = '1';
+	}
+	$_POST = array(
+		'mmm_ingredient_products_nonce' => wp_create_nonce( 'mmm_ingredient_products_meta_box' ),
+		'mmm_products'                  => array( $p->get_id() => $row ),
+	);
+	( new Mixmymeals_Post_Meta() )->save_ingredient_products( $p->get_ingredient_id() );
+	$_POST = array();
+};
+$mmm_post_product( $product, false );
+mmm_lg_assert( ! Mixmymeals_Ingredient::zeros_reviewed( $product->get_id() ), 'Produkt ohne Änderung: kein Vermerk' );
+$mmm_post_product( $product, true );
+mmm_lg_assert( Mixmymeals_Ingredient::zeros_reviewed( $product->get_id() ), 'Produkt mit Haken: Vermerk' );
+
 echo "\n=== Aufräumen ===\n";
 foreach ( array_reverse( $GLOBALS['MMM_LG_TRASH'] ) as $mmm_id ) {
 	wp_delete_post( $mmm_id, true );
