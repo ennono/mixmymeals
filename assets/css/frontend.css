@@ -329,14 +329,22 @@ body.mmm-cook-mode-open {
     content: " · ";
 }
 
-/* „Rezept wechseln“ im Kochmodus: unter dem Schritt, über den Knöpfen,
-   bündig mit dem Schritttext (.mmm-cook-mode-step > *). */
+/* „Rezept wechseln“ im Kochmodus: zentriert unter dem Schritt, mit Abstand
+   zu den Knöpfen darunter. */
 .mmm-cook-mode-slot {
-    box-sizing: border-box;
-    width: 100%;
-    max-width: calc(44rem + 32px);
-    margin: 0 auto;
-    padding: 8px 16px 0;
+    padding: 8px 16px 16px;
+    text-align: center;
+}
+
+.mmm-cook-mode-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+}
+
+.mmm-cook-mode-switch__icon {
+    flex: none;
 }
 
 .mmm-cook-mode-slot[hidden] {

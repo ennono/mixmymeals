@@ -121,8 +121,8 @@ Changed:
 * Cooking mode: one link "Switch recipe" instead of the list of the meal's
   other recipes. It opens the next recipe of the same meal in the cooking
   mode, after the last one the first again (BUS-133). `data-cook-slot` is in
-  that cycling order; markup `a.mmm-cook-mode-switch` in
-  `nav.mmm-cook-mode-slot`.
+  that cycling order; markup `a.mmm-cook-mode-switch` (icon
+  `svg.__icon`, `span.__text`) in `nav.mmm-cook-mode-slot`, centred.
 
 = 4.35.2 =
 
