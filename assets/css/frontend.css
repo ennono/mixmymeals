@@ -334,23 +334,18 @@ body.mmm-cook-mode-open {
     padding: 8px 16px 0;
 }
 
-.mmm-cook-mode-slot > * {
-    max-width: 44rem;
-    margin-inline: auto;
-}
-
 .mmm-cook-mode-slot[hidden] {
     display: none;
 }
 
-.mmm-cook-mode-slot__label {
-    display: block;
-}
-
+/* Bündig mit dem Schritt darüber (.mmm-cook-mode-step > *). */
+.mmm-cook-mode-slot__label,
 .mmm-cook-mode-slot__list {
-    list-style: none;
-    margin: 0;
+    display: block;
+    max-width: 44rem;
+    margin: 0 auto;
     padding: 0;
+    list-style: none;
 }
 
 .mmm-cook-mode-slot__item {
