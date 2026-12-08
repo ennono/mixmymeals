@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.37.0
+Stable tag: 4.37.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,14 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.37.1 =
+
+Removed:
+* The ingredient list view "Check zeros" and the notice with the tick "The
+  zeros are correct" from 4.37.0 (site owner's decision: the zeros are
+  reviewed through the REST endpoint instead). Saving a changed figure still
+  sets the review mark.
 
 = 4.37.0 =
 
