@@ -423,16 +423,6 @@ class Mixmymeals_Cleanup {
 
 		switch ( $key ) {
 
-			case 'nutrition_zeros_reviewed':
-				/* translators: %d: number of ingredients and products whose stored zeros were confirmed. */
-				$text = _n(
-					'%d ingredient or product: zeros confirmed',
-					'%d ingredients or products: zeros confirmed',
-					$count,
-					'mixmymeals'
-				);
-				break;
-
 			case 'recipe_indexes':
 				/* translators: %d: number of recipes whose archive index was rebuilt. */
 				$text = _n(

@@ -9084,8 +9084,3 @@ msgstr "Geplant: %1$s, gilt jetzt: %2$s"
 
 msgid "recipe as written"
 msgstr "Rezept wie geschrieben"
-
-msgid "%d ingredient or product: zeros confirmed"
-msgid_plural "%d ingredients or products: zeros confirmed"
-msgstr[0] "%d Zutat oder Produkt: Nullwerte bestätigt"
-msgstr[1] "%d Zutaten oder Produkte: Nullwerte bestätigt"

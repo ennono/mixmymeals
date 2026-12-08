@@ -2740,14 +2740,7 @@ class Mixmymeals_Post_Meta {
 		}
 
 		$ingredient_obj = new Mixmymeals_Ingredient( $post_ID );
-		$mmm_before     = $ingredient_obj->get_nutrition_with_product( 0 );
 		$ingredient_obj->set_nutrition( $data );
-
-		// Review mark for stored zeros (BUS-137): whoever changed a figure
-		// here has seen the fields. A save that changes nothing does not mark.
-		if ( $ingredient_obj->get_nutrition_with_product( 0 ) !== $mmm_before ) {
-			Mixmymeals_Ingredient::mark_zeros_reviewed( $post_ID );
-		}
 
 		// Not posted means not rendered: leave it alone, like the figures above.
 		if ( isset( $_POST['mmm_cooking_factor'] ) ) {
@@ -3739,13 +3732,7 @@ class Mixmymeals_Post_Meta {
 					: null;
 			}
 
-			$before = $product->get_nutrition();
 			$product->set_nutrition( $nutrition );
-
-			// Review mark for stored zeros, as in save_ingredient_meta().
-			if ( $product->get_nutrition() !== $before ) {
-				Mixmymeals_Ingredient::mark_zeros_reviewed( $product->get_id() );
-			}
 		}
 
 		// The reference last: a product created or deleted in this same request

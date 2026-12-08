@@ -1351,34 +1351,6 @@ class Mixmymeals_Rest_Api {
 			)
 		);
 
-		/*
-		 * Review mark for stored zeros (BUS-137): confirms that the zeros of
-		 * ingredients and products are real. Answers per id with the zeros it
-		 * confirmed; `dry_run` writes nothing.
-		 */
-		register_rest_route(
-			'mixmymeals/v1',
-			'/nutrition-zeros/review',
-			array(
-				'methods'             => WP_REST_Server::CREATABLE,
-				'callback'            => array( $this, 'review_nutrition_zeros' ),
-				'permission_callback' => $auth,
-				'args'                => array(
-					'ids'     => array(
-						'required' => true,
-						'type'     => 'array',
-						'maxItems' => 500,
-						'items'    => array( 'type' => 'integer' ),
-					),
-					'dry_run' => array(
-						'required' => false,
-						'type'     => 'boolean',
-						'default'  => false,
-					),
-				),
-			)
-		);
-
 		register_rest_route(
 			'mixmymeals/v1',
 			'/keeping/bulk',
@@ -5130,84 +5102,6 @@ class Mixmymeals_Rest_Api {
 	}
 
 	/**
-	 * POST /nutrition-zeros/review: sets Mixmymeals_Ingredient::
-	 * mark_zeros_reviewed() on each id. Per item `ok` with `zeros` (what
-	 * was unconfirmed) or `error`: `not_found` (no ingredient or product),
-	 * `forbidden`, `nothing_to_review` (no unconfirmed zero; not marked, so
-	 * a later 0 is still asked about). Written marks go into the cleanup
-	 * report via record().
-	 *
-	 * @param WP_REST_Request $request Request.
-	 * @return WP_REST_Response
-	 */
-	public function review_nutrition_zeros( WP_REST_Request $request ): WP_REST_Response {
-
-		$dry_run = (bool) $request->get_param( 'dry_run' );
-		$items   = array();
-		$marked  = 0;
-
-		foreach ( array_unique( array_map( 'intval', (array) $request->get_param( 'ids' ) ) ) as $id ) {
-
-			$type = get_post_type( $id );
-
-			if ( ! in_array( $type, array( 'mmm_ingredient', Mixmymeals_Product::POST_TYPE ), true ) ) {
-				$items[] = array(
-					'id'    => $id,
-					'ok'    => false,
-					'error' => 'not_found',
-				);
-				continue;
-			}
-
-			if ( ! current_user_can( 'edit_post', $id ) ) {
-				$items[] = array(
-					'id'    => $id,
-					'ok'    => false,
-					'error' => 'forbidden',
-				);
-				continue;
-			}
-
-			$entry = Mixmymeals_Ingredient::legacy_zeros_of( $id );
-
-			if ( null === $entry ) {
-				$items[] = array(
-					'id'    => $id,
-					'ok'    => false,
-					'error' => 'nothing_to_review',
-				);
-				continue;
-			}
-
-			if ( ! $dry_run ) {
-				Mixmymeals_Ingredient::mark_zeros_reviewed( $id );
-				++$marked;
-			}
-
-			$items[] = array(
-				'id'    => $id,
-				'type'  => $entry['type'],
-				'ok'    => true,
-				'zeros' => $entry['zeros'],
-			);
-		}
-
-		if ( $marked ) {
-			Mixmymeals_Cleanup::record( 'nutrition_zeros_reviewed', $marked );
-		}
-
-		return new WP_REST_Response(
-			array(
-				'dry_run'  => $dry_run,
-				'reviewed' => count( array_filter( $items, static fn( array $item ): bool => $item['ok'] ) ),
-				'written'  => $marked,
-				'items'    => $items,
-			),
-			200
-		);
-	}
-
-	/**
 	 * Writes shelf life and storage for many recipes and ingredients at once.
 	 *
 	 * Mixed types on purpose: the caller works through a library, not through
@@ -7146,7 +7040,7 @@ class Mixmymeals_Rest_Api {
 			$groups[ $key ] = self::sort_by_plans( $groups[ $key ] );
 		}
 
-		return $groups + $this->audit_legacy_ingredients( $shopping );
+		return $groups + $this->audit_legacy_ingredients();
 	}
 
 	/**
@@ -7222,8 +7116,7 @@ class Mixmymeals_Rest_Api {
 	}
 
 	/**
-	 * Legacy reads and legacy zeros on the ingredient side (BUS-137). All
-	 * read only.
+	 * Legacy reads on the ingredient side (BUS-137). All read only.
 	 *
 	 * - `legacy_reads_diet`: ingredients and products without `mmm_diet`
 	 *   terms but with the old single-value meta. Mixmymeals_Diet::for_post()
@@ -7232,23 +7125,14 @@ class Mixmymeals_Rest_Api {
 	 *   classification" is intended is the site owner's call.
 	 * - `legacy_reads_indivisible`: units with no divisor of their own but a
 	 *   truthy `_mmm_is_indivisible`, which get_divisor() read until 4.34.0.
-	 * - `nutrition_legacy_zeros`: ingredients and products with a stored 0
-	 *   in a nutrition field and no review mark
-	 *   (Mixmymeals_Ingredient::META_ZEROS_REVIEWED). Before 3.52.0 a blank
-	 *   field was saved as 0, and nothing can tell the two apart
-	 *   automatically, so each entry carries the zero fields, reasons for
-	 *   suspicion and `plans` (published plans it reaches); sorted by the
-	 *   number of reasons, then by reach.
 	 *
-	 * @param array $shopping plan_shopping_usage().
 	 * @return array<string, array<int, array<string, mixed>>>
 	 */
-	private function audit_legacy_ingredients( array $shopping ): array {
+	private function audit_legacy_ingredients(): array {
 
 		$groups = array(
 			'legacy_reads_diet'        => array(),
 			'legacy_reads_indivisible' => array(),
-			'nutrition_legacy_zeros'   => array(),
 		);
 
 		// --- Diet ------------------------------------------------------
@@ -7332,40 +7216,6 @@ class Mixmymeals_Rest_Api {
 				'value'         => get_post_meta( $unit_id, Mixmymeals_Ingredient_Amount::META_LEGACY_INDIVISIBLE, true ),
 			);
 		}
-
-		// --- Zeros -----------------------------------------------------
-
-		// Read afresh, since a request may have written figures before.
-		$zeros_group = array();
-
-		foreach ( Mixmymeals_Ingredient::legacy_zeros( true ) as $entry ) {
-
-			$is_product = 'product' === $entry['type'];
-			$row        = $is_product
-				? array(
-					'id'    => $entry['id'],
-					'title' => ( new Mixmymeals_Product( $entry['id'] ) )->label(),
-				)
-				: $this->audit_entry( $entry['id'] );
-
-			$row['type'] = $entry['type'];
-			if ( $is_product ) {
-				$row['ingredient_id'] = $entry['ingredient_id'];
-			}
-			$row['zeros']   = $entry['zeros'];
-			$row['reasons'] = $entry['reasons'];
-			$row['plans']   = count( $shopping[ $is_product ? 'products' : 'ingredients' ][ $entry['id'] ] ?? array() );
-
-			$zeros_group[] = $row;
-		}
-
-		usort(
-			$zeros_group,
-			static fn( array $a, array $b ): int => array( count( $b['reasons'] ), $b['plans'], $a['title'] )
-				<=> array( count( $a['reasons'] ), $a['plans'], $b['title'] )
-		);
-
-		$groups['nutrition_legacy_zeros'] = $zeros_group;
 
 		return $groups;
 	}

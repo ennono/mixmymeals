@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.37.1
+Stable tag: 4.38.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,16 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.38.0 =
+
+Removed:
+* The review of stored zeros in nutrition fields (BUS-137): `/audit`'s
+  group `nutrition_legacy_zeros`, the review mark
+  `_mmm_nutrition_zeros_reviewed` and `POST /nutrition-zeros/review` (MCP
+  `mmm_review_nutrition_zeros`). All 214 entries were checked on the live
+  site; four implausible zeros were emptied, the rest are real. Nothing
+  changes on public pages.
 
 = 4.37.1 =
 
