@@ -956,8 +956,8 @@ jQuery(function ($) {
                     '<span class="mmm-cook-mode-progress" aria-live="polite"></span>' +
                     '<button type="button" class="mmm-cook-mode-exit" aria-label="Kochmodus beenden">' + (labels.exit || '✕') + '</button>' +
                 '</div>' +
-                '<nav class="mmm-cook-mode-slot" hidden></nav>' +
                 '<div class="mmm-cook-mode-step"></div>' +
+                '<nav class="mmm-cook-mode-slot" hidden></nav>' +
                 '<div class="mmm-cook-mode-nav">' +
                     '<button type="button" class="mmm-cook-mode-prev" aria-label="Vorheriger Schritt">' + (labels.prev || '\u2039') + '</button>' +
                     '<button type="button" class="mmm-cook-mode-next" aria-label="N\u00e4chster Schritt">' + (labels.next || '\u203a') + '</button>' +

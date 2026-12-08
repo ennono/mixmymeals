@@ -312,32 +312,50 @@ body.mmm-cook-mode-open {
     display: none;
 }
 
-/* Die anderen Rezepte derselben Mahlzeit: auf der Seite ([mmm_meal_slot_nav])
-   und im Kochmodus über den Schritten, eine Zeile Links ohne Aufzählung. */
-.mmm-meal-slot-nav__list,
-.mmm-cook-mode-slot__list {
+/* Die anderen Rezepte derselben Mahlzeit auf der Seite ([mmm_meal_slot_nav]):
+   eine Zeile Links ohne Aufzählung. */
+.mmm-meal-slot-nav__list {
     display: inline;
     list-style: none;
     margin: 0;
     padding: 0;
 }
 
-.mmm-meal-slot-nav__item,
-.mmm-cook-mode-slot__item {
+.mmm-meal-slot-nav__item {
     display: inline;
 }
 
-.mmm-meal-slot-nav__item + .mmm-meal-slot-nav__item::before,
-.mmm-cook-mode-slot__item + .mmm-cook-mode-slot__item::before {
+.mmm-meal-slot-nav__item + .mmm-meal-slot-nav__item::before {
     content: " · ";
 }
 
+/* Im Kochmodus unter dem Schritt, über den Knöpfen, untereinander. */
 .mmm-cook-mode-slot {
-    padding: 0 16px;
+    padding: 8px 16px 0;
+}
+
+.mmm-cook-mode-slot > * {
+    max-width: 44rem;
+    margin-inline: auto;
 }
 
 .mmm-cook-mode-slot[hidden] {
     display: none;
+}
+
+.mmm-cook-mode-slot__label {
+    display: block;
+}
+
+.mmm-cook-mode-slot__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.mmm-cook-mode-slot__item {
+    display: block;
+    padding: 4px 0;
 }
 
 .mmm-cook-mode-exit {
