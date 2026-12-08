@@ -6775,12 +6775,12 @@ class Mixmymeals_Shortcodes {
 			),
 			'cook_next'  => array(
 				'label'       => __( 'Cooking mode: next recipe', 'mixmymeals' ),
-				'description' => __( 'Sent when somebody follows "Continue with …" at the end of the cooking mode to the next recipe of the same meal (same day and meal type). {recipe} is the next recipe, {position} its place among the recipes of that meal, {count} how many there are.', 'mixmymeals' ),
+				'description' => __( 'Sent when somebody leaves the cooking mode for another recipe of the same meal (same day and meal type): "Continue with …" at the last step, or one of the recipes listed above the steps. {recipe} is that recipe, {position} its place among the recipes of that meal, {count} how many there are.', 'mixmymeals' ),
 				'category'    => __( 'Cooking mode', 'mixmymeals' ),
 				'action'      => __( 'Next recipe', 'mixmymeals' ),
 				'tokens'      => array( 'recipe', 'recipe_id', 'meal_id', 'plan_id', 'position', 'count' ),
 				'values'      => array(
-					'position' => __( 'Place of the next recipe', 'mixmymeals' ),
+					'position' => __( 'Place of that recipe', 'mixmymeals' ),
 					'count'    => __( 'Recipes of the meal', 'mixmymeals' ),
 				),
 			),
@@ -7063,48 +7063,101 @@ class Mixmymeals_Shortcodes {
 		$attrs = self::tracking_attr( 'cook_mode', self::cook_mode_facts( $meal, $recipe ) );
 		$slot  = $meal->slot_neighbours();
 
-		if ( null === $slot || ! $slot['next'] ) {
+		if ( null === $slot ) {
 			return $attrs;
 		}
 
-		$next      = new Mixmymeals_Meal( $slot['next'] );
-		$recipe_id = (int) $next->get_recipe_id();
-		$url       = $meal->slot_url( $slot['next'], true );
+		$ids   = $meal->slot_meal_ids();
+		$links = array();
+		$next  = null;
+
+		foreach ( $ids as $index => $target ) {
+
+			if ( $target === $meal->get_id() ) {
+				continue;
+			}
+
+			$link = self::cook_slot_link( $meal, $target, $index + 1, count( $ids ) );
+
+			if ( null === $link ) {
+				continue;
+			}
+
+			$links[] = $link;
+
+			if ( $target === $slot['next'] ) {
+				$next = $link;
+			}
+		}
+
+		/*
+		 * Every other recipe of the meal, so the cooking mode can switch at
+		 * any step (data-cook-slot, a list); and the next one apart, for
+		 * "Continue with …" at the last step.
+		 */
+		if ( ! empty( $links ) ) {
+			$attrs .= ' data-cook-slot="' . esc_attr( (string) wp_json_encode( $links ) ) . '"';
+		}
+
+		if ( null === $next ) {
+			return $attrs;
+		}
+
+		return $attrs
+			. ' data-cook-next-url="' . esc_url( $next['url'] ) . '"'
+			. ' data-cook-next-title="' . esc_attr( $next['title'] ) . '"'
+			. ( null !== $next['track'] ? ' data-cook-next-track="' . esc_attr( (string) wp_json_encode( $next['track'] ) ) . '"' : '' );
+	}
+
+	/**
+	 * One recipe of the meal as the cooking mode links it: its page with the
+	 * cooking mode opening there, its title, and the `cook_next` event.
+	 *
+	 * @param Mixmymeals_Meal $meal     The meal being cooked.
+	 * @param int             $target   Another meal of the same place.
+	 * @param int             $position Place of $target among them, from 1.
+	 * @param int             $count    How many there are.
+	 * @return array{url:string, title:string, track:?array}|null
+	 */
+	private static function cook_slot_link( Mixmymeals_Meal $meal, int $target, int $position, int $count ): ?array {
+
+		$recipe_id = (int) ( new Mixmymeals_Meal( $target ) )->get_recipe_id();
+		$url       = $meal->slot_url( $target, true );
 
 		if ( $recipe_id <= 0 || '' === $url ) {
-			return $attrs;
+			return null;
 		}
 
 		$title = html_entity_decode( get_the_title( $recipe_id ), ENT_QUOTES, 'UTF-8' );
-		$track = self::tracking_event(
-			'cook_next',
-			array(
-				'recipe'    => $title,
-				'recipe_id' => $recipe_id,
-				'meal_id'   => (int) $slot['next'],
-				'plan_id'   => (int) $meal->get_parent_plan_id(),
-				'position'  => $slot['position'] + 1,
-				'count'     => $slot['count'],
-			)
-		);
 
-		return $attrs
-			. ' data-cook-next-url="' . esc_url( $url ) . '"'
-			. ' data-cook-next-title="' . esc_attr( $title ) . '"'
-			. ( null !== $track ? ' data-cook-next-track="' . esc_attr( (string) wp_json_encode( $track ) ) . '"' : '' );
+		return array(
+			'url'   => esc_url_raw( $url ),
+			'title' => $title,
+			'track' => self::tracking_event(
+				'cook_next',
+				array(
+					'recipe'    => $title,
+					'recipe_id' => $recipe_id,
+					'meal_id'   => $target,
+					'plan_id'   => (int) $meal->get_parent_plan_id(),
+					'position'  => $position,
+					'count'     => $count,
+				)
+			),
+		);
 	}
 
 	/**
 	 * Shortcode [mmm_meal_slot_nav meal_id=""].
 	 *
-	 * Previous and next recipe of the same meal — the meals of the plan on
-	 * the same day with the same meal type (Mixmymeals_Meal::slot_meal_ids()),
-	 * in the plan page's order. Nothing where the meal stands alone, has no
-	 * weekday or its plan is locked. Links keep the page's servings and
-	 * access code (Mixmymeals_Meal::slot_url()). Markup only; where it
-	 * stands and how it looks is the theme's:
-	 * nav.mmm-meal-slot-nav › a.mmm-meal-slot-nav__link(--prev|--next)
-	 * › span.__dir + span.__title, between them span.__position ("2 / 3").
+	 * The other recipes of the same meal — the meals of the plan on the same
+	 * day with the same meal type (Mixmymeals_Meal::slot_others()), in the
+	 * plan page's order — as "Also in this meal: A · B". Nothing where the
+	 * meal stands alone, has no weekday or its plan is locked. Links keep
+	 * the page's servings and access code (Mixmymeals_Meal::slot_url()).
+	 * Markup only; where it stands and how it looks is the theme's:
+	 * nav.mmm-meal-slot-nav › span.__label + ul.__list › li.__item ›
+	 * a.__link. The cooking mode lists the same (data-cook-slot).
 	 *
 	 * @param array|string $atts Shortcode attributes: meal_id (default: the current post).
 	 * @return string
@@ -7123,47 +7176,31 @@ class Mixmymeals_Shortcodes {
 			return '';
 		}
 
-		$meal = new Mixmymeals_Meal( $meal_id );
-		$slot = $meal->slot_neighbours();
+		$meal  = new Mixmymeals_Meal( $meal_id );
+		$items = '';
 
-		if ( null === $slot ) {
-			return '';
-		}
-
-		$link = static function ( int $target, string $dir ) use ( $meal ): string {
-
-			if ( $target <= 0 ) {
-				return '';
-			}
+		foreach ( $meal->slot_others() as $target ) {
 
 			$recipe_id = (int) ( new Mixmymeals_Meal( $target ) )->get_recipe_id();
 			$url       = $meal->slot_url( $target );
 
 			if ( $recipe_id <= 0 || '' === $url ) {
-				return '';
+				continue;
 			}
 
-			$label = 'prev' === $dir
-				? __( 'Previous recipe', 'mixmymeals' )
-				: __( 'Next recipe', 'mixmymeals' );
+			$items .= '<li class="mmm-meal-slot-nav__item"><a class="mmm-meal-slot-nav__link" href="' . esc_url( $url ) . '">'
+				. esc_html( get_the_title( $recipe_id ) ) . '</a></li>';
+		}
 
-			return '<a class="mmm-meal-slot-nav__link mmm-meal-slot-nav__link--' . esc_attr( $dir ) . '" href="' . esc_url( $url ) . '" rel="' . esc_attr( $dir ) . '">'
-				. '<span class="mmm-meal-slot-nav__dir">' . esc_html( $label ) . '</span> '
-				. '<span class="mmm-meal-slot-nav__title">' . esc_html( get_the_title( $recipe_id ) ) . '</span>'
-				. '</a>';
-		};
+		if ( '' === $items ) {
+			return '';
+		}
 
-		$position = sprintf(
-			/* translators: 1: place of this recipe, 2: number of recipes of the meal */
-			__( 'Recipe %1$s of %2$s', 'mixmymeals' ),
-			number_format_i18n( $slot['position'] ),
-			number_format_i18n( $slot['count'] )
-		);
+		$label = __( 'Also in this meal:', 'mixmymeals' );
 
-		return '<nav class="mmm-meal-slot-nav" aria-label="' . esc_attr__( 'Recipes of this meal', 'mixmymeals' ) . '">'
-			. $link( $slot['prev'], 'prev' )
-			. '<span class="mmm-meal-slot-nav__position">' . esc_html( $position ) . '</span>'
-			. $link( $slot['next'], 'next' )
+		return '<nav class="mmm-meal-slot-nav" aria-label="' . esc_attr( rtrim( $label, ':' ) ) . '">'
+			. '<span class="mmm-meal-slot-nav__label">' . esc_html( $label ) . '</span> '
+			. '<ul class="mmm-meal-slot-nav__list">' . $items . '</ul>'
 			. '</nav>';
 	}
 

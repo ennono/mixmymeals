@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.34.0
+Stable tag: 4.35.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,19 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.35.0 =
+
+Changed:
+* `[mmm_meal_slot_nav]` lists the other recipes of the same meal as "Also in
+  this meal: A · B" instead of previous/next with "Recipe 2 of 3"
+  (BUS-133). New markup: `span.mmm-meal-slot-nav__label`,
+  `ul.mmm-meal-slot-nav__list` › `li.__item` › `a.__link`.
+
+Added:
+* The cooking mode lists the same recipes above the steps, so a cook can
+  switch at any step, not only at the last (`data-cook-slot`,
+  `nav.mmm-cook-mode-slot`). The Matomo event `cook_next` covers both ways.
 
 = 4.34.0 =
 

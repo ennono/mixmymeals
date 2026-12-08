@@ -530,6 +530,7 @@ class Mixmymeals {
 					'done'     => __( 'Done', 'mixmymeals' ),
 					/* translators: %s: title of the next recipe of the same meal */
 					'continue' => __( 'Continue with %s', 'mixmymeals' ),
+					'slot'     => __( 'Also in this meal:', 'mixmymeals' ),
 				),
 			)
 		);

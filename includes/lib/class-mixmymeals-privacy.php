@@ -702,8 +702,8 @@ class Mixmymeals_Privacy {
 
 		if ( Mixmymeals_Shortcodes::tracking_enabled( 'cook_next' ) ) {
 			$analytics[] = ( $name_has( 'cook_next', 'meal_id' ) || $name_has( 'cook_next', 'plan_id' ) )
-				? __( 'moving on in the cooking mode to the next recipe of the same meal, with that recipe, its place in the meal and the number of the meal and its plan', 'mixmymeals' )
-				: __( 'moving on in the cooking mode to the next recipe of the same meal, with that recipe and its place in the meal', 'mixmymeals' );
+				? __( 'moving in the cooking mode to another recipe of the same meal, with that recipe, its place in the meal and the number of the meal and its plan', 'mixmymeals' )
+				: __( 'moving in the cooking mode to another recipe of the same meal, with that recipe and its place in the meal', 'mixmymeals' );
 		}
 
 		if ( $analytics ) {

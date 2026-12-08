@@ -970,6 +970,23 @@ class Mixmymeals_Meal {
 	}
 
 	/**
+	 * The other meals of this one's place (slot_meal_ids() without this
+	 * one), in the plan page's order — what "Also in this meal" lists on
+	 * the page and in the cooking mode. [] wherever slot_neighbours() is
+	 * null: alone, no weekday, or a locked plan.
+	 *
+	 * @return int[] Meal IDs.
+	 */
+	public function slot_others(): array {
+
+		if ( null === $this->slot_neighbours() ) {
+			return array();
+		}
+
+		return array_values( array_diff( $this->slot_meal_ids(), array( $this->post_id ) ) );
+	}
+
+	/**
 	 * Address of another meal of this one's place, carrying what the
 	 * current page was opened with: its own servings (?mmm_servings), the
 	 * plan's difference (?mmm_persons_to_add) and the access code (added by

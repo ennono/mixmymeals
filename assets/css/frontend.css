@@ -312,18 +312,32 @@ body.mmm-cook-mode-open {
     display: none;
 }
 
-/* Vorheriges / nächstes Rezept derselben Mahlzeit ([mmm_meal_slot_nav]). */
-.mmm-meal-slot-nav {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px 16px;
+/* Die anderen Rezepte derselben Mahlzeit: auf der Seite ([mmm_meal_slot_nav])
+   und im Kochmodus über den Schritten, eine Zeile Links ohne Aufzählung. */
+.mmm-meal-slot-nav__list,
+.mmm-cook-mode-slot__list {
+    display: inline;
+    list-style: none;
+    margin: 0;
+    padding: 0;
 }
 
-.mmm-meal-slot-nav__link--next {
-    margin-inline-start: auto;
-    text-align: end;
+.mmm-meal-slot-nav__item,
+.mmm-cook-mode-slot__item {
+    display: inline;
+}
+
+.mmm-meal-slot-nav__item + .mmm-meal-slot-nav__item::before,
+.mmm-cook-mode-slot__item + .mmm-cook-mode-slot__item::before {
+    content: " · ";
+}
+
+.mmm-cook-mode-slot {
+    padding: 0 16px;
+}
+
+.mmm-cook-mode-slot[hidden] {
+    display: none;
 }
 
 .mmm-cook-mode-exit {

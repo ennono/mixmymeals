@@ -93,11 +93,14 @@ $ok( 'the last nothing after it', is_array( $n ) && $m3->get_id() === $n['prev']
 echo '-- 2. [mmm_meal_slot_nav]' . PHP_EOL;
 $html = do_shortcode( '[mmm_meal_slot_nav meal_id="' . $m3->get_id() . '"]' );
 $ok( 'a nav', false !== strpos( $html, '<nav class="mmm-meal-slot-nav"' ) );
-$ok( 'back to the main dish', false !== strpos( $html, 'mmm-meal-slot-nav__link--prev" href="' . esc_url( get_permalink( $m1->get_id() ) ) . '"' ) && false !== strpos( $html, 'R1 Hauptgericht' ) );
-$ok( 'on to the side', false !== strpos( $html, 'mmm-meal-slot-nav__link--next" href="' . esc_url( get_permalink( $m2->get_id() ) ) . '"' ) && false !== strpos( $html, 'R2 Beilage' ) );
-$ok( 'and where it stands', false !== strpos( $html, 'mmm-meal-slot-nav__position' ) && false !== strpos( $html, '2' ) && false !== strpos( $html, '3' ) );
+$ok( 'labelled "also in this meal"', false !== strpos( $html, '<span class="mmm-meal-slot-nav__label">' . esc_html__( 'Also in this meal:', 'mixmymeals' ) . '</span>' ) );
+$ok( 'lists the main dish', false !== strpos( $html, '<a class="mmm-meal-slot-nav__link" href="' . esc_url( get_permalink( $m1->get_id() ) ) . '">R1 Hauptgericht</a>' ) );
+$ok( 'and the side', false !== strpos( $html, '<a class="mmm-meal-slot-nav__link" href="' . esc_url( get_permalink( $m2->get_id() ) ) . '">R2 Beilage</a>' ) );
+$ok( 'in the plan page\'s order', strpos( $html, 'R1 Hauptgericht' ) < strpos( $html, 'R2 Beilage' ) );
+$ok( 'not itself, no prev/next, no position', false === strpos( $html, 'R3 Salat' ) && false === strpos( $html, '__link--' ) && false === strpos( $html, '__position' ) );
 $html = do_shortcode( '[mmm_meal_slot_nav meal_id="' . $m1->get_id() . '"]' );
-$ok( 'the first prints no link back', false === strpos( $html, '__link--prev' ) && false !== strpos( $html, '__link--next' ) );
+$ok( 'the first lists the other two', 2 === substr_count( $html, 'mmm-meal-slot-nav__item' ) && false !== strpos( $html, 'R3 Salat' ) && false !== strpos( $html, 'R2 Beilage' ) );
+$ok( 'slot_others() is the list', array( $m1->get_id(), $m2->get_id() ) === $m3->slot_others() && array() === $m4->slot_others() );
 $ok( 'nothing for a meal alone', '' === do_shortcode( '[mmm_meal_slot_nav meal_id="' . $m4->get_id() . '"]' ) );
 $ok( 'nothing for a meal without a day', '' === do_shortcode( '[mmm_meal_slot_nav meal_id="' . $m6->get_id() . '"]' ) );
 $ok( 'nothing for a recipe', '' === do_shortcode( '[mmm_meal_slot_nav meal_id="' . $recipes[0] . '"]' ) );
@@ -151,7 +154,10 @@ $ok( 'the first leads on to the next', false !== strpos( $html, 'data-cook-next-
 $ok( 'naming it', false !== strpos( $html, 'data-cook-next-title="R3 Salat"' ) );
 $ok( 'no event while it is off', false === strpos( $html, 'data-cook-next-track' ) );
 $ok( 'the last leads nowhere', false === strpos( $button( $m2 ), 'data-cook-next-url' ) );
-$ok( 'nor does a meal alone', false === strpos( $button( $m4 ), 'data-cook-next-url' ) );
+$ok( 'nor does a meal alone', false === strpos( $button( $m4 ), 'data-cook-next-url' ) && false === strpos( $button( $m4 ), 'data-cook-slot' ) );
+$mmm_slot = preg_match( '/data-cook-slot="([^"]*)"/', $button( $m2 ), $mmm_m ) ? json_decode( html_entity_decode( $mmm_m[1], ENT_QUOTES ), true ) : null;
+$ok( 'the last still lists the others for switching', is_array( $mmm_slot ) && array( 'R1 Hauptgericht', 'R3 Salat' ) === array_column( $mmm_slot, 'title' ) );
+$ok( 'each opening the cooking mode there', is_array( $mmm_slot ) && add_query_arg( 'mmm_cook', '1', get_permalink( $m1->get_id() ) ) === $mmm_slot[0]['url'] );
 
 update_option( 'mixmymeals_matomo_cook_next_event', 'on' );
 update_option( 'mixmymeals_matomo_cook_next_event_name', '{recipe} ({position}/{count})' );
@@ -161,7 +167,7 @@ $ok( 'named after the next recipe and its place', false !== strpos( html_entity_
 
 echo '-- 6. Matomo registry and privacy text' . PHP_EOL;
 $ok( 'the event is in the registry', isset( Mixmymeals_Shortcodes::tracking_events()['cook_next'] ) );
-$sentence = rtrim( __( 'moving on in the cooking mode to the next recipe of the same meal, with that recipe and its place in the meal', 'mixmymeals' ), '.' );
+$sentence = rtrim( __( 'moving in the cooking mode to another recipe of the same meal, with that recipe and its place in the meal', 'mixmymeals' ), '.' );
 $ok( 'the privacy text names it while it is on', false !== strpos( wp_strip_all_tags( Mixmymeals_Privacy::policy_section_html() ), $sentence ) );
 delete_option( 'mixmymeals_matomo_cook_next_event' );
 delete_option( 'mixmymeals_matomo_cook_next_event_name' );
@@ -173,6 +179,7 @@ foreach ( array( 'frontend.js', 'frontend.min.js' ) as $file ) {
 	$js = (string) file_get_contents( $dir . $file );
 	$ok( $file . ' offers "Continue with …"', false !== strpos( $js, 'mmm-cook-mode-continue' ) && false !== strpos( $js, 'cookNextUrl' ) );
 	$ok( $file . ' opens the cooking mode under ?mmm_cook=1', false !== strpos( $js, 'mmm_cook' ) );
+	$ok( $file . ' lists the meal\'s other recipes', false !== strpos( $js, 'mmm-cook-mode-slot' ) && false !== strpos( $js, 'cookSlot' ) );
 }
 
 // Clean up.
