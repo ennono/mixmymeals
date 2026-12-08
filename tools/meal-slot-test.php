@@ -157,6 +157,8 @@ $ok( 'the last leads nowhere', false === strpos( $button( $m2 ), 'data-cook-next
 $ok( 'nor does a meal alone', false === strpos( $button( $m4 ), 'data-cook-next-url' ) && false === strpos( $button( $m4 ), 'data-cook-slot' ) );
 $mmm_slot = preg_match( '/data-cook-slot="([^"]*)"/', $button( $m2 ), $mmm_m ) ? json_decode( html_entity_decode( $mmm_m[1], ENT_QUOTES ), true ) : null;
 $ok( 'the last still lists the others for switching', is_array( $mmm_slot ) && array( 'R1 Hauptgericht', 'R3 Salat' ) === array_column( $mmm_slot, 'title' ) );
+$mmm_mid = preg_match( '/data-cook-slot="([^"]*)"/', $button( $m3 ), $mmm_m ) ? json_decode( html_entity_decode( $mmm_m[1], ENT_QUOTES ), true ) : null;
+$ok( 'in cycling order: after it first, then round', is_array( $mmm_mid ) && array( 'R2 Beilage', 'R1 Hauptgericht' ) === array_column( $mmm_mid, 'title' ) );
 $ok( 'each opening the cooking mode there', is_array( $mmm_slot ) && add_query_arg( 'mmm_cook', '1', get_permalink( $m1->get_id() ) ) === $mmm_slot[0]['url'] );
 
 update_option( 'mixmymeals_matomo_cook_next_event', 'on' );
@@ -179,7 +181,7 @@ foreach ( array( 'frontend.js', 'frontend.min.js' ) as $file ) {
 	$js = (string) file_get_contents( $dir . $file );
 	$ok( $file . ' offers "Continue with …"', false !== strpos( $js, 'mmm-cook-mode-continue' ) && false !== strpos( $js, 'cookNextUrl' ) );
 	$ok( $file . ' opens the cooking mode under ?mmm_cook=1', false !== strpos( $js, 'mmm_cook' ) );
-	$ok( $file . ' lists the meal\'s other recipes', false !== strpos( $js, 'mmm-cook-mode-slot' ) && false !== strpos( $js, 'cookSlot' ) );
+	$ok( $file . ' offers "Switch recipe"', false !== strpos( $js, 'mmm-cook-mode-switch' ) && false !== strpos( $js, 'cookSlot' ) );
 }
 
 // Clean up.

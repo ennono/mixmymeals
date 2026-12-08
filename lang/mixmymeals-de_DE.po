@@ -9038,8 +9038,8 @@ msgstr "Weiter mit %s"
 msgid "Cooking mode: next recipe"
 msgstr "Kochmodus: nächstes Rezept"
 
-msgid "Sent when somebody leaves the cooking mode for another recipe of the same meal (same day and meal type): \"Continue with …\" at the last step, or one of the recipes listed above the steps. {recipe} is that recipe, {position} its place among the recipes of that meal, {count} how many there are."
-msgstr "Wird gesendet, wenn jemand aus dem Kochmodus zu einem anderen Rezept derselben Mahlzeit (gleicher Tag und Mahlzeittyp) wechselt: über „Weiter mit …“ am letzten Schritt oder über eines der Rezepte über den Schritten. {recipe} ist dieses Rezept, {position} seine Stelle unter den Rezepten dieser Mahlzeit, {count} ihre Anzahl."
+msgid "Sent when somebody leaves the cooking mode for another recipe of the same meal (same day and meal type): \"Continue with …\" at the last step, or \"Switch recipe\" at any step. {recipe} is that recipe, {position} its place among the recipes of that meal, {count} how many there are."
+msgstr "Wird gesendet, wenn jemand aus dem Kochmodus zu einem anderen Rezept derselben Mahlzeit (gleicher Tag und Mahlzeittyp) wechselt: über „Weiter mit …“ am letzten Schritt oder über „Rezept wechseln“ bei jedem Schritt. {recipe} ist dieses Rezept, {position} seine Stelle unter den Rezepten dieser Mahlzeit, {count} ihre Anzahl."
 
 msgid "Next recipe"
 msgstr "Nächstes Rezept"
@@ -9052,6 +9052,13 @@ msgstr "Rezepte der Mahlzeit"
 
 msgid "Also in this meal:"
 msgstr "Auch in dieser Mahlzeit:"
+
+msgid "Switch recipe"
+msgstr "Rezept wechseln"
+
+#. translators: %s: title of the recipe the link switches to
+msgid "Switch to %s"
+msgstr "Wechseln zu %s"
 
 msgid "moving in the cooking mode to another recipe of the same meal, with that recipe, its place in the meal and the number of the meal and its plan"
 msgstr "der Wechsel im Kochmodus zu einem anderen Rezept derselben Mahlzeit, mit diesem Rezept, seiner Stelle in der Mahlzeit und der Nummer der Mahlzeit und ihres Plans"

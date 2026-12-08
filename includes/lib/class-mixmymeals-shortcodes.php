@@ -6775,7 +6775,7 @@ class Mixmymeals_Shortcodes {
 			),
 			'cook_next'  => array(
 				'label'       => __( 'Cooking mode: next recipe', 'mixmymeals' ),
-				'description' => __( 'Sent when somebody leaves the cooking mode for another recipe of the same meal (same day and meal type): "Continue with …" at the last step, or one of the recipes listed above the steps. {recipe} is that recipe, {position} its place among the recipes of that meal, {count} how many there are.', 'mixmymeals' ),
+				'description' => __( 'Sent when somebody leaves the cooking mode for another recipe of the same meal (same day and meal type): "Continue with …" at the last step, or "Switch recipe" at any step. {recipe} is that recipe, {position} its place among the recipes of that meal, {count} how many there are.', 'mixmymeals' ),
 				'category'    => __( 'Cooking mode', 'mixmymeals' ),
 				'action'      => __( 'Next recipe', 'mixmymeals' ),
 				'tokens'      => array( 'recipe', 'recipe_id', 'meal_id', 'plan_id', 'position', 'count' ),
@@ -7071,11 +7071,15 @@ class Mixmymeals_Shortcodes {
 		$links = array();
 		$next  = null;
 
-		foreach ( $ids as $index => $target ) {
+		/*
+		 * In cycling order: the recipes after this one, then those before
+		 * it — "Switch recipe" in the cooking mode takes the first, and the
+		 * page it opens does the same, so the link goes round the meal.
+		 */
+		$here  = (int) array_search( $meal->get_id(), $ids, true );
+		$cycle = array_slice( $ids, $here + 1, null, true ) + array_slice( $ids, 0, $here, true ); // Keys kept: they are the places.
 
-			if ( $target === $meal->get_id() ) {
-				continue;
-			}
+		foreach ( $cycle as $index => $target ) {
 
 			$link = self::cook_slot_link( $meal, $target, $index + 1, count( $ids ) );
 
@@ -7091,9 +7095,10 @@ class Mixmymeals_Shortcodes {
 		}
 
 		/*
-		 * Every other recipe of the meal, so the cooking mode can switch at
-		 * any step (data-cook-slot, a list); and the next one apart, for
-		 * "Continue with …" at the last step.
+		 * Every other recipe of the meal in cycling order (data-cook-slot, a
+		 * list; the cooking mode's "Switch recipe" takes the first, at any
+		 * step); and the next one apart, for "Continue with …" at the last
+		 * step.
 		 */
 		if ( ! empty( $links ) ) {
 			$attrs .= ' data-cook-slot="' . esc_attr( (string) wp_json_encode( $links ) ) . '"';

@@ -978,32 +978,26 @@ jQuery(function ($) {
             );
         }
 
-        // The other recipes of the same meal, switchable at any step.
+        // "Switch recipe": at any step, to the next recipe of the same meal
+        // (the server orders the list so that it goes round the meal).
         let slot = $(origin).data('cookSlot');
         if (!Array.isArray(slot)) slot = [];
         const $slot = overlay.find('.mmm-cook-mode-slot');
+        const target = slot.find(function (item) { return item && item.url; });
 
-        if (slot.length) {
-            const label = labels.slot || '';
-            const $list = $('<ul class="mmm-cook-mode-slot__list"></ul>');
-            slot.forEach(function (item) {
-                if (!item || !item.url) return;
-                const $a = $('<a class="mmm-cook-mode-slot__link"></a>')
-                    .attr('href', item.url).text(item.title || '');
-                $a.on('click', function (e) {
-                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.which === 2) return;
-                    e.preventDefault();
-                    mmmTrackEvent(item.track).always(function () {
-                        window.location.href = item.url;
-                    });
+        if (target) {
+            const $a = $('<a class="mmm-cook-mode-switch"></a>')
+                .attr('href', target.url)
+                .attr('title', (labels.switch_to || '%s').replace('%s', target.title || ''))
+                .text(labels['switch'] || '');
+            $a.on('click', function (e) {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.which === 2) return;
+                e.preventDefault();
+                mmmTrackEvent(target.track).always(function () {
+                    window.location.href = target.url;
                 });
-                $list.append($('<li class="mmm-cook-mode-slot__item"></li>').append($a));
             });
-            if ($list.children().length) {
-                $slot.attr('aria-label', label.replace(/:\s*$/, ''))
-                    .append($('<span class="mmm-cook-mode-slot__label"></span>').text(label))
-                    .append(' ').append($list).prop('hidden', false);
-            }
+            $slot.append($a).prop('hidden', false);
         }
 
         function renderStep() {
