@@ -321,17 +321,6 @@ class Mixmymeals_Rest_Api {
 		);
 		register_post_meta(
 			'mmm_ingredient',
-			'_mmm_diet_type',
-			array(
-				'type'              => 'string',
-				'single'            => true,
-				'show_in_rest'      => true,
-				'sanitize_callback' => 'sanitize_text_field',
-				'auth_callback'     => $can_edit,
-			)
-		);
-		register_post_meta(
-			'mmm_ingredient',
 			'_mmm_default_unit',
 			array(
 				'type'              => 'string',
@@ -3010,9 +2999,8 @@ class Mixmymeals_Rest_Api {
 			 * mehr aus `_mmm_diet_type`: seit der Umstellung auf Terme stand
 			 * hier bei jeder migrierten Zutat '' — die Einstufung lag im Term,
 			 * das Feld las die alte Zeile. Es behauptete damit ausgerechnet
-			 * das Gegenteil dessen, wofür es da ist. Der Rueckfall auf das Meta
-			 * steckt in Mixmymeals_Diet::for_post() und gilt weiter für alles,
-			 * was nie angefasst wurde.
+			 * das Gegenteil dessen, wofür es da ist. Seit 4.34.0 liest
+			 * Mixmymeals_Diet::for_post() das alte Meta gar nicht mehr.
 			 */
 			'own_diet_type'           => Mixmymeals_Diet::strongest( Mixmymeals_Diet::for_post( $post_id ), 'diet' ),
 		);
@@ -7056,10 +7044,10 @@ class Mixmymeals_Rest_Api {
 	}
 
 	/**
-	 * Where the plugin still reads legacy author meta (BUS-137, part A):
-	 * recipes and plans with no `mmm_author` term whose old per-post fields
-	 * get_author_data() falls back to. Read only — a measurement before the
-	 * fallback can be removed, which happens only once this is empty.
+	 * Recipes and plans with no `mmm_author` term but old per-post author
+	 * fields (BUS-137, part A). Until 4.34.0 get_author_data() fell back to
+	 * them; since then nothing reads them, so an entry here is a credit that
+	 * no longer shows (a restored backup, say). Read only.
 	 *
 	 * @return array{legacy_reads_author: array<int, array<string, mixed>>}
 	 */
@@ -7132,11 +7120,12 @@ class Mixmymeals_Rest_Api {
 	 * read only.
 	 *
 	 * - `legacy_reads_diet`: ingredients and products without `mmm_diet`
-	 *   terms whose old single-value meta Mixmymeals_Diet::for_post() reads.
-	 *   These are listed, never migrated automatically: whether "no
+	 *   terms but with the old single-value meta. Mixmymeals_Diet::for_post()
+	 *   read it until 4.34.0; since then an entry is a classification that no
+	 *   longer counts. Listed, never migrated automatically: whether "no
 	 *   classification" is intended is the site owner's call.
-	 * - `legacy_reads_indivisible`: units with no divisor of their own whose
-	 *   `_mmm_is_indivisible` get_divisor() still reads.
+	 * - `legacy_reads_indivisible`: units with no divisor of their own but a
+	 *   truthy `_mmm_is_indivisible`, which get_divisor() read until 4.34.0.
 	 * - `nutrition_legacy_zeros`: ingredients and products with a stored 0
 	 *   in a nutrition field and no review mark
 	 *   (Mixmymeals_Ingredient::META_ZEROS_REVIEWED). Before 3.52.0 a blank

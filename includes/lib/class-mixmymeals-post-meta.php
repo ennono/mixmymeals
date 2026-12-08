@@ -4896,7 +4896,7 @@ class Mixmymeals_Post_Meta {
 		echo '<tr><th scope="row"><label for="mmm_author_link_text">'
 			. esc_html__( 'Link Text', 'mixmymeals' ) . '</label></th>'
 			. '<td><input type="text" class="regular-text" id="mmm_author_link_text" name="mmm_author_link_text" value="'
-			. esc_attr( (string) get_post_meta( $post->ID, self::AUTHOR_LINK_TEXT, true ) ) . '" />'
+			. esc_attr( (string) self::get_author_data( $post->ID )['link_text'] ) . '" />'
 			. '<p class="description">'
 			. esc_html__( 'Optional. Defaults to the domain of the link.', 'mixmymeals' )
 			. '</p></td></tr>';
@@ -5233,14 +5233,13 @@ class Mixmymeals_Post_Meta {
 	public static function get_author_data( int $post_id ): array {
 
 		/*
-		 * The author lives on a term since the taxonomy was introduced, so that
-		 * one person exists once and gets an archive of their contributions.
-		 * This method is the only place that decides where the fields come from
-		 * — every get_author_*() reads through here, so they cannot disagree.
+		 * The author lives on a term, so that one person exists once. This
+		 * method is the only place that decides where the fields come from —
+		 * every get_author_*() reads through here, so they cannot disagree.
 		 *
-		 * The legacy per-post meta stays readable as a fallback: an install that
-		 * has not run the migration yet, or a post restored from an older
-		 * backup, must show its credit rather than silently drop it.
+		 * The old per-post meta is no longer read (4.34.0, BUS-137): /audit's
+		 * `legacy_reads_author` found no post that still depended on it. A
+		 * post without a term has no external author.
 		 */
 		$term = Mixmymeals_Author::get_post_data( $post_id );
 
@@ -5248,16 +5247,14 @@ class Mixmymeals_Post_Meta {
 			return $term;
 		}
 
-		$social = get_post_meta( $post_id, self::AUTHOR_SOCIAL, true );
-
 		return array(
-			'name'      => trim( (string) get_post_meta( $post_id, self::AUTHOR_NAME, true ) ),
-			'text'      => trim( (string) get_post_meta( $post_id, self::AUTHOR_TEXT, true ) ),
-			'url'       => trim( (string) get_post_meta( $post_id, self::AUTHOR_URL, true ) ),
-			'link_text' => trim( (string) get_post_meta( $post_id, self::AUTHOR_LINK_TEXT, true ) ),
-			'nofollow'  => '1' === (string) get_post_meta( $post_id, self::AUTHOR_NOFOLLOW, true ),
-			'social'    => is_array( $social ) ? array_values( array_filter( $social ) ) : array(),
-			'image'     => (int) get_post_meta( $post_id, self::AUTHOR_IMAGE, true ),
+			'name'      => '',
+			'text'      => '',
+			'url'       => '',
+			'link_text' => '',
+			'nofollow'  => false,
+			'social'    => array(),
+			'image'     => 0,
 		);
 	}
 
@@ -5271,9 +5268,8 @@ class Mixmymeals_Post_Meta {
 	 * author appears — which is the point of the taxonomy, and the reason a
 	 * typo in the name creates a second person rather than renaming the first.
 	 *
-	 * Legacy post meta is cleared for this post on the way, so a half-migrated
-	 * install cannot end up with the term saying one thing and the old fallback
-	 * another.
+	 * Leftover pre-taxonomy post meta is cleared for this post on the way;
+	 * nothing reads it any more, but it should not outlive a rewrite.
 	 *
 	 * @param int   $post_id Post ID.
 	 * @param array $data    name, text, url, link_text, nofollow, social, image.
@@ -5303,8 +5299,9 @@ class Mixmymeals_Post_Meta {
 	/**
 	 * Drops the pre-taxonomy author meta of one post.
 	 *
-	 * Only ever called when that post's credit is being rewritten, so the
-	 * fallback in get_author_data() keeps covering posts nobody has touched yet.
+	 * Only ever called when that post's credit is being rewritten. The rows are
+	 * inert (nothing reads them since 4.34.0); deleting them all is a later
+	 * step of BUS-137, after an export.
 	 *
 	 * @param int $post_id Post ID.
 	 * @return void

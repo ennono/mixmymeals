@@ -188,19 +188,12 @@ class Mixmymeals_Ingredient_Amount {
 	const META_DIVISOR = '_mmm_unit_divisor';
 
 	/**
-	 * The pre-3.2 boolean flag. Only read, and only until migrate_indivisible()
-	 * has run — see get_divisor().
+	 * The pre-3.2 boolean flag. Not read since 4.34.0 (BUS-137); named for
+	 * the clean-up in set_divisor() and /audit's `legacy_reads_indivisible`.
 	 *
 	 * @var string
 	 */
 	const META_LEGACY_INDIVISIBLE = '_mmm_is_indivisible';
-
-	/**
-	 * Option gating the one-off move of the flag into the divisor.
-	 *
-	 * @var string
-	 */
-	const MIGRATION_OPTION = 'mixmymeals_unit_divisor_version';
 
 	/**
 	 * Setter: How finely this unit may be split. 1 = whole ones only, 2 =
@@ -227,17 +220,16 @@ class Mixmymeals_Ingredient_Amount {
 			delete_post_meta( $this->post_id, self::META_DIVISOR );
 		}
 
-		// Never leave the superseded flag behind to be picked up as a
-		// fallback below.
+		// The superseded flag is inert, but should not outlive a write.
 		delete_post_meta( $this->post_id, self::META_LEGACY_INDIVISIBLE );
 	}
 
 	/**
 	 * Getter: How finely the unit may be split, 0 when it takes any amount.
 	 *
-	 * Falls back to the old boolean flag for units the migration has not
-	 * reached yet — an install restoring a backup mid-upgrade must not
-	 * suddenly treat its eggs as divisible.
+	 * Only the divisor answers (4.34.0, BUS-137): the old boolean flag was a
+	 * fallback until /audit's `legacy_reads_indivisible` found no unit left
+	 * that needed it, and its one-off migration went with it.
 	 *
 	 * @return int
 	 */
@@ -248,11 +240,7 @@ class Mixmymeals_Ingredient_Amount {
 
 		$divisor = (int) get_post_meta( $this->post_id, self::META_DIVISOR, true );
 
-		if ( $divisor >= 1 ) {
-			return $divisor;
-		}
-
-		return get_post_meta( $this->post_id, self::META_LEGACY_INDIVISIBLE, true ) ? 1 : 0;
+		return $divisor >= 1 ? $divisor : 0;
 	}
 
 	/**
@@ -294,60 +282,6 @@ class Mixmymeals_Ingredient_Amount {
 	 */
 	public function set_indivisible( bool $is_indivisible ): void {
 		$this->set_divisor( $is_indivisible ? 1 : 0 );
-	}
-
-	/**
-	 * Moves the pre-3.2 boolean flag into the divisor, once per install.
-	 *
-	 * Attached from mixmymeals.php. The fallback in get_divisor() means an
-	 * un-migrated unit already behaves correctly; this only tidies the rows so
-	 * the fallback can be dropped later.
-	 *
-	 * @return int Number of units migrated.
-	 */
-	public static function migrate_indivisible(): int {
-
-		if ( (int) get_option( self::MIGRATION_OPTION ) >= 1 ) {
-			return 0;
-		}
-
-		global $wpdb;
-
-		/*
-		 * Every row carrying the flag, whatever its value — the falsy ones have
-		 * to be deleted too, or the fallback in get_divisor() keeps reading
-		 * them forever.
-		 */
-		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-off migration over a meta key with no API equivalent.
-			$wpdb->prepare(
-				"SELECT post_id, meta_value FROM {$wpdb->postmeta} WHERE meta_key = %s",
-				self::META_LEGACY_INDIVISIBLE
-			)
-		);
-
-		$migrated = 0;
-
-		foreach ( $rows as $row ) {
-			$post_id = (int) $row->post_id;
-
-			/*
-			 * Only a truthy flag becomes a divisor. "0" and "" mean the unit was
-			 * explicitly divisible, and SQL does not agree with PHP about that:
-			 * `meta_value != ''` matches the string "0", so filtering in the
-			 * query turned "may be split" into "whole ones only" — the exact
-			 * opposite — for any row stored that way.
-			 */
-			if ( $row->meta_value && ! get_post_meta( $post_id, self::META_DIVISOR, true ) ) {
-				update_post_meta( $post_id, self::META_DIVISOR, 1 );
-				++$migrated;
-			}
-
-			delete_post_meta( $post_id, self::META_LEGACY_INDIVISIBLE );
-		}
-
-		update_option( self::MIGRATION_OPTION, 1, false );
-
-		return $migrated;
 	}
 
 	/**

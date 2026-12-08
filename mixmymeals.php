@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MixMyMeals
- * Version: 4.33.0
+ * Version: 4.34.0
  * Plugin URI:
  * Description: Build recipes, plan weekly meals and generate shopping lists — with a frontend planner and nutrition data.
  * Author: Timo Fricke
@@ -102,7 +102,7 @@ function mixmymeals() {
 	// Must match the Version header above: this string is the cache buster on
 	// every enqueued script and stylesheet, so a stale value serves old assets
 	// to everyone who already has them cached.
-	$instance = Mixmymeals::instance( __FILE__, '4.33.0' );
+	$instance = Mixmymeals::instance( __FILE__, '4.34.0' );
 
 	if ( is_null( $instance->settings ) ) {
 		$instance->settings = Mixmymeals_Settings::instance( $instance );
@@ -153,8 +153,6 @@ Mixmymeals_Meal_Plan::register_access();
 Mixmymeals_Author::register_term_admin();
 // Autorenbild im Benutzerprofil: das Bild der Autorenbox für WordPress-Autoren.
 Mixmymeals_Author::register_user_admin();
-// Einmalige Überführung des alten Unteilbar-Flags in den Teiler der Einheit.
-add_action( 'admin_init', array( 'Mixmymeals_Ingredient_Amount', 'migrate_indivisible' ) );
 add_action( 'admin_init', array( 'Mixmymeals_Meal', 'migrate_notes' ) );
 // Between the post type registrations (init:10) and the flush (init:99).
 add_action( 'init', array( 'Mixmymeals_Post_Types', 'maybe_flush_equipment_rules' ), 95 );

@@ -24,9 +24,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * same keys the post meta used, so nothing in the reading code had to learn new
  * names.
  *
- * Post meta stays readable as a fallback (see get_post_data()): an install that
- * has not run the migration yet, or a post that arrived afterwards from a
- * backup, must not silently lose its credit.
+ * Only the term is read (4.34.0, BUS-137). The old per-post fields were a
+ * fallback until the measurement in /audit (`legacy_reads_author`) showed no
+ * post left that needed them; the one-off migration went with it.
  */
 class Mixmymeals_Author {
 
@@ -50,22 +50,8 @@ class Mixmymeals_Author {
 	const IMAGE     = '_mmm_author_image';
 
 	/**
-	 * Bumped when the migration has to run again.
-	 *
-	 * @var string
-	 */
-	const MIGRATION_OPTION = 'mixmymeals_author_taxonomy_version';
-
-	/**
-	 * Current migration version.
-	 *
-	 * @var int
-	 */
-	const MIGRATION_VERSION = 1;
-
-	/**
 	 * Attaches the admin-side hooks once per request: the extra fields on the
-	 * term forms and the one-off migration. Called from mixmymeals.php, the
+	 * term forms. Called from mixmymeals.php, the
 	 * same pattern as Mixmymeals_Recipe::register_cook_count().
 	 *
 	 * The taxonomy itself is NOT registered here — that belongs in
@@ -88,9 +74,6 @@ class Mixmymeals_Author {
 		add_action( self::TAXONOMY . '_edit_form_fields', array( __CLASS__, 'render_edit_fields' ) );
 		add_action( 'created_' . self::TAXONOMY, array( __CLASS__, 'save_term_fields' ) );
 		add_action( 'edited_' . self::TAXONOMY, array( __CLASS__, 'save_term_fields' ) );
-
-		// One-off move of the legacy per-post fields into terms.
-		add_action( 'admin_init', array( __CLASS__, 'maybe_migrate' ) );
 
 		add_filter( 'rest_prepare_taxonomy', array( __CLASS__, 'hide_block_editor_panel' ), 10, 3 );
 	}
@@ -353,141 +336,6 @@ class Mixmymeals_Author {
 		}
 
 		update_term_meta( $term_id, self::SOCIAL, $social );
-	}
-
-	/*
-	---------------------------------------------------------------------
-	 * Migration
-	 * ------------------------------------------------------------------ */
-
-	/**
-	 * Runs the one-off move of the legacy per-post author fields into terms.
-	 *
-	 * @return void
-	 */
-	public static function maybe_migrate(): void {
-
-		if ( (int) get_option( self::MIGRATION_OPTION ) >= self::MIGRATION_VERSION ) {
-			return;
-		}
-
-		self::migrate();
-
-		update_option( self::MIGRATION_OPTION, self::MIGRATION_VERSION, false );
-	}
-
-	/**
-	 * Moves every post that carries the legacy author meta onto a term.
-	 *
-	 * Posts sharing a name end up on one term, which is the entire point of the
-	 * move — but it also means the first post to be processed decides the bio,
-	 * link and picture. Later posts only fill fields the term does not have yet,
-	 * so a fuller record never loses to a sparser one.
-	 *
-	 * The legacy meta is deliberately left in place. It costs a few rows and is
-	 * the only way back if a name collision merged two people who happened to
-	 * share one; get_post_data() reads the term, so the stale rows are inert.
-	 *
-	 * @return array Counts: posts, terms, skipped.
-	 */
-	public static function migrate(): array {
-
-		$stats = array(
-			'posts'   => 0,
-			'terms'   => 0,
-			'skipped' => 0,
-		);
-
-		$post_ids = get_posts(
-			array(
-				'post_type'        => array( 'mmm_recipe', 'mmm_meal_plan' ),
-				'post_status'      => 'any',
-				'numberposts'      => -1,
-				'fields'           => 'ids',
-				'suppress_filters' => false,
-				'meta_query'       => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- one-off migration.
-					array(
-						'key'     => Mixmymeals_Post_Meta::AUTHOR_NAME,
-						'value'   => '',
-						'compare' => '!=',
-					),
-				),
-			)
-		);
-
-		foreach ( $post_ids as $post_id ) {
-
-			$post_id = (int) $post_id;
-
-			// Already moved: never overwrite a term assignment that exists.
-			if ( self::get_post_term( $post_id ) ) {
-				++$stats['skipped'];
-				continue;
-			}
-
-			$legacy = Mixmymeals_Post_Meta::get_author_data( $post_id );
-
-			if ( '' === trim( (string) $legacy['name'] ) ) {
-				++$stats['skipped'];
-				continue;
-			}
-
-			$known   = (bool) get_term_by( 'name', $legacy['name'], self::TAXONOMY );
-			$term_id = self::find_or_create( $legacy['name'] );
-
-			if ( ! $term_id ) {
-				++$stats['skipped'];
-				continue;
-			}
-
-			if ( ! $known ) {
-				++$stats['terms'];
-			}
-
-			self::save_term_data( $term_id, self::merge_into_term( $term_id, $legacy ) );
-			self::assign( $post_id, $term_id );
-
-			++$stats['posts'];
-		}
-
-		return $stats;
-	}
-
-	/**
-	 * Fills the gaps of an existing term from a legacy record without
-	 * overwriting anything already stored on it.
-	 *
-	 * @param int   $term_id Term ID.
-	 * @param array $legacy  Legacy author data of one post.
-	 * @return array
-	 */
-	private static function merge_into_term( int $term_id, array $legacy ): array {
-
-		$current = self::get_term_data( $term_id );
-
-		if ( empty( $current ) ) {
-			return $legacy;
-		}
-
-		foreach ( array( 'text', 'url', 'link_text' ) as $key ) {
-			if ( '' === trim( (string) $current[ $key ] ) ) {
-				$current[ $key ] = $legacy[ $key ];
-			}
-		}
-
-		if ( empty( $current['social'] ) ) {
-			$current['social'] = $legacy['social'];
-		}
-
-		if ( ! $current['image'] ) {
-			$current['image'] = $legacy['image'];
-		}
-
-		// nofollow is a deliberate choice, not a gap: once any contribution asked
-		// for it, it stays on for the author.
-		$current['nofollow'] = $current['nofollow'] || ! empty( $legacy['nofollow'] );
-
-		return $current;
 	}
 
 	/*

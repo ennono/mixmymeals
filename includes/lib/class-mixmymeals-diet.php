@@ -901,8 +901,7 @@ class Mixmymeals_Diet {
 	 * classified that post; the legacy meta beside it is then a leftover, and
 	 * reading it would resurrect a value that was deliberately replaced.
 	 *
-	 * With no terms the old single-value meta still answers, so an install
-	 * that has not been migrated keeps working exactly as before.
+	 * No terms, no diet: the old single-value meta is no longer read.
 	 *
 	 * @param int $post_id Ingredient or product ID.
 	 * @return string[] Known diet slugs.
@@ -927,19 +926,14 @@ class Mixmymeals_Diet {
 		$terms = get_the_terms( $post_id, self::TAXONOMY );
 		$slugs = ( $terms && ! is_wp_error( $terms ) ) ? wp_list_pluck( $terms, 'slug' ) : array();
 
-		if ( ! empty( $slugs ) ) {
-			$result = array_values( array_filter( $slugs, array( __CLASS__, 'is_known' ) ) );
-		} else {
-
-			$meta = get_post_meta(
-				$post_id,
-				'mmm_product' === get_post_type( $post_id ) ? self::LEGACY_META_PRODUCT : self::LEGACY_META_INGREDIENT,
-				true
-			);
-
-			$meta   = self::resolve( (string) $meta );
-			$result = '' !== $meta ? array( $meta ) : array();
-		}
+		/*
+		 * Only the terms answer (4.34.0, BUS-137). The old single-value meta
+		 * was a fallback for posts without terms until /audit's
+		 * `legacy_reads_diet` found none left. Reading it had a cost besides:
+		 * removing every term could not remove a classification, because the
+		 * meta came back from underneath.
+		 */
+		$result = array_values( array_filter( $slugs, array( __CLASS__, 'is_known' ) ) );
 
 		self::memo( $post_id, $result );
 
@@ -1034,9 +1028,10 @@ class Mixmymeals_Diet {
 		wp_set_object_terms( $post_id, $known, self::TAXONOMY, false );
 
 		/*
-		 * Die alte Meta-Zeile verschwindet mit dem Schreiben — und das ist der
-		 * Kern einer Sache, die lange falsch war: for_post() fällt auf das Meta
-		 * zurück, sobald keine Terme da sind. Eine Einstufung zu löschen war
+		 * Die alte Meta-Zeile verschwindet mit dem Schreiben. Seit 4.34.0
+		 * liest sie niemand mehr; bis dahin war sie der Kern einer Sache, die
+		 * lange falsch war: for_post() fiel auf das Meta zurück, sobald keine
+		 * Terme da waren. Eine Einstufung zu löschen war
 		 * deshalb unmöglich. Man nahm die Terme weg, und beim nächsten Lesen
 		 * stand wieder „vegan“ da, aus einer Zeile, die niemand mehr sah. Auf
 		 * stopfnicht.de trugen vier Zutaten dadurch eine Vegan-Pille, deren

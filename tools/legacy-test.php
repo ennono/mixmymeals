@@ -97,7 +97,7 @@ foreach ( array( 'legacy_reads_diet', 'legacy_reads_indivisible', 'nutrition_leg
 mmm_lg_assert( array_key_exists( 'legacy_reads_author', $rec_data['counts'] ), 'recipes: legacy_reads_author vorhanden' );
 mmm_lg_assert( array_key_exists( 'ingredients_without_nutrition', $ing_data['counts'] ) && array_key_exists( 'recipes_without_image', $rec_data['counts'] ), 'bestehende Gruppen unverändert da' );
 
-echo "\n-- 2. Diät: alte Meta ohne Begriffe wird gelesen\n";
+echo "\n-- 2. Diät: alte Meta ohne Begriffe (gelistet, seit 4.34.0 nicht mehr gelesen)\n";
 
 $ing = mmm_lg_post( 'mmm_ingredient', 'T Altdiät' );
 update_post_meta( $ing, Mixmymeals_Diet::LEGACY_META_INGREDIENT, 'vegan' );
@@ -110,6 +110,8 @@ $rows = mmm_lg_by_id( mmm_lg_audit( 'ingredients' ), 'legacy_reads_diet' );
 mmm_lg_assert( 'vegan' === ( $rows[ $ing ]['value'] ?? '' ) && 'ingredient' === ( $rows[ $ing ]['type'] ?? '' ), 'ohne Begriffe gelistet, mit altem Wert' );
 mmm_lg_assert( ! isset( $rows[ $ing_tagged ] ), 'mit Begriff nicht (die Meta wird nicht gelesen)' );
 mmm_lg_assert( 'vegan' === get_post_meta( $ing, Mixmymeals_Diet::LEGACY_META_INGREDIENT, true ) && ! wp_get_object_terms( $ing, Mixmymeals_Diet::TAXONOMY ), 'nichts migriert' );
+mmm_lg_assert( array() === Mixmymeals_Diet::for_post( $ing ), 'for_post() liest die alte Meta nicht mehr' );
+mmm_lg_assert( ! in_array( 'vegan', Mixmymeals_Diet::for_post( $ing_tagged ), true ), 'mit Begriff: nur der Begriff' );
 
 echo "\n-- 3. Einheit: altes „unteilbar“ ohne Teiler\n";
 
@@ -122,6 +124,9 @@ update_post_meta( $unit_new, Mixmymeals_Ingredient_Amount::META_DIVISOR, 2 );
 $rows = mmm_lg_by_id( mmm_lg_audit( 'ingredients' ), 'legacy_reads_indivisible' );
 mmm_lg_assert( isset( $rows[ $unit_old ] ) && $ing === $rows[ $unit_old ]['ingredient_id'], 'ohne Teiler gelistet' );
 mmm_lg_assert( ! isset( $rows[ $unit_new ] ), 'mit eigenem Teiler nicht' );
+mmm_lg_assert( 0 === ( new Mixmymeals_Ingredient_Amount( $unit_old ) )->get_divisor(), 'get_divisor() liest das alte Flag nicht mehr' );
+mmm_lg_assert( 2 === ( new Mixmymeals_Ingredient_Amount( $unit_new ) )->get_divisor(), 'eigener Teiler gilt' );
+mmm_lg_assert( ! method_exists( 'Mixmymeals_Ingredient_Amount', 'migrate_indivisible' ) && ! method_exists( 'Mixmymeals_Author', 'maybe_migrate' ), 'Migrationen entfernt' );
 
 echo "\n-- 4. Autor: alte Post-Meta ohne Begriff\n";
 
@@ -133,6 +138,16 @@ Mixmymeals_Post_Meta::save_author_data( $rec_new, array( 'name' => 'T Max' ) );
 $rows = mmm_lg_by_id( mmm_lg_audit( 'recipes' ), 'legacy_reads_author' );
 mmm_lg_assert( 'T Erika' === ( $rows[ $rec ]['value'][ Mixmymeals_Post_Meta::AUTHOR_NAME ] ?? '' ) && 'mmm_recipe' === ( $rows[ $rec ]['type'] ?? '' ), 'alte Meta gelistet' );
 mmm_lg_assert( ! isset( $rows[ $rec_new ] ), 'mit Begriff nicht' );
+mmm_lg_assert( '' === Mixmymeals_Post_Meta::get_author_data( $rec )['name'] && ! Mixmymeals_Post_Meta::has_external_author( $rec ), 'get_author_data() liest die alte Meta nicht mehr' );
+mmm_lg_assert( 'T Max' === Mixmymeals_Post_Meta::get_author_data( $rec_new )['name'], 'Begriff gilt' );
+
+// Das Feld „Linktext“ im Kasten las bis 4.34.0 die alte Post-Meta, zeigte beim
+// Autor als Begriff also nichts und leerte dessen Linktext beim Speichern.
+Mixmymeals_Post_Meta::save_author_data( $rec_new, array( 'name' => 'T Max', 'url' => 'https://example.org', 'link_text' => 'T Seite' ) );
+ob_start();
+( new Mixmymeals_Post_Meta() )->render_author_metabox( get_post( $rec_new ) );
+$mmm_box = (string) ob_get_clean();
+mmm_lg_assert( (bool) preg_match( '/id="mmm_author_link_text"[^>]*value="T Seite"/', $mmm_box ), 'Kasten zeigt den Linktext des Begriffs' );
 
 echo "\n-- 5. Alte Nullwerte\n";
 

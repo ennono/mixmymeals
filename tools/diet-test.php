@@ -88,7 +88,7 @@ $legacy    = mk_ing( 'T Alt', array(), 'vegetarian' );
 t( 'eigene Angabe', 'vegan', ( new Mixmymeals_Ingredient( $vegan_ing ) )->get_diet_type() );
 t( 'mehrwertig', 'gluten_free,vegan', sorted( ( new Mixmymeals_Ingredient( $multi ) )->get_diets() ) );
 t( 'ohne Angabe', '', ( new Mixmymeals_Ingredient( $leer ) )->get_diets() );
-t( 'Legacy-Meta ohne Terme', 'vegetarian', ( new Mixmymeals_Ingredient( $legacy ) )->get_diets() );
+t( 'Legacy-Meta ohne Terme wird nicht gelesen (4.34.0)', '', ( new Mixmymeals_Ingredient( $legacy ) )->get_diets() );
 t( 'unbekannter Slug wird verworfen', 'vegan', (function() {
 	$i = mk_ing( 'T Filter' ); ( new Mixmymeals_Ingredient( $i ) )->set_diets( array( 'vegan', 'paleo' ) );
 	return ( new Mixmymeals_Ingredient( $i ) )->get_diets();
@@ -745,7 +745,7 @@ $legacy_ing = trash( wp_insert_post( array( 'post_type' => 'mmm_ingredient', 'po
 update_post_meta( $legacy_ing, Mixmymeals_Diet::LEGACY_META_INGREDIENT, 'vegan' );
 
 t( 'Ausgangslage: Meta traegt die Einstufung', 'vegan', $del_meta( $legacy_ing ) );
-t( 'und for_post faellt darauf zurueck', 'vegan', implode( ',', Mixmymeals_Diet::for_post( $legacy_ing ) ) );
+t( 'for_post liest sie nicht (seit 4.34.0)', '', implode( ',', Mixmymeals_Diet::for_post( $legacy_ing ) ) );
 
 // Leer schreiben — der Weg, den diets/bulk und diet_type: "" beide nehmen.
 Mixmymeals_Diet::set_for_post( $legacy_ing, array() );
@@ -773,7 +773,7 @@ $del_ing  = trash( wp_insert_post( array( 'post_type' => 'mmm_ingredient', 'post
 $del_prod = trash( wp_insert_post( array( 'post_type' => 'mmm_product', 'post_title' => 'ZZ Paket', 'post_status' => 'publish', 'post_parent' => $del_ing ) ) );
 update_post_meta( $del_prod, Mixmymeals_Diet::LEGACY_META_PRODUCT, 'vegan' );
 
-t( 'Produkt: Rueckfall auf die eigene Zeile', 'vegan', implode( ',', Mixmymeals_Diet::for_post( $del_prod ) ) );
+t( 'Produkt: eigene Zeile wird nicht gelesen', '', implode( ',', Mixmymeals_Diet::for_post( $del_prod ) ) );
 Mixmymeals_Diet::set_for_post( $del_prod, array() );
 t( 'Produkt: Zeile weg', '', (string) get_post_meta( $del_prod, Mixmymeals_Diet::LEGACY_META_PRODUCT, true ) );
 t( 'Produkt: kein Rueckfall mehr', '', implode( ',', Mixmymeals_Diet::for_post( $del_prod ) ) );
@@ -918,7 +918,7 @@ t( 'former_key() fuer die Theme-Texte', 'vegetarian', Mixmymeals_Diet::former_ke
 t( 'REST nimmt alten Schluessel und neuen Slug', true,
    in_array( 'vegetarian', Mixmymeals_Diet::axis_slugs( 'diet' ), true ) && in_array( 'zz-vegetarisch', Mixmymeals_Diet::axis_slugs( 'diet' ), true ) );
 t( 'die zugeordnete Zutat ist vegetarisch', 'zz-vegetarisch', ( new Mixmymeals_Ingredient( $mmm_used ) )->get_diet_type() );
-t( 'alte Meta "vegetarian" erreicht den Nachfolger', 'zz-vegetarisch', ( new Mixmymeals_Ingredient( $mmm_legacy ) )->get_diet_type() );
+t( 'alte Meta "vegetarian" wird nicht mehr gelesen', '', ( new Mixmymeals_Ingredient( $mmm_legacy ) )->get_diet_type() );
 $mmm_rv = Mixmymeals_Recipe::resolve_archive_view( 'vegetarian' );
 t( '/rezepte/vegetarian/ fuehrt weiter zum Nachfolger', 'diet:zz-vegetarisch', $mmm_rv ? $mmm_rv['kind'] . ':' . $mmm_rv['value'] : '' );
 ( new Mixmymeals_Ingredient( $mmm_legacy ) )->set_diet_type( 'vegetarian' );

@@ -4543,15 +4543,11 @@ class Mixmymeals_Recipe {
 			return;
 		}
 
-		// The legacy diet fields Mixmymeals_Diet::for_post() still falls back
-		// to, and the ingredient's pointer at the product its figures come from.
-		if ( in_array( $meta_key, array( Mixmymeals_Diet::LEGACY_META_INGREDIENT, Mixmymeals_Product::META_REFERENCE ), true ) ) {
+		// The ingredient's pointer at the product its figures come from. (The
+		// legacy diet fields were watched here too until 4.34.0, when
+		// Mixmymeals_Diet::for_post() stopped reading them.)
+		if ( Mixmymeals_Product::META_REFERENCE === $meta_key ) {
 			self::mark_ingredient_dirty( $post_id );
-			return;
-		}
-
-		if ( Mixmymeals_Diet::LEGACY_META_PRODUCT === $meta_key ) {
-			self::mark_ingredient_dirty( (int) wp_get_post_parent_id( $post_id ) );
 		}
 	}
 

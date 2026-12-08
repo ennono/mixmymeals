@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.33.0
+Stable tag: 4.34.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,23 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.34.0 =
+
+Removed:
+* The fallbacks to pre-taxonomy data (BUS-137, release 2), after /audit
+  showed nothing left that used them: diets are read from the `mmm_diet`
+  terms only (no more `_mmm_diet_type` / `_mmm_product_diet_type`), a unit's
+  step only from its divisor (no more `_mmm_is_indivisible`), the author box
+  only from the `mmm_author` term (no more per-post `_mmm_author_*`). The
+  one-off migrations of the unit flag and the author fields are gone, and so
+  is the REST registration of `_mmm_diet_type`. The old rows stay in the
+  database; the `legacy_reads_*` groups of /audit keep listing them.
+
+Fixed:
+* The author box's "Link Text" field read the old per-post meta, so for an
+  author stored as a term it showed empty, and saving the recipe or plan
+  cleared that author's link text everywhere.
 
 = 4.33.0 =
 
