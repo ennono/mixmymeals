@@ -751,6 +751,15 @@ class Mixmymeals_Privacy {
 		}
 
 		/*
+		 * Editors only, and only while one has connected a program: the
+		 * section describes what the site does, and without a connection it
+		 * stores nothing of this kind.
+		 */
+		if ( Mixmymeals_Mcp::in_use() ) {
+			$items['mcp'] = __( 'AI assistants: editors of this website can connect AI assistants (via the Model Context Protocol) to their account, in order to maintain recipes, ingredients and meal plans with them. For each connection we store the account, the name and return address the program gave, when it was connected and last used, and check values derived from its access keys (not the keys themselves). Content the assistant reads on an editor’s behalf is passed to its provider. Registrations of programs are counted per IP address in hashed form for an hour. Legal basis is our interest in maintaining the website with such tools (Art. 6(1)(f) GDPR). An access key is valid for an hour, a renewal key for 30 days; keys that have expired or been revoked in the profile, and registrations never used, are deleted a day later.', 'mixmymeals' );
+		}
+
+		/*
 		 * Two routes, two different records: the comment form of logged-in
 		 * users runs through wp_new_comment(), which stores IP address and
 		 * user agent; the subscriber link goes through wp_insert_comment()

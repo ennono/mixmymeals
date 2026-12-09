@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MixMyMeals
- * Version: 4.38.0
+ * Version: 4.39.4
  * Plugin URI:
  * Description: Build recipes, plan weekly meals and generate shopping lists — with a frontend planner and nutrition data.
  * Author: Timo Fricke
@@ -72,6 +72,7 @@ require_once 'includes/lib/class-mixmymeals-ratings.php';
 require_once 'includes/lib/class-mixmymeals-photos.php';
 require_once 'includes/lib/class-mixmymeals-yoast.php';
 require_once 'includes/lib/class-mixmymeals-privacy.php';
+require_once 'includes/lib/class-mixmymeals-mcp.php';
 
 
 /**
@@ -102,7 +103,7 @@ function mixmymeals() {
 	// Must match the Version header above: this string is the cache buster on
 	// every enqueued script and stylesheet, so a stale value serves old assets
 	// to everyone who already has them cached.
-	$instance = Mixmymeals::instance( __FILE__, '4.38.0' );
+	$instance = Mixmymeals::instance( __FILE__, '4.39.4' );
 
 	if ( is_null( $instance->settings ) ) {
 		$instance->settings = Mixmymeals_Settings::instance( $instance );
@@ -134,6 +135,9 @@ Mixmymeals_Recipe::register_browse_views();
 // Ranglisten ([mmm_recipe_ranking]) werden einen Tag gemerkt; jede Änderung an
 // Rezepten, Zutaten, Einheiten oder Produkten verwirft sie.
 Mixmymeals_Recipe::register_ranking_cache();
+// Remote-MCP-Server: Tools als Abilities, Endpunkt /wp-json/mixmymeals/v1/mcp
+// und der OAuth-Server, über den Claude sich anmeldet.
+Mixmymeals_Mcp::register();
 // Yoast-Platzhalter (%%mmm_servings%% und Verwandte). Hängt nur an Yoasts
 // eigener Action, ist ohne Yoast also ein No-op.
 Mixmymeals_Yoast::register();

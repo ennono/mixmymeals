@@ -41,6 +41,7 @@ function mixmymeals_run_uninstall(): void {
 	 * ---------------------------------------------------------------------- */
 	$mmm_cron_hooks = array(
 		'mixmymeals_access_keys_prune',
+		'mixmymeals_oauth_prune',
 		'mmm_subscription_dispatch',
 		'mixmymeals_daily_cleanup',
 		'mixmymeals_mail_log_prune',
@@ -126,6 +127,12 @@ function mixmymeals_run_uninstall(): void {
 		)
 		. ( $mmm_keep_options ? " AND option_name NOT IN ('" . implode( "','", array_map( 'esc_sql', $mmm_keep_options ) ) . "')" : '' )
 	);
+
+	/*
+	 * Connections of AI assistants (MCP) always go: the options above took
+	 * the secret their hashes are keyed with, so no token would work again.
+	 */
+	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}mmm_oauth_clients, {$wpdb->prefix}mmm_oauth_tokens" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- the plugin's own tables.
 
 	// Plugin transients (status caches, rate limits, board lists …).
 	foreach ( array( '_transient_mmm_', '_transient_timeout_mmm_', '_transient_mixmymeals_', '_transient_timeout_mixmymeals_' ) as $mmm_prefix ) {

@@ -453,6 +453,16 @@ class Mixmymeals_Cleanup {
 				);
 				break;
 
+			case 'oauth_tokens':
+				/* translators: %d: number of deleted expired sign-ins of AI assistants (tokens and unused registrations). */
+				$text = _n(
+					'%d expired AI assistant sign-in deleted',
+					'%d expired AI assistant sign-ins deleted',
+					$count,
+					'mixmymeals'
+				);
+				break;
+
 			case 'subscriptions_unconfirmed':
 				/* translators: %d: number of deleted unconfirmed subscriptions. */
 				$text = _n(

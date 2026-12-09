@@ -9084,3 +9084,146 @@ msgstr "Geplant: %1$s, gilt jetzt: %2$s"
 
 msgid "recipe as written"
 msgstr "Rezept wie geschrieben"
+
+#. translators: %d: number of deleted expired sign-ins of AI assistants (tokens and unused registrations).
+#: includes/lib/class-mixmymeals-cleanup.php
+msgid "%d expired AI assistant sign-in deleted"
+msgid_plural "%d expired AI assistant sign-ins deleted"
+msgstr[0] "%d abgelaufene Anmeldung eines KI-Assistenten gelöscht"
+msgstr[1] "%d abgelaufene Anmeldungen von KI-Assistenten gelöscht"
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "Recipes, ingredients, products and meal plans of MixMyMeals."
+msgstr "Rezepte, Zutaten, Produkte und Essenspläne von MixMyMeals."
+
+#. translators: %s: site address.
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "Recipes, ingredients, products, units and meal plans of %s. Every writing tool changes the live website at once; drafts are created where a tool offers a status."
+msgstr "Rezepte, Zutaten, Produkte, Einheiten und Essenspläne von %s. Jedes schreibende Tool ändert die Live-Website sofort; wo ein Tool einen Status anbietet, entstehen Entwürfe."
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "This program is not registered here. Please connect it again from the start."
+msgstr "Dieses Programm ist hier nicht registriert. Bitte verbinde es noch einmal von vorn."
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "The return address does not belong to this program."
+msgstr "Die Rücksprungadresse gehört nicht zu diesem Programm."
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "Your account may not connect programs to this website. An editor’s or administrator’s account is needed."
+msgstr "Dein Konto darf keine Programme mit dieser Website verbinden. Dafür braucht es ein Konto als Redakteur oder Administrator."
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "An unnamed program"
+msgstr "Ein Programm ohne Namen"
+
+#. translators: 1: program name, 2: site name.
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "%1$s wants to access %2$s"
+msgstr "%1$s möchte auf %2$s zugreifen"
+
+#. translators: %s: display name of the logged-in account.
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "Signed in as %s."
+msgstr "Angemeldet als %s."
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "With your rights, the program can read and change recipes, ingredients, products, units and meal plans — until you disconnect it in your profile."
+msgstr "Das Programm kann mit deinen Rechten Rezepte, Zutaten, Produkte, Einheiten und Essenspläne lesen und ändern – bis du die Verbindung in deinem Profil trennst."
+
+#. translators: %s: host name the browser returns to.
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "After this you return to: %s"
+msgstr "Danach geht es zurück zu: %s"
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "Allow"
+msgstr "Erlauben"
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "Deny"
+msgstr "Ablehnen"
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "AI assistants (MCP)"
+msgstr "KI-Assistenten (MCP)"
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "Server address"
+msgstr "Server-Adresse"
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "Enter this address as a custom connector in Claude (claude.ai, the app) or another MCP client. You will be asked to sign in here and to allow the connection."
+msgstr "Trage diese Adresse in Claude (claude.ai, App) oder einem anderen MCP-Client als eigenen Connector ein. Danach meldest du dich hier an und erlaubst die Verbindung."
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "Connections"
+msgstr "Verbindungen"
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "No program is connected."
+msgstr "Kein Programm verbunden."
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "Program"
+msgstr "Programm"
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "Connected"
+msgstr "Verbunden"
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "Last used"
+msgstr "Zuletzt genutzt"
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "Unnamed program"
+msgstr "Programm ohne Namen"
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "Disconnect"
+msgstr "Trennen"
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "You are not allowed to do that."
+msgstr "Das darfst du nicht."
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "The connection has been ended."
+msgstr "Die Verbindung wurde getrennt."
+
+#: includes/lib/class-mixmymeals-privacy.php
+msgid "AI assistants: editors of this website can connect AI assistants (via the Model Context Protocol) to their account, in order to maintain recipes, ingredients and meal plans with them. For each connection we store the account, the name and return address the program gave, when it was connected and last used, and check values derived from its access keys (not the keys themselves). Content the assistant reads on an editor’s behalf is passed to its provider. Registrations of programs are counted per IP address in hashed form for an hour. Legal basis is our interest in maintaining the website with such tools (Art. 6(1)(f) GDPR). An access key is valid for an hour, a renewal key for 30 days; keys that have expired or been revoked in the profile, and registrations never used, are deleted a day later."
+msgstr "KI-Assistenten: Redakteure dieser Website können KI-Assistenten (über das Model Context Protocol) mit ihrem Konto verbinden, um damit Rezepte, Zutaten und Essenspläne zu pflegen. Je Verbindung speichern wir das Konto, den Namen und die Rücksprungadresse, die das Programm angegeben hat, wann es verbunden und zuletzt genutzt wurde, sowie aus seinen Zugangsschlüsseln abgeleitete Prüfwerte (nicht die Schlüssel selbst). Inhalte, die der Assistent im Auftrag eines Redakteurs liest, gehen an dessen Anbieter. Registrierungen von Programmen werden je IP-Adresse in gehashter Form eine Stunde lang gezählt. Rechtsgrundlage ist unser Interesse, die Website mit solchen Werkzeugen zu pflegen (Art. 6 Abs. 1 lit. f DSGVO). Ein Zugangsschlüssel gilt eine Stunde, ein Erneuerungsschlüssel 30 Tage; abgelaufene oder im Profil widerrufene Schlüssel und nie genutzte Registrierungen werden einen Tag später gelöscht."
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "request without a key"
+msgstr "Anfrage ohne Schlüssel"
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "the connection tables are missing"
+msgstr "die Verbindungstabellen fehlen"
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "unknown key"
+msgstr "unbekannter Schlüssel"
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "a renewal key or code sent instead of an access key"
+msgstr "Erneuerungsschlüssel oder Code statt Zugangsschlüssel geschickt"
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "key revoked"
+msgstr "Schlüssel widerrufen"
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "key expired"
+msgstr "Schlüssel abgelaufen"
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "the account no longer exists"
+msgstr "das Konto gibt es nicht mehr"
+
+#: includes/lib/class-mixmymeals-mcp.php
+msgid "Rejected keys (last 24 hours)"
+msgstr "Abgewiesene Schlüssel (letzte 24 Stunden)"

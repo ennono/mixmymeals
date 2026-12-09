@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.38.0
+Stable tag: 4.39.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,78 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.39.4 =
+
+Security:
+* Remote MCP: programs may only be registered with return addresses on
+  claude.ai, claude.com or the user's own computer (filter
+  `mixmymeals_mcp_redirect_hosts`); checked again on every authorization, so
+  a program registered earlier with another address is refused. Stops a
+  stranger from registering a program named "Claude" and collecting a key
+  through a consent link.
+* The generic `wp_*` tools reach only posts, pages and the plugin's own
+  content types and their taxonomies — no users, settings or other REST
+  collections, whatever the account behind the key may do.
+* A key logs its account in on the MCP route only, and the route is now
+  checked where WordPress decides it (`rest_pre_dispatch`): until now an
+  address like `…/mcp?rest_route=/wp/v2/users` passed the address check and
+  ran another route with the key's rights.
+
+Fixed:
+* `wp_get_posts` without `post_type` asked for the non-existent route
+  `/wp/v2/post`; the default is `posts` now.
+
+= 4.39.3 =
+
+Added:
+* Remote MCP: the profile screen shows administrators the last ten requests
+  the endpoint turned away in the past day (time, host, reason: no key,
+  unknown, expired, revoked …), to tell why a connected assistant gets no
+  access. No token is kept.
+
+= 4.39.2 =
+
+Fixed:
+* Remote MCP: claude.ai stopped after the consent page because the answer
+  named the www host as `iss` while the client had discovered the issuer
+  without it. The metadata on the twin host now names an authorize address
+  on that host, which forwards to the home host with `mmm_iss`, and the
+  answer returns exactly that issuer.
+
+= 4.39.1 =
+
+Fixed:
+* Remote MCP: a connector entered without "www." (or with it, where the site
+  lives without) failed, because the server named the resource on the home
+  host and MCP clients stop when it differs from the address they were given.
+  Resource and issuer now follow the host the request came in on, as long as
+  it is the home host or its www twin; the consent page stays on the home
+  host, where the login cookie is.
+
+= 4.39.0 =
+
+Added:
+* Remote MCP server: the plugin's tools for AI assistants are served by the
+  plugin itself at `/wp-json/mixmymeals/v1/mcp` (MCP Streamable HTTP, JSON
+  answers, no stream), so Claude can use them from claude.ai, the phone app
+  or Claude Code without a local server. Every tool is a WordPress ability
+  (`mixmymeals/…`, core's Abilities API) that dispatches the plugin's own REST
+  route; definitions in `includes/lib/mcp-tools.json`. No other plugin needed.
+* OAuth 2.1 for it: discovery under `/.well-known/oauth-protected-resource`
+  and `/.well-known/oauth-authorization-server`, dynamic client registration,
+  consent page after the WordPress login (editors and administrators only),
+  PKCE S256, rotating refresh tokens, revocation. Tokens are stored as hashes
+  and open the MCP endpoint only. Application passwords keep working there.
+* Profile screen: section "AI assistants (MCP)" with the server address and
+  the account's connections, each of which can be ended.
+* Privacy policy item while a connection exists; expired tokens and unused
+  registrations are pruned daily (cleanup report line).
+
+Changed:
+* `mmm_upload_image` takes `url` or `attachment_id`; the local `file` path of
+  the old stdio server is gone. Instagram and Pinterest tools are not served
+  (they belong to the Social add-on).
 
 = 4.38.0 =
 

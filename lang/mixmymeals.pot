@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: MixMyMeals 4.38.0\n"
+"Project-Id-Version: MixMyMeals 4.39.3\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mixmymeals\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-08T19:45:41+00:00\n"
+"POT-Creation-Date: 2026-12-08T20:44:09+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: mixmymeals\n"
@@ -2094,8 +2094,16 @@ msgid_plural "%d access codes deleted"
 msgstr[0] ""
 msgstr[1] ""
 
-#. translators: %d: number of deleted unconfirmed subscriptions.
+#. translators: %d: number of deleted expired sign-ins of AI assistants (tokens and unused registrations).
 #: includes/lib/class-mixmymeals-cleanup.php:458
+#, php-format
+msgid "%d expired AI assistant sign-in deleted"
+msgid_plural "%d expired AI assistant sign-ins deleted"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of deleted unconfirmed subscriptions.
+#: includes/lib/class-mixmymeals-cleanup.php:468
 #, php-format
 msgid "%d unconfirmed subscription deleted"
 msgid_plural "%d unconfirmed subscriptions deleted"
@@ -2103,7 +2111,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of subscriptions deleted after the retention period.
-#: includes/lib/class-mixmymeals-cleanup.php:468
+#: includes/lib/class-mixmymeals-cleanup.php:478
 #, php-format
 msgid "%d finished subscription deleted after the retention period"
 msgid_plural "%d finished subscriptions deleted after the retention period"
@@ -2438,6 +2446,142 @@ msgstr ""
 
 #: includes/lib/class-mixmymeals-mailer.php:359
 msgid "Unsubscribe from these e-mails"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:443
+msgid "Recipes, ingredients, products and meal plans of MixMyMeals."
+msgstr ""
+
+#. translators: %s: site address.
+#: includes/lib/class-mixmymeals-mcp.php:856
+#, php-format
+msgid "Recipes, ingredients, products, units and meal plans of %s. Every writing tool changes the live website at once; drafts are created where a tool offers a status."
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:1412
+msgid "request without a key"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:1413
+msgid "the connection tables are missing"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:1414
+msgid "unknown key"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:1415
+msgid "a renewal key or code sent instead of an access key"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:1416
+msgid "key revoked"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:1417
+msgid "key expired"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:1418
+msgid "the account no longer exists"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:1732
+msgid "This program is not registered here. Please connect it again from the start."
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:1740
+msgid "The return address does not belong to this program."
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:1773
+msgid "Your account may not connect programs to this website. An editor’s or administrator’s account is needed."
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:1876
+msgid "An unnamed program"
+msgstr ""
+
+#. translators: 1: program name, 2: site name.
+#: includes/lib/class-mixmymeals-mcp.php:1884
+#, php-format
+msgid "%1$s wants to access %2$s"
+msgstr ""
+
+#. translators: %s: display name of the logged-in account.
+#: includes/lib/class-mixmymeals-mcp.php:1890
+#, php-format
+msgid "Signed in as %s."
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:1893
+msgid "With your rights, the program can read and change recipes, ingredients, products, units and meal plans — until you disconnect it in your profile."
+msgstr ""
+
+#. translators: %s: host name the browser returns to.
+#: includes/lib/class-mixmymeals-mcp.php:1897
+#, php-format
+msgid "After this you return to: %s"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:1908
+msgid "Allow"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:1909
+msgid "Deny"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:2153
+msgid "AI assistants (MCP)"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:2156
+msgid "Server address"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:2159
+msgid "Enter this address as a custom connector in Claude (claude.ai, the app) or another MCP client. You will be asked to sign in here and to allow the connection."
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:2163
+msgid "Connections"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:2166
+msgid "No program is connected."
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:2171
+msgid "Program"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:2172
+msgid "Connected"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:2173
+msgid "Last used"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:2191
+msgid "Unnamed program"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:2197
+msgid "Disconnect"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:2210
+msgid "Rejected keys (last 24 hours)"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:2237
+msgid "You are not allowed to do that."
+msgstr ""
+
+#: includes/lib/class-mixmymeals-mcp.php:2260
+msgid "The connection has been ended."
 msgstr ""
 
 #. translators: Profile of a person eating from a meal plan.
@@ -4706,122 +4850,126 @@ msgstr[1] ""
 msgid "A code is kept as long as its plan."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:761
-msgid "Recipe ratings: logged-in users and e-mail subscribers (via a personalised link) can leave star ratings and reviews. These are published as a comment with the name given and stored together with the e-mail address, until the author objects or requests deletion. Ratings via the subscriber link appear immediately and are stored without an IP address."
-msgstr ""
-
-#: includes/lib/class-mixmymeals-privacy.php:762
-msgid "Recipe ratings: logged-in users can leave star ratings and reviews. These are published as a comment with the name given and stored together with the e-mail address, until the author objects or requests deletion."
-msgstr ""
-
-#: includes/lib/class-mixmymeals-privacy.php:763
-msgid "Ratings submitted through the comment form are processed by WordPress's comment function, which also stores the IP address and the browser identification (user agent)."
-msgstr ""
-
-#: includes/lib/class-mixmymeals-privacy.php:766
-msgid "Photos appear publicly without prior review."
-msgstr ""
-
-#: includes/lib/class-mixmymeals-privacy.php:767
-msgid "Photos are reviewed editorially before they appear publicly."
+#: includes/lib/class-mixmymeals-privacy.php:759
+msgid "AI assistants: editors of this website can connect AI assistants (via the Model Context Protocol) to their account, in order to maintain recipes, ingredients and meal plans with them. For each connection we store the account, the name and return address the program gave, when it was connected and last used, and check values derived from its access keys (not the keys themselves). Content the assistant reads on an editor’s behalf is passed to its provider. Registrations of programs are counted per IP address in hashed form for an hour. Legal basis is our interest in maintaining the website with such tools (Art. 6(1)(f) GDPR). An access key is valid for an hour, a renewal key for 30 days; keys that have expired or been revoked in the profile, and registrations never used, are deleted a day later."
 msgstr ""
 
 #: includes/lib/class-mixmymeals-privacy.php:770
-msgid "Meal photos: logged-in users and subscribers (via a personalised link) can upload photos of dishes they cooked. The photo and the display name given are stored; embedded metadata of the image file (EXIF, including GPS location data) is removed automatically on upload."
+msgid "Recipe ratings: logged-in users and e-mail subscribers (via a personalised link) can leave star ratings and reviews. These are published as a comment with the name given and stored together with the e-mail address, until the author objects or requests deletion. Ratings via the subscriber link appear immediately and are stored without an IP address."
 msgstr ""
 
 #: includes/lib/class-mixmymeals-privacy.php:771
-msgid "Meal photos: logged-in users can upload photos of dishes they cooked. The photo and the display name given are stored; embedded metadata of the image file (EXIF, including GPS location data) is removed automatically on upload."
+msgid "Recipe ratings: logged-in users can leave star ratings and reviews. These are published as a comment with the name given and stored together with the e-mail address, until the author objects or requests deletion."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:773
-msgid "They are kept until consent is withdrawn or deletion is requested."
+#: includes/lib/class-mixmymeals-privacy.php:772
+msgid "Ratings submitted through the comment form are processed by WordPress's comment function, which also stores the IP address and the browser identification (user agent)."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:778
-msgid "E-mail subscriptions: sign-ups use the double opt-in procedure, either on the page of a meal plan or when saving a plan in the planner."
+#: includes/lib/class-mixmymeals-privacy.php:775
+msgid "Photos appear publicly without prior review."
+msgstr ""
+
+#: includes/lib/class-mixmymeals-privacy.php:776
+msgid "Photos are reviewed editorially before they appear publicly."
 msgstr ""
 
 #: includes/lib/class-mixmymeals-privacy.php:779
+msgid "Meal photos: logged-in users and subscribers (via a personalised link) can upload photos of dishes they cooked. The photo and the display name given are stored; embedded metadata of the image file (EXIF, including GPS location data) is removed automatically on upload."
+msgstr ""
+
+#: includes/lib/class-mixmymeals-privacy.php:780
+msgid "Meal photos: logged-in users can upload photos of dishes they cooked. The photo and the display name given are stored; embedded metadata of the image file (EXIF, including GPS location data) is removed automatically on upload."
+msgstr ""
+
+#: includes/lib/class-mixmymeals-privacy.php:782
+msgid "They are kept until consent is withdrawn or deletion is requested."
+msgstr ""
+
+#: includes/lib/class-mixmymeals-privacy.php:787
+msgid "E-mail subscriptions: sign-ups use the double opt-in procedure, either on the page of a meal plan or when saving a plan in the planner."
+msgstr ""
+
+#: includes/lib/class-mixmymeals-privacy.php:788
 msgid "E-mail subscriptions: sign-ups use the double opt-in procedure, on the page of a meal plan."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:785
+#: includes/lib/class-mixmymeals-privacy.php:794
 msgid "The e-mails contain the meals and the shopping list of the subscribed plan, links for rating its recipes and sharing photos, and a short additional text from us."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:786
+#: includes/lib/class-mixmymeals-privacy.php:795
 msgid "The e-mails contain the meals and the shopping list of the subscribed plan and links for rating its recipes and sharing photos."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:792
+#: includes/lib/class-mixmymeals-privacy.php:801
 msgid "While a subscription runs, we may also write to subscribers individually about the subscribed plan, for example with a correction or an answer to a question. Such a message is stored with the subscription (time, subject and text) and deleted with it."
 msgstr ""
 
 #. translators: %s: confirmation window, e.g. "48 hours".
-#: includes/lib/class-mixmymeals-privacy.php:799
+#: includes/lib/class-mixmymeals-privacy.php:808
 #, php-format
 msgid "Providing an e-mail address is required to save a plan in the planner; without it the plan cannot be saved. If the sign-up is not confirmed, the plan stays saved, the address is deleted after %s and no further e-mails are sent."
 msgstr ""
 
 #. translators: %d: number of hours.
-#: includes/lib/class-mixmymeals-privacy.php:801
-#: includes/lib/class-mixmymeals-privacy.php:820
+#: includes/lib/class-mixmymeals-privacy.php:810
+#: includes/lib/class-mixmymeals-privacy.php:829
 #, php-format
 msgid "%d hour"
 msgid_plural "%d hours"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/lib/class-mixmymeals-privacy.php:804
+#: includes/lib/class-mixmymeals-privacy.php:813
 msgid "Giving an e-mail address when saving a plan is voluntary; the plan is saved without it."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:807
+#: includes/lib/class-mixmymeals-privacy.php:816
 msgid "Stored are the e-mail address, optionally a name, the subscribed meal plan, the times of sign-up and confirmation, and an access token that the links in the e-mails rely on. To limit abuse, the IP address is additionally stored in hashed form for at most one hour when signing up."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:810
+#: includes/lib/class-mixmymeals-privacy.php:819
 msgid "As proof of consent, the full IP address used to sign up is also stored with the subscription record and deleted with it."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:811
+#: includes/lib/class-mixmymeals-privacy.php:820
 msgid "No IP address is stored as proof of consent."
 msgstr ""
 
 #. translators: 1: number of hours, 2: number of days.
-#: includes/lib/class-mixmymeals-privacy.php:818
+#: includes/lib/class-mixmymeals-privacy.php:827
 #, php-format
 msgid "Deletion: unconfirmed sign-ups are deleted automatically after %1$s. A running subscription is kept while it runs; finished or cancelled subscriptions are deleted %2$s after they ended and are kept until then as proof of consent (Art. 7(1), Art. 6(1)(f) GDPR)."
 msgstr ""
 
 #. translators: %d: number of days.
-#: includes/lib/class-mixmymeals-privacy.php:822
+#: includes/lib/class-mixmymeals-privacy.php:831
 #, php-format
 msgid "%d day"
 msgid_plural "%d days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/lib/class-mixmymeals-privacy.php:827
+#: includes/lib/class-mixmymeals-privacy.php:836
 msgid "Suppression list: unsubscribed e-mail addresses are kept in an internal suppression list so that the objection is honoured permanently (Art. 6(1)(f) GDPR in conjunction with Art. 21(3) GDPR)."
 msgstr ""
 
 #. translators: %d: number of entries.
-#: includes/lib/class-mixmymeals-privacy.php:837
+#: includes/lib/class-mixmymeals-privacy.php:846
 #, php-format
 msgid "Send log: to trace delivery problems and prove delivery, a limited log of sent e-mails is kept. It records metadata only — recipient address, subject, delivery status and time — never the content of the messages. The log is limited to the %d most recent entries; older ones are dropped automatically."
 msgstr ""
 
 #. translators: %d: number of days.
-#: includes/lib/class-mixmymeals-privacy.php:844
+#: includes/lib/class-mixmymeals-privacy.php:853
 #, php-format
 msgid "Entries are also deleted after %d day at the latest."
 msgid_plural "Entries are also deleted after %d days at the latest."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/lib/class-mixmymeals-privacy.php:868
+#: includes/lib/class-mixmymeals-privacy.php:877
 msgid "Access to, export and deletion of the stored data are possible at any time via the channels named in the section on the rights of data subjects."
 msgstr ""
 
