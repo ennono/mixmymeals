@@ -363,7 +363,12 @@ class Mixmymeals_Mcp {
 		}
 		// phpcs:enable
 
-		return '' !== $path && untrailingslashit( (string) wp_parse_url( rest_url( self::REST_NAMESPACE . self::REST_ROUTE ), PHP_URL_PATH ) ) === $path;
+		// Built by hand, not with rest_url(): this runs inside
+		// determine_current_user, which other plugins may reach before
+		// $wp_rewrite exists (rest_url() then dies with a fatal error).
+		$home = untrailingslashit( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ) );
+
+		return '' !== $path && $home . '/' . rest_get_url_prefix() . $route === $path;
 	}
 
 	/*

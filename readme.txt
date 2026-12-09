@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.39.4
+Stable tag: 4.39.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,14 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.39.5 =
+
+Fixed:
+* Critical error on every page of sites where another plugin asks for the
+  current user before WordPress has set up its rewrite rules: 4.39.4's check
+  whether a request is addressed to the MCP endpoint called rest_url(),
+  which needs them. The address is now built without it.
 
 = 4.39.4 =
 
