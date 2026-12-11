@@ -436,6 +436,7 @@ class Mixmymeals_Settings {
 						'archive_description_callback',
 					),
 				),
+				...$this->archive_filter_fields(),
 				...$this->archive_nutrition_fields(),
 				array(
 					'id'    => 'recipes_group_steps',
@@ -1356,6 +1357,45 @@ class Mixmymeals_Settings {
 			'default'     => (string) Mixmymeals_Ingredient::PORTION_SHARE_DEFAULT,
 			'callback'    => array( Mixmymeals_Ingredient::class, 'sanitize_portion_share' ),
 		);
+
+		return $fields;
+	}
+
+	/**
+	 * Where the archive's filter rows stand and which choices are quick
+	 * filters beside the "All filters" button, on the Recipes tab: options
+	 * mixmymeals_archive_filter_place_<row> and mixmymeals_archive_filter_quick.
+	 *
+	 * @return array[]
+	 */
+	private function archive_filter_fields(): array {
+
+		$fields = array(
+			array(
+				'id'          => 'recipes_group_archive_filters',
+				'type'        => 'heading',
+				'label'       => __( 'Filters in the archive', 'mixmymeals' ),
+				'description' => __( 'Above the recipe archive stand a few quick filters and an "All filters" button that opens a window with every other row. Choose for each row whether it sits in that window, is always visible, or is not offered at all.', 'mixmymeals' ),
+			),
+			array(
+				'id'          => 'archive_filter_quick',
+				'label'       => __( 'Quick filters', 'mixmymeals' ),
+				'description' => __( 'Shown as chips beside "All filters", in this order. Keep it to two to four. A choice no recipe matches is left out.', 'mixmymeals' ),
+				'callback'    => array( Mixmymeals_Shortcodes::class, 'sanitize_archive_filter_quick' ),
+			),
+		);
+
+		foreach ( Mixmymeals_Shortcodes::archive_filter_rows() as $row => $label ) {
+			$fields[] = array(
+				'id'          => 'archive_filter_place_' . $row,
+				/* translators: %s: filter row, e.g. "Diet". */
+				'label'       => sprintf( __( 'Row: %s', 'mixmymeals' ), $label ),
+				'default'     => 'popup',
+				'placeholder' => '',
+				'choices'     => Mixmymeals_Shortcodes::archive_filter_places(),
+				'callback'    => array( Mixmymeals_Shortcodes::class, 'sanitize_archive_filter_place' ),
+			);
+		}
 
 		return $fields;
 	}

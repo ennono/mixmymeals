@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.39.5
+Stable tag: 4.40.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,16 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.40.0 =
+
+Changed:
+* Recipe archive filters: instead of six rows of pills, a few quick filters
+  and an "All filters" button that opens a window with every row, grouped
+  (diet, time, nutrition, sorting). Without JavaScript it opens in place.
+* Settings → Recipes → Filters in the archive: which choices are quick
+  filters, and for each row whether it sits in the window, is always
+  visible or is not offered.
 
 = 4.39.5 =
 

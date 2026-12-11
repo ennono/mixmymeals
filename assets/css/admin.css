@@ -1338,3 +1338,16 @@ tbody > tr:first-child.mmm-products__head {
 .mmm-recipe-list__per-100 {
 	color: var(--mmm-ad-ink-2);
 }
+
+/* ==========================================================================
+   9. Einstellungen — Schnellfilter des Rezept-Archivs
+   ========================================================================== */
+
+.mmm-archive-quick-field {
+	margin: 0 0 8px;
+}
+
+.mmm-archive-quick-field__choice {
+	margin-right: 14px;
+	white-space: nowrap;
+}

@@ -9227,3 +9227,62 @@ msgstr "das Konto gibt es nicht mehr"
 #: includes/lib/class-mixmymeals-mcp.php
 msgid "Rejected keys (last 24 hours)"
 msgstr "Abgewiesene Schlüssel (letzte 24 Stunden)"
+
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "All filters"
+msgstr "Alle Filter"
+
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "Filters and sorting"
+msgstr "Filter und Sortierung"
+
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "Reset all"
+msgstr "Alles zurücksetzen"
+
+#: includes/lib/class-mixmymeals-shortcodes.php
+#, php-format
+msgid "Show %s recipe"
+msgid_plural "Show %s recipes"
+msgstr[0] "%s Rezept anzeigen"
+msgstr[1] "%s Rezepte anzeigen"
+
+#: includes/lib/class-mixmymeals-shortcodes.php
+#, php-format
+msgid "(%s active)"
+msgid_plural "(%s active)"
+msgstr[0] "(%s aktiv)"
+msgstr[1] "(%s aktiv)"
+
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "In the \"All filters\" window"
+msgstr "Im Fenster „Alle Filter“"
+
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "Always visible"
+msgstr "Immer sichtbar"
+
+#: includes/lib/class-mixmymeals-shortcodes.php
+msgid "Not offered"
+msgstr "Nicht angeboten"
+
+#: includes/class-mixmymeals-settings.php
+msgid "Filters in the archive"
+msgstr "Filter im Archiv"
+
+#: includes/class-mixmymeals-settings.php
+msgid "Above the recipe archive stand a few quick filters and an \"All filters\" button that opens a window with every other row. Choose for each row whether it sits in that window, is always visible, or is not offered at all."
+msgstr "Über dem Rezept-Archiv stehen einige Schnellfilter und ein Knopf „Alle Filter“, der ein Fenster mit allen übrigen Zeilen öffnet. Lege für jede Zeile fest, ob sie in diesem Fenster steht, immer sichtbar ist oder gar nicht angeboten wird."
+
+#: includes/class-mixmymeals-settings.php
+msgid "Quick filters"
+msgstr "Schnellfilter"
+
+#: includes/class-mixmymeals-settings.php
+msgid "Shown as chips beside \"All filters\", in this order. Keep it to two to four. A choice no recipe matches is left out."
+msgstr "Erscheinen als Chips neben „Alle Filter“, in dieser Reihenfolge. Am besten zwei bis vier. Eine Auswahl, zu der kein Rezept passt, entfällt."
+
+#: includes/class-mixmymeals-settings.php
+#, php-format
+msgid "Row: %s"
+msgstr "Zeile: %s"

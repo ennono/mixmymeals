@@ -277,6 +277,27 @@ class Mixmymeals_Admin_API {
 				$html .= '<p class="description">' . esc_html( $field['description'] ) . '</p>';
 				break;
 
+			// The archive's quick filters: ticks grouped by row. Read through
+			// the getter, so a never-saved option shows its default ticked.
+			case 'archive_filter_quick':
+				$ticked = Mixmymeals_Shortcodes::archive_filter_quick_tokens();
+
+				foreach ( Mixmymeals_Shortcodes::archive_filter_quick_choices() as $group => $choices ) {
+					$html .= '<fieldset class="mmm-archive-quick-field"><legend><strong>' . esc_html( (string) $group ) . '</strong></legend> ';
+
+					foreach ( $choices as $token => $label ) {
+						$html .= '<label class="mmm-archive-quick-field__choice"><input type="checkbox" name="'
+								. esc_attr( $option_name . '[]' ) . '" value="' . esc_attr( (string) $token ) . '"'
+								. checked( in_array( (string) $token, $ticked, true ), true, false ) . ' /> '
+								. esc_html( $label ) . '</label> ';
+					}
+
+					$html .= '</fieldset>';
+				}
+
+				$html .= '<p class="description">' . esc_html( (string) ( $field['description'] ?? '' ) ) . '</p>';
+				break;
+
 			// One reference intake per figure; empty means the EU default,
 			// which the placeholder shows.
 			// Steps of an archive nutrition filter: numbers separated by

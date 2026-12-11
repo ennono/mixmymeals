@@ -9257,6 +9257,23 @@ class Mixmymeals_Shortcodes {
 	const CHIP_TEXT_FIELD_PREFIX = 'chip_text_';
 
 	/**
+	 * Option prefix of where a row of [mmm_archive_filters] stands
+	 * (archive_filter_place()).
+	 */
+	const ARCHIVE_FILTER_PLACE_PREFIX = 'mixmymeals_archive_filter_place_';
+
+	/**
+	 * Option of the quick filters beside "All filters" (archive_filter_quick()).
+	 */
+	const ARCHIVE_FILTER_QUICK_OPTION = 'mixmymeals_archive_filter_quick';
+
+	/**
+	 * Quick filters of a site that never chose any; diets by their former
+	 * keys, which Mixmymeals_Diet::resolve() maps to today's slugs.
+	 */
+	const ARCHIVE_FILTER_QUICK_DEFAULT = array( 'diet:vegetarian', 'diet:vegan', 'time:30' );
+
+	/**
 	 * The registry, built once per request.
 	 *
 	 * @var array<string, array<string, mixed>>|null
@@ -13045,40 +13062,101 @@ class Mixmymeals_Shortcodes {
 		}
 
 		$filters = self::archive_filters();
-		$diets   = self::archive_diet_counts();
-		$times   = self::archive_time_counts();
+		$rows    = self::archive_filter_specs( $filters );
+		$inline  = '';
+		$groups  = array();
+		$panel   = 0;
+		$any     = false;
 
-		$rows = '';
+		foreach ( $rows as $key => $row ) {
+
+			$any = $any || $row['active'] > 0;
+
+			switch ( self::archive_filter_place( $key ) ) {
+				case 'off':
+					break;
+				case 'inline':
+					$inline .= self::render_filter_row( $row['label'], $row['any_label'], $row['any_url'], $row['any_active'], $row['links'], $row['multi'] );
+					break;
+				default:
+					$groups[ $row['group'] ][ $key ] = $row;
+					$panel                          += $row['active'];
+					break;
+			}
+		}
+
+		$quick = '';
+
+		foreach ( self::archive_filter_quick() as $choice ) {
+
+			$chip = self::archive_quick_link( $choice, $filters );
+
+			if ( null === $chip ) {
+				continue;
+			}
+
+			$quick .= '<a class="mmm-archive-quick__chip' . ( $chip['active'] ? ' is-active' : '' ) . '"'
+				. ' href="' . esc_url( $chip['url'] . '#mmm-archive-results' ) . '"'
+				. ( $chip['active'] ? ' aria-current="true"' : '' ) . '>'
+				. esc_html( $chip['label'] ) . '</a>';
+		}
+
+		$panel_html = $groups ? self::render_archive_filter_panel( $groups, $panel, $any ? self::archive_reset_url( $filters ) : '' ) : '';
+
+		if ( '' === $inline && '' === $quick && '' === $panel_html ) {
+			return '';
+		}
+
+		return '<div class="mmm-archive-filter-bar">'
+			. $inline
+			. ( '' !== $quick || '' !== $panel_html ? '<div class="mmm-archive-quick">' . $quick . $panel_html . '</div>' : '' )
+			. '</div>';
+	}
+
+	/**
+	 * Every row [mmm_archive_filters] can offer, in its order, as data: the
+	 * diet and time rows, one row per nutrition figure, the basis switch and
+	 * the order. Where each row is shown is archive_filter_place()'s.
+	 *
+	 * Each row: label, any_label, any_url, any_active, links (as
+	 * render_filter_row() takes them), multi, group (which section of the
+	 * panel it belongs to) and active (how many of its choices are in force,
+	 * for the panel's badge — the basis counts only off its default).
+	 *
+	 * @param array<string,mixed> $filters As archive_filters() returns them.
+	 * @return array<string,array<string,mixed>>
+	 */
+	private static function archive_filter_specs( array $filters ): array {
+
+		$rows   = array();
+		$diets  = self::archive_diet_counts();
+		$times  = self::archive_time_counts();
+		$chosen = self::archive_diets( $filters );
 
 		if ( $diets ) {
 
 			$links = array();
 
-			$chosen = self::archive_diets( $filters );
-
 			foreach ( $diets as $slug => $count ) {
-
-				$active = in_array( $slug, $chosen, true );
-
-				$links[] = array(
-					'label'  => Mixmymeals_Diet::label( $slug ),
-					'count'  => $count,
-					'active' => $active,
-					'url'    => self::archive_url_for(
-						$active
-							? self::archive_filters_without( $filters, 'diet', $slug )
-							: self::archive_filters_with_diets( $filters, array_merge( $chosen, array( $slug ) ) )
+				$links[] = self::archive_quick_link(
+					array(
+						'kind'  => 'diet',
+						'value' => $slug,
 					),
+					$filters,
+					$count
 				);
 			}
 
-			$rows .= self::render_filter_row(
-				__( 'Diet', 'mixmymeals' ),
-				__( 'Any', 'mixmymeals' ),
-				self::archive_url_for( self::archive_filters_without( $filters, 'diet' ) ),
-				empty( $chosen ),
-				$links,
-				true
+			$rows['diet'] = array(
+				'label'      => __( 'Diet', 'mixmymeals' ),
+				'any_label'  => __( 'Any', 'mixmymeals' ),
+				'any_url'    => self::archive_url_for( self::archive_filters_without( $filters, 'diet' ) ),
+				'any_active' => empty( $chosen ),
+				'links'      => $links,
+				'multi'      => true,
+				'group'      => 'diet',
+				'active'     => count( $chosen ),
 			);
 		}
 
@@ -13087,28 +13165,30 @@ class Mixmymeals_Shortcodes {
 			$links = array();
 
 			foreach ( $times as $minutes => $count ) {
-				$links[] = array(
-					'label'  => sprintf(
-						/* translators: %d: number of minutes. */
-						__( 'Under %d min', 'mixmymeals' ),
-						(int) $minutes
+				$links[] = self::archive_quick_link(
+					array(
+						'kind'  => 'time',
+						'value' => (int) $minutes,
 					),
-					'count'  => $count,
-					'active' => (int) $minutes === (int) $filters['time'],
-					'url'    => self::archive_url_for( array_merge( $filters, array( 'time' => (int) $minutes ) ) ),
+					$filters,
+					$count,
+					false
 				);
 			}
 
-			$rows .= self::render_filter_row(
-				__( 'Time', 'mixmymeals' ),
-				__( 'Any', 'mixmymeals' ),
-				self::archive_url_for( self::archive_filters_without( $filters, 'time' ) ),
-				0 === (int) $filters['time'],
-				$links
+			$rows['time'] = array(
+				'label'      => __( 'Time', 'mixmymeals' ),
+				'any_label'  => __( 'Any', 'mixmymeals' ),
+				'any_url'    => self::archive_url_for( self::archive_filters_without( $filters, 'time' ) ),
+				'any_active' => 0 === (int) $filters['time'],
+				'links'      => $links,
+				'multi'      => false,
+				'group'      => 'time',
+				'active'     => 0 === (int) $filters['time'] ? 0 : 1,
 			);
 		}
 
-		return $rows . self::archive_nutrition_rows( $filters );
+		return array_merge( $rows, self::archive_nutrition_rows( $filters ) );
 	}
 
 	/**
@@ -13118,18 +13198,19 @@ class Mixmymeals_Shortcodes {
 	 *
 	 * Steps do not combine within a figure (one is in force, as with the
 	 * time); figures combine with each other and everything else. Every
-	 * link keeps the rest of the state, the sort included.
+	 * link keeps the rest of the state, the sort included. The basis is
+	 * offered only beside a figure row somebody can see.
 	 *
 	 * @param array<string,mixed> $filters As archive_filters() returns them.
-	 * @return string
+	 * @return array<string,array<string,mixed>> As archive_filter_specs().
 	 */
-	private static function archive_nutrition_rows( array $filters ): string {
+	private static function archive_nutrition_rows( array $filters ): array {
 
 		$figures = Mixmymeals_Recipe::archive_nutrition_figures();
 		$labels  = Mixmymeals_Meal_Plan::nutrition_labels();
 		$basis   = (string) $filters['basis'];
 		$variant = self::archive_nutrition_variant( $filters );
-		$rows    = '';
+		$rows    = array();
 		$shown   = false;
 
 		foreach ( $figures as $figure => $entry ) {
@@ -13139,12 +13220,15 @@ class Mixmymeals_Shortcodes {
 			$active = $filters['nutrition'][ $figure ] ?? null;
 
 			foreach ( $counts as $step => $count ) {
-				$step    = (float) $step;
-				$links[] = array(
-					'label'  => self::archive_nutrition_step_label( $figure, $step ),
-					'count'  => $count,
-					'active' => null !== $active && abs( $active - $step ) < 0.001,
-					'url'    => self::archive_url_for( array_merge( $filters, array( 'nutrition' => array_merge( (array) $filters['nutrition'], array( $figure => $step ) ) ) ) ),
+				$links[] = self::archive_quick_link(
+					array(
+						'kind'   => 'nutrition',
+						'figure' => $figure,
+						'value'  => (float) $step,
+					),
+					$filters,
+					$count,
+					false
 				);
 			}
 
@@ -13152,36 +13236,51 @@ class Mixmymeals_Shortcodes {
 				continue;
 			}
 
-			$shown = true;
-			$rows .= self::render_filter_row(
-				$labels[ $figure ] ?? $figure,
-				__( 'Any', 'mixmymeals' ),
-				self::archive_url_for( self::archive_filters_without( $filters, 'nutrition', $figure ) ),
-				null === $active,
-				$links
+			$shown           = $shown || 'off' !== self::archive_filter_place( $figure );
+			$rows[ $figure ] = array(
+				'label'      => $labels[ $figure ] ?? $figure,
+				'any_label'  => __( 'Any', 'mixmymeals' ),
+				'any_url'    => self::archive_url_for( self::archive_filters_without( $filters, 'nutrition', $figure ) ),
+				'any_active' => null === $active,
+				'links'      => $links,
+				'multi'      => false,
+				'group'      => 'nutrition',
+				'active'     => null === $active ? 0 : 1,
 			);
 		}
 
-		if ( ! $shown && ! self::archive_has_nutrition( $filters ) ) {
+		if ( ! $rows && ! self::archive_has_nutrition( $filters ) ) {
 			return $rows;
 		}
 
-		$bases = array(
-			'serving' => __( 'Per serving', 'mixmymeals' ),
-			'100g'    => __( 'Per 100 g', 'mixmymeals' ),
-		);
-		$links = array();
+		if ( $shown || '100g' === $basis ) {
 
-		foreach ( $bases as $key => $label ) {
-			$links[] = array(
-				'label'  => $label,
-				'count'  => null,
-				'active' => $key === $basis,
-				'url'    => self::archive_url_for( self::archive_filters_with_basis( $filters, $key ) ),
+			$bases = array(
+				'serving' => __( 'Per serving', 'mixmymeals' ),
+				'100g'    => __( 'Per 100 g', 'mixmymeals' ),
+			);
+			$links = array();
+
+			foreach ( $bases as $key => $label ) {
+				$links[] = array(
+					'label'  => $label,
+					'count'  => null,
+					'active' => $key === $basis,
+					'url'    => self::archive_url_for( self::archive_filters_with_basis( $filters, $key ) ),
+				);
+			}
+
+			$rows['basis'] = array(
+				'label'      => __( 'Nutrition basis', 'mixmymeals' ),
+				'any_label'  => '',
+				'any_url'    => '',
+				'any_active' => false,
+				'links'      => $links,
+				'multi'      => false,
+				'group'      => 'nutrition',
+				'active'     => 'serving' === $basis ? 0 : 1,
 			);
 		}
-
-		$rows .= self::render_filter_row( __( 'Nutrition basis', 'mixmymeals' ), '', '', false, $links );
 
 		$links = array();
 
@@ -13213,15 +13312,405 @@ class Mixmymeals_Shortcodes {
 			}
 		}
 
-		$rows .= self::render_filter_row(
-			__( 'Sort', 'mixmymeals' ),
-			__( 'Default', 'mixmymeals' ),
-			self::archive_url_for( self::archive_filters_without( $filters, 'sort' ) ),
-			empty( $filters['sort'] ),
-			$links
+		$rows['sort'] = array(
+			'label'      => __( 'Sort', 'mixmymeals' ),
+			'any_label'  => __( 'Default', 'mixmymeals' ),
+			'any_url'    => self::archive_url_for( self::archive_filters_without( $filters, 'sort' ) ),
+			'any_active' => empty( $filters['sort'] ),
+			'links'      => $links,
+			'multi'      => false,
+			'group'      => 'sort',
+			'active'     => empty( $filters['sort'] ) ? 0 : 1,
 		);
 
 		return $rows;
+	}
+
+	/**
+	 * One choice of a filter as a link: label, count, whether it is in force
+	 * and where it leads — the same for its pill in a row and its chip among
+	 * the quick filters, so both toggle the same way.
+	 *
+	 * A diet toggles (added to the ones in force, or dropped); a time step
+	 * or nutrition step leads to itself in the row (one is in force, the
+	 * "any" link drops it) and, as a quick chip, drops itself when on.
+	 *
+	 * @param array<string,mixed> $choice  As archive_filter_quick() returns them.
+	 * @param array<string,mixed> $filters As archive_filters() returns them.
+	 * @param int|null            $count   The row's count; null for a quick chip,
+	 *                                     which looks it up and is left out
+	 *                                     where nothing matches.
+	 * @param bool                $toggle  Whether an active choice leads away from itself.
+	 * @return array{label:string,count:?int,active:bool,url:string}|null
+	 */
+	private static function archive_quick_link( array $choice, array $filters, ?int $count = null, bool $toggle = true ): ?array {
+
+		$quick = null === $count;
+
+		switch ( $choice['kind'] ) {
+
+			case 'diet':
+				$slug = (string) $choice['value'];
+
+				if ( $quick && ! isset( self::archive_diet_counts()[ $slug ] ) ) {
+					return null;
+				}
+
+				$chosen = self::archive_diets( $filters );
+				$active = in_array( $slug, $chosen, true );
+
+				return array(
+					'label'  => Mixmymeals_Diet::label( $slug ),
+					'count'  => $count,
+					'active' => $active,
+					'url'    => self::archive_url_for(
+						$active
+							? self::archive_filters_without( $filters, 'diet', $slug )
+							: self::archive_filters_with_diets( $filters, array_merge( $chosen, array( $slug ) ) )
+					),
+				);
+
+			case 'time':
+				$minutes = (int) $choice['value'];
+
+				if ( $quick && ! isset( self::archive_time_counts()[ $minutes ] ) ) {
+					return null;
+				}
+
+				$active = $minutes === (int) $filters['time'];
+
+				return array(
+					/* translators: %d: number of minutes. */
+					'label'  => sprintf( __( 'Under %d min', 'mixmymeals' ), $minutes ),
+					'count'  => $count,
+					'active' => $active,
+					'url'    => self::archive_url_for(
+						$active && $toggle
+							? self::archive_filters_without( $filters, 'time' )
+							: array_merge( $filters, array( 'time' => $minutes ) )
+					),
+				);
+
+			case 'nutrition':
+				$figure = (string) $choice['figure'];
+				$step   = (float) $choice['value'];
+
+				if ( $quick && ! isset( self::archive_nutrition_counts( $figure, (string) $filters['basis'], self::archive_nutrition_variant( $filters ) )[ Mixmymeals_Recipe::nutrition_step_param( $step ) ] ) ) {
+					return null;
+				}
+
+				$current = $filters['nutrition'][ $figure ] ?? null;
+				$active  = null !== $current && abs( $current - $step ) < 0.001;
+
+				return array(
+					'label'  => self::archive_nutrition_step_label( $figure, $step ),
+					'count'  => $count,
+					'active' => $active,
+					'url'    => self::archive_url_for(
+						$active && $toggle
+							? self::archive_filters_without( $filters, 'nutrition', $figure )
+							: array_merge( $filters, array( 'nutrition' => array_merge( (array) $filters['nutrition'], array( $figure => $step ) ) ) )
+					),
+				);
+		}
+
+		return null;
+	}
+
+	/**
+	 * The archive with every filter of [mmm_archive_filters] dropped (diets,
+	 * time, nutrition steps, order, basis); a search stays, it has its own
+	 * reset.
+	 *
+	 * @param array<string,mixed> $filters As archive_filters() returns them.
+	 * @return string
+	 */
+	private static function archive_reset_url( array $filters ): string {
+
+		foreach ( array( 'diet', 'time', 'nutrition', 'sort' ) as $kind ) {
+			$filters = self::archive_filters_without( $filters, $kind );
+		}
+
+		return self::archive_url_for( self::archive_filters_with_basis( $filters, 'serving' ) );
+	}
+
+	/**
+	 * The "All filters" button and the panel it opens.
+	 *
+	 * A <details>: without script it opens in place below the button and
+	 * works as a plain list of links; frontend.js turns it into a modal
+	 * sheet (data-archive-filter-panel, .is-modal). A group of one row
+	 * takes the row's label as its heading and prints the row without it;
+	 * the nutrition group keeps its rows' labels under its own heading.
+	 *
+	 * @param array<string,array<string,array<string,mixed>>> $groups Group => rows.
+	 * @param int                                             $active How many choices in the panel are in force.
+	 * @param string                                          $reset  Address without any filter, '' when nothing is on.
+	 * @return string
+	 */
+	private static function render_archive_filter_panel( array $groups, int $active, string $reset ): string {
+
+		global $wp_query;
+
+		$found = isset( $wp_query->found_posts ) ? (int) $wp_query->found_posts : 0;
+		$body  = '';
+
+		foreach ( $groups as $group => $rows ) {
+
+			$single = 1 === count( $rows ) && 'nutrition' !== $group;
+			$title  = $single ? (string) reset( $rows )['label'] : __( 'Nutrition', 'mixmymeals' );
+			$html   = '';
+
+			foreach ( $rows as $row ) {
+				$html .= self::render_filter_row( $single ? '' : $row['label'], $row['any_label'], $row['any_url'], $row['any_active'], $row['links'], $row['multi'] );
+			}
+
+			$body .= '<section class="mmm-archive-filter-panel__group mmm-archive-filter-panel__group--' . esc_attr( $group ) . '">'
+				. '<h3 class="mmm-archive-filter-panel__group-title">' . esc_html( $title ) . '</h3>'
+				. $html . '</section>';
+		}
+
+		$badge = $active > 0
+			? ' <span class="mmm-archive-filter-panel__badge">' . esc_html( number_format_i18n( $active ) ) . '</span>'
+				/* translators: %s: number of filters in force. */
+				. '<span class="screen-reader-text">' . esc_html( sprintf( _n( '(%s active)', '(%s active)', $active, 'mixmymeals' ), number_format_i18n( $active ) ) ) . '</span>'
+			: '';
+
+		$done = $found > 0
+			/* translators: %s: number of recipes. */
+			? sprintf( _n( 'Show %s recipe', 'Show %s recipes', $found, 'mixmymeals' ), number_format_i18n( $found ) )
+			: __( 'Close', 'mixmymeals' );
+
+		return '<details class="mmm-archive-filter-panel" data-archive-filter-panel>'
+			. '<summary class="mmm-archive-filter-panel__toggle">'
+			. '<svg class="mmm-archive-filter-panel__icon" aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>'
+			. '<span class="mmm-archive-filter-panel__text">' . esc_html__( 'All filters', 'mixmymeals' ) . '</span>' . $badge
+			. '</summary>'
+			. '<div class="mmm-archive-filter-panel__sheet" aria-labelledby="mmm-archive-filter-panel-title">'
+			. '<div class="mmm-archive-filter-panel__head">'
+			. '<h2 class="mmm-archive-filter-panel__title" id="mmm-archive-filter-panel-title">' . esc_html__( 'Filters and sorting', 'mixmymeals' ) . '</h2>'
+			. '<button type="button" class="mmm-archive-filter-panel__close" data-archive-filter-close aria-label="' . esc_attr__( 'Close', 'mixmymeals' ) . '">&times;</button>'
+			. '</div>'
+			. '<div class="mmm-archive-filter-panel__body">' . $body . '</div>'
+			. '<div class="mmm-archive-filter-panel__foot">'
+			. ( '' !== $reset ? '<a class="mmm-archive-filter-panel__reset" href="' . esc_url( $reset . '#mmm-archive-results' ) . '">' . esc_html__( 'Reset all', 'mixmymeals' ) . '</a>' : '' )
+			. '<button type="button" class="mmm-archive-filter-panel__done" data-archive-filter-close>' . esc_html( $done ) . '</button>'
+			. '</div>'
+			. '</div>'
+			. '</details>';
+	}
+
+	/**
+	 * The rows [mmm_archive_filters] can offer, row key => label, for the
+	 * settings: diet, time, one per nutrition figure, basis, order.
+	 *
+	 * @return array<string,string>
+	 */
+	public static function archive_filter_rows(): array {
+
+		$rows   = array(
+			'diet' => __( 'Diet', 'mixmymeals' ),
+			'time' => __( 'Time', 'mixmymeals' ),
+		);
+		$labels = Mixmymeals_Meal_Plan::nutrition_labels();
+
+		foreach ( Mixmymeals_Recipe::archive_nutrition_figures() as $figure => $entry ) {
+			$rows[ $figure ] = $labels[ $figure ] ?? $figure;
+		}
+
+		$rows['basis'] = __( 'Nutrition basis', 'mixmymeals' );
+		$rows['sort']  = __( 'Sort', 'mixmymeals' );
+
+		return $rows;
+	}
+
+	/**
+	 * Where a row can stand: in the "All filters" panel, always visible
+	 * above the quick filters, or not offered (a filter in force from an
+	 * address still applies and is shown in the result line).
+	 *
+	 * @return array<string,string>
+	 */
+	public static function archive_filter_places(): array {
+		return array(
+			'popup'  => __( 'In the "All filters" window', 'mixmymeals' ),
+			'inline' => __( 'Always visible', 'mixmymeals' ),
+			'off'    => __( 'Not offered', 'mixmymeals' ),
+		);
+	}
+
+	/**
+	 * Where a row stands (option mixmymeals_archive_filter_place_<row>),
+	 * validated on read; never saved or unknown = in the panel.
+	 *
+	 * @param string $row Row key, see archive_filter_rows().
+	 * @return string 'popup', 'inline' or 'off'.
+	 */
+	public static function archive_filter_place( string $row ): string {
+
+		$place = get_option( self::ARCHIVE_FILTER_PLACE_PREFIX . $row, 'popup' );
+
+		return is_string( $place ) && isset( self::archive_filter_places()[ $place ] ) ? $place : 'popup';
+	}
+
+	/**
+	 * Sanitiser of a row's place.
+	 *
+	 * @param mixed $value Posted value.
+	 * @return string
+	 */
+	public static function sanitize_archive_filter_place( $value ): string {
+		$value = is_string( $value ) ? sanitize_key( $value ) : '';
+		return isset( self::archive_filter_places()[ $value ] ) ? $value : 'popup';
+	}
+
+	/**
+	 * The quick filters beside the "All filters" button, in order: choices
+	 * of the diet, time and nutrition rows (option
+	 * mixmymeals_archive_filter_quick, a list of tokens "diet:<slug>",
+	 * "time:<minutes>", "<figure>:<step>"). Never saved =
+	 * ARCHIVE_FILTER_QUICK_DEFAULT, saved empty = none. Validated on read: a
+	 * diet goes through Mixmymeals_Diet::resolve() (former keys and renamed
+	 * slugs), a time or step must still be offered.
+	 *
+	 * @return array<int,array<string,mixed>> kind ('diet'|'time'|'nutrition'), value, figure.
+	 */
+	public static function archive_filter_quick(): array {
+
+		$stored = get_option( self::ARCHIVE_FILTER_QUICK_OPTION, false );
+		$tokens = false === $stored ? self::ARCHIVE_FILTER_QUICK_DEFAULT : (array) $stored;
+		$out    = array();
+
+		foreach ( $tokens as $token ) {
+
+			$choice = self::parse_archive_quick_token( (string) $token );
+
+			if ( null !== $choice && ! in_array( $choice, $out, true ) ) {
+				$out[] = $choice;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * One quick-filter token as a choice, null when it names nothing offered.
+	 *
+	 * @param string $token "diet:vegan", "time:30", "calories:500".
+	 * @return array<string,mixed>|null
+	 */
+	private static function parse_archive_quick_token( string $token ): ?array {
+
+		$parts = explode( ':', $token, 2 );
+		$kind  = sanitize_key( $parts[0] );
+		$value = trim( (string) ( $parts[1] ?? '' ) );
+
+		if ( 'diet' === $kind ) {
+			$slug = Mixmymeals_Diet::resolve( sanitize_title( $value ) );
+			return '' !== $slug ? array(
+				'kind'  => 'diet',
+				'value' => $slug,
+			) : null;
+		}
+
+		if ( 'time' === $kind ) {
+			$minutes = (int) $value;
+			return in_array( $minutes, Mixmymeals_Recipe::prep_time_steps(), true ) ? array(
+				'kind'  => 'time',
+				'value' => $minutes,
+			) : null;
+		}
+
+		if ( isset( Mixmymeals_Recipe::archive_nutrition_figures()[ $kind ] ) && is_numeric( $value ) && (float) $value > 0 ) {
+			return array(
+				'kind'   => 'nutrition',
+				'figure' => $kind,
+				'value'  => (float) $value,
+			);
+		}
+
+		return null;
+	}
+
+	/**
+	 * A choice as its token, the form the option stores.
+	 *
+	 * @param array<string,mixed> $choice As parse_archive_quick_token() returns it.
+	 * @return string
+	 */
+	private static function archive_quick_token( array $choice ): string {
+		return 'nutrition' === $choice['kind']
+			? $choice['figure'] . ':' . Mixmymeals_Recipe::nutrition_step_param( (float) $choice['value'] )
+			: $choice['kind'] . ':' . $choice['value'];
+	}
+
+	/**
+	 * What the settings offer as quick filters: group label => token =>
+	 * label. Every diet, every time step, and the nutrition steps per serving
+	 * (the default basis; a step the visitor's basis lacks is not shown).
+	 *
+	 * @return array<string,array<string,string>>
+	 */
+	public static function archive_filter_quick_choices(): array {
+
+		$choices = array();
+		$diets   = array();
+
+		foreach ( array_keys( Mixmymeals_Diet::types() ) as $slug ) {
+			$diets[ 'diet:' . $slug ] = Mixmymeals_Diet::label( (string) $slug );
+		}
+
+		if ( $diets ) {
+			$choices[ __( 'Diet', 'mixmymeals' ) ] = $diets;
+		}
+
+		foreach ( Mixmymeals_Recipe::prep_time_steps() as $minutes ) {
+			/* translators: %d: number of minutes. */
+			$choices[ __( 'Time', 'mixmymeals' ) ][ 'time:' . $minutes ] = sprintf( __( 'Under %d min', 'mixmymeals' ), $minutes );
+		}
+
+		$labels = Mixmymeals_Meal_Plan::nutrition_labels();
+
+		foreach ( Mixmymeals_Recipe::archive_nutrition_figures() as $figure => $entry ) {
+			foreach ( Mixmymeals_Recipe::archive_nutrition_steps( $figure, 'serving' ) as $step ) {
+				$choices[ $labels[ $figure ] ?? $figure ][ $figure . ':' . Mixmymeals_Recipe::nutrition_step_param( (float) $step ) ] = self::archive_nutrition_step_label( $figure, (float) $step );
+			}
+		}
+
+		return $choices;
+	}
+
+	/**
+	 * The quick filters as stored tokens, for the settings field's ticks.
+	 *
+	 * @return string[]
+	 */
+	public static function archive_filter_quick_tokens(): array {
+		return array_map( array( self::class, 'archive_quick_token' ), self::archive_filter_quick() );
+	}
+
+	/**
+	 * Sanitiser of the quick filters: the ticked tokens that name something,
+	 * canonical, in the order of the settings field. Nothing ticked stores an
+	 * empty list (no quick filters), not the default.
+	 *
+	 * @param mixed $value Posted list.
+	 * @return string[]
+	 */
+	public static function sanitize_archive_filter_quick( $value ): array {
+
+		$out = array();
+
+		foreach ( (array) $value as $token ) {
+
+			$choice = is_string( $token ) ? self::parse_archive_quick_token( $token ) : null;
+
+			if ( null !== $choice ) {
+				$out[] = self::archive_quick_token( $choice );
+			}
+		}
+
+		return array_values( array_unique( $out ) );
 	}
 
 	/**
@@ -13428,7 +13917,9 @@ class Mixmymeals_Shortcodes {
 		ob_start();
 		?>
 		<div class="mmm-archive-filters<?php echo $multi ? ' mmm-archive-filters--multi' : ''; ?>">
-			<span class="mmm-archive-filters__label"><?php echo esc_html( $label ); ?></span>
+			<?php if ( '' !== $label ) : ?>
+				<span class="mmm-archive-filters__label"><?php echo esc_html( $label ); ?></span>
+			<?php endif; ?>
 			<?php if ( '' !== $any_url ) : ?>
 				<a class="<?php echo esc_attr( $any_active ? 'active' : '' ); ?>" href="<?php echo esc_url( $any_url ); ?>">
 					<?php echo esc_html( $any_label ); ?>

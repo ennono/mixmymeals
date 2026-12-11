@@ -419,6 +419,44 @@ nf_is( 'the list follows the index', array( $r2, $r3, $r1 ), nf_query( array( 's
 nf_is( 'the page still says 12 g', 12.0, round( ( new Mixmymeals_Recipe( $r2 ) )->calculate_nutrition_per_serving()['protein'], 1 ) );
 nf_is( 'and the repair puts it right', true, ( new Mixmymeals_Recipe( $r2 ) )->recount_indexes() );
 
+echo "\n=== 8. Where the rows stand, quick filters ===\n";
+$nf_query                       = $GLOBALS['wp_query'];
+$GLOBALS['wp_query']            = new WP_Query( array( 'post_type' => 'mmm_recipe', 'posts_per_page' => 1 ) );
+$GLOBALS['wp_query']->is_post_type_archive = true;
+$GLOBALS['wp_query']->is_archive           = true;
+$nf_places = array();
+foreach ( array_keys( Mixmymeals_Shortcodes::archive_filter_rows() ) as $row ) {
+	$nf_places[ $row ] = get_option( Mixmymeals_Shortcodes::ARCHIVE_FILTER_PLACE_PREFIX . $row, null );
+	delete_option( Mixmymeals_Shortcodes::ARCHIVE_FILTER_PLACE_PREFIX . $row );
+}
+$nf_quick = get_option( Mixmymeals_Shortcodes::ARCHIVE_FILTER_QUICK_OPTION, null );
+delete_option( Mixmymeals_Shortcodes::ARCHIVE_FILTER_QUICK_OPTION );
+nf_is( 'never saved: every row in the panel', 'popup', Mixmymeals_Shortcodes::archive_filter_place( 'protein' ) );
+nf_is( 'never saved: the default quick filters', array( 'diet', 'diet', 'time' ), wp_list_pluck( Mixmymeals_Shortcodes::archive_filter_quick(), 'kind' ) );
+$html = do_shortcode( '[mmm_archive_filters]' );
+nf_is( 'the rows sit inside the panel', true, (bool) preg_match( '/<details class="mmm-archive-filter-panel".*mmm-archive-filters.*<\/details>/s', $html ) );
+nf_is( 'nothing stands outside it', 0, substr_count( substr( $html, 0, (int) strpos( $html, '<details' ) ), 'class="mmm-archive-filters"' ) );
+preg_match( '/group--time.*?<\/section>/s', $html, $nf_m );
+nf_is( 'a group of one row prints no row label', false, strpos( $nf_m[0] ?? 'mmm-archive-filters__label', 'mmm-archive-filters__label' ) );
+update_option( Mixmymeals_Shortcodes::ARCHIVE_FILTER_PLACE_PREFIX . 'time', 'inline' );
+update_option( Mixmymeals_Shortcodes::ARCHIVE_FILTER_PLACE_PREFIX . 'sort', 'off' );
+update_option( Mixmymeals_Shortcodes::ARCHIVE_FILTER_PLACE_PREFIX . 'diet', 'bogus' );
+$html = do_shortcode( '[mmm_archive_filters]' );
+nf_is( 'an unknown place reads as the panel', 'popup', Mixmymeals_Shortcodes::archive_filter_place( 'diet' ) );
+nf_is( 'an inline row stands before the panel', 1, substr_count( substr( $html, 0, (int) strpos( $html, '<details' ) ), 'class="mmm-archive-filters"' ) );
+nf_is( 'an inline row keeps its label', true, false !== strpos( substr( $html, 0, (int) strpos( $html, '<details' ) ), 'mmm-archive-filters__label' ) );
+nf_is( 'an off row is not offered', false, strpos( $html, 'group--sort' ) );
+nf_is( 'sanitiser drops unknown tokens, keeps canonical ones', array( 'time:30', 'protein:25' ), Mixmymeals_Shortcodes::sanitize_archive_filter_quick( array( 'time:30', 'time:31', 'nonsense', 'protein:25' ) ) );
+update_option( Mixmymeals_Shortcodes::ARCHIVE_FILTER_QUICK_OPTION, array() );
+nf_is( 'saved empty: no quick filters', 0, substr_count( do_shortcode( '[mmm_archive_filters]' ), 'mmm-archive-quick__chip' ) );
+update_option( Mixmymeals_Shortcodes::ARCHIVE_FILTER_QUICK_OPTION, array( 'protein:1000', 'time:30' ) );
+nf_is( 'a quick step nothing matches is left out', 1, substr_count( do_shortcode( '[mmm_archive_filters]' ), 'mmm-archive-quick__chip' ) );
+foreach ( $nf_places as $row => $value ) {
+	null === $value ? delete_option( Mixmymeals_Shortcodes::ARCHIVE_FILTER_PLACE_PREFIX . $row ) : update_option( Mixmymeals_Shortcodes::ARCHIVE_FILTER_PLACE_PREFIX . $row, $value );
+}
+null === $nf_quick ? delete_option( Mixmymeals_Shortcodes::ARCHIVE_FILTER_QUICK_OPTION ) : update_option( Mixmymeals_Shortcodes::ARCHIVE_FILTER_QUICK_OPTION, $nf_quick );
+$GLOBALS['wp_query'] = $nf_query;
+
 // Clean up.
 foreach ( array_reverse( $GLOBALS['NF_TRASH'] ) as $id ) {
 	wp_delete_post( $id, true );

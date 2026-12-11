@@ -2999,4 +2999,58 @@ jQuery(function ($) {
         $index.find('.mmm-ingredients-index__nav').prop('hidden', !!term);
     });
 
+
+    /*
+     * "All filters" above the recipe archive ([mmm_archive_filters]): a
+     * <details> that works without script, opening in place. Here it becomes
+     * a modal sheet — fixed over the page, the page held still behind it,
+     * Escape, a click beside the sheet and the close buttons shut it, Tab
+     * stays inside. The filters themselves are links and reload the page.
+     */
+    $('[data-archive-filter-panel]').each(function () {
+        const panel = this;
+        const $panel = $(panel);
+        const $sheet = $panel.find('.mmm-archive-filter-panel__sheet');
+
+        $panel.addClass('is-modal');
+        $sheet.attr({ role: 'dialog', 'aria-modal': 'true' });
+
+        function close() {
+            panel.open = false;
+        }
+
+        panel.addEventListener('toggle', function () {
+            $('body').toggleClass('mmm-sheet-open', panel.open);
+            if (panel.open) {
+                $(document).on('keydown.mmmArchiveFilters', function (ev) {
+                    if (ev.key === 'Escape') {
+                        ev.preventDefault();
+                        close();
+                        return;
+                    }
+                    mmmTrapFocus($sheet, ev);
+                });
+                const first = $sheet.find('a[href], button').get(0);
+                if (first) first.focus({ preventScroll: true });
+            } else {
+                $(document).off('keydown.mmmArchiveFilters');
+                $panel.find('summary').trigger('focus');
+            }
+        });
+
+        // The backdrop is the open <details> itself (its ::before), so a
+        // click that lands on it and not on the sheet or the button closes.
+        $panel.on('click', function (ev) {
+            if (!panel.open) return;
+            if ($(ev.target).closest('[data-archive-filter-close]').length) {
+                ev.preventDefault();
+                close();
+                return;
+            }
+            if (!$(ev.target).closest('.mmm-archive-filter-panel__sheet, summary').length) {
+                close();
+            }
+        });
+    });
+
 });
