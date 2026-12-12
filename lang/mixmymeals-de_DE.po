@@ -9352,8 +9352,8 @@ msgstr[1] "%d Bewertungen von IP-Adresse und User-Agent bereinigt"
 msgid "My plans"
 msgstr "Meine Pläne"
 
-msgid "Plans saved in this browser. Which ones they are is stored only here, not with us."
-msgstr "Pläne, die in diesem Browser gespeichert wurden. Welche das sind, ist nur hier hinterlegt, nicht bei uns."
+msgid "Remembered in this browser only."
+msgstr "Nur in diesem Browser gemerkt."
 
 msgid "Forget this list"
 msgstr "Liste vergessen"

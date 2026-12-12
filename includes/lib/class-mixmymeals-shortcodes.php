@@ -12685,11 +12685,12 @@ class Mixmymeals_Shortcodes {
 		$output .= '</div>';
 
 		if ( $mine ) {
+			// A link: without the script it still leads back to the archive.
 			$output .= '<p class="mmm-my-plans-note">'
-				. esc_html__( 'Plans saved in this browser. Which ones they are is stored only here, not with us.', 'mixmymeals' )
-				. ' <button type="button" class="mmm-my-plans-forget" data-my-plans-forget>'
+				. esc_html__( 'Remembered in this browser only.', 'mixmymeals' )
+				. ' <a class="mmm-my-plans-forget" href="' . esc_url( $archive_url ) . '" data-my-plans-forget>'
 				. esc_html__( 'Forget this list', 'mixmymeals' )
-				. '</button></p>';
+				. '</a></p>';
 		}
 
 		return $output;
