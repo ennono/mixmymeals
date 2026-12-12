@@ -499,6 +499,11 @@ class Mixmymeals_Shortcodes {
 		);
 
 		add_shortcode(
+			'mmm_recipe_review_form',
+			array( $this, 'mmm_recipe_review_form_callback' )
+		);
+
+		add_shortcode(
 			'mmm_recipe_rating_form',
 			array( $this, 'mmm_recipe_rating_form_callback' )
 		);
@@ -12133,6 +12138,73 @@ class Mixmymeals_Shortcodes {
 	}
 
 	/**
+	 * Shortcode [mmm_recipe_review_form]: rating and photo of a recipe page in
+	 * one form, without the comment list a theme's comments template prints
+	 * beside it (the reviews are [mmm_recipe_reviews], the photos
+	 * [mmm_recipe_photo_gallery]). A photo comes only with a rating:
+	 *  - logged in, not rated yet: the comment form (stars, review) with an
+	 *    optional photo field while the photo limit allows one more — one
+	 *    submit, the photo is stored by Mixmymeals_Ratings::save_rating();
+	 *  - rated, or not logged in: '' (just the thanks right after a rating).
+	 *    Visitors cannot register, and subscribers rate through the link in
+	 *    their mail, so guests get no log-in prompt.
+	 * Wrapped in div.mmm-review-form#mmm-review, where a submit returns to and
+	 * the thanks of the last submit are shown.
+	 *
+	 * @param array|string $atts Optional: id to force a specific recipe.
+	 * @return string
+	 */
+	public function mmm_recipe_review_form_callback( $atts = array() ): string {
+
+		$atts    = shortcode_atts( array( 'id' => 0 ), $atts, 'mmm_recipe_review_form' );
+		$post_id = (int) $atts['id'] > 0 ? (int) $atts['id'] : (int) get_the_ID();
+
+		if ( ! $post_id || get_post_type( $post_id ) !== Mixmymeals_Ratings::POST_TYPE ) {
+			return '';
+		}
+
+		if ( ! is_user_logged_in() || Mixmymeals_Post_Types::is_locked( $post_id ) ) {
+			return '';
+		}
+
+		$user_id   = get_current_user_id();
+		$has_rated = Mixmymeals_Ratings::user_has_rated( $post_id, $user_id );
+		$can_photo = Mixmymeals_Ratings::user_may_add_photo( $post_id, $user_id );
+
+		$notices = '';
+		foreach ( Mixmymeals_Ratings::take_review_notices( $user_id ) as $notice ) {
+			$notices .= $this->rating_form_notice( (string) $notice['text'], ! empty( $notice['ok'] ) );
+		}
+
+		$form = '';
+		if ( ! $has_rated ) {
+
+			$photo_field = $can_photo
+				? $this->photo_field_html( true ) . self::input_notice( 'photo' )
+				: '';
+			$add_photo   = static function ( $field ) use ( $photo_field ) {
+				return $field . $photo_field;
+			};
+
+			add_filter( 'comment_form_field_comment', $add_photo );
+			ob_start();
+			comment_form( array(), $post_id );
+			$form = (string) ob_get_clean();
+			remove_filter( 'comment_form_field_comment', $add_photo );
+
+			if ( '' !== $photo_field ) {
+				$form = preg_replace( '/<form /', '<form enctype="multipart/form-data" ', $form, 1 );
+			}
+		}
+
+		if ( '' === $notices && '' === $form ) {
+			return '';
+		}
+
+		return '<div class="mmm-review-form" id="mmm-review">' . $notices . $form . '</div>';
+	}
+
+	/**
 	 * Shortcode [mmm_recipe_rating_form]: lets an e-mail subscriber rate a recipe
 	 * from their plan via a tokenised link (?token=…&recipe=…) AND upload a photo
 	 * of the cooked meal in the same submit (the photo is optional). Place it on
@@ -12177,14 +12249,13 @@ class Mixmymeals_Shortcodes {
 		$can_photo = class_exists( 'Mixmymeals_Photos' )
 			&& Mixmymeals_Photos::count_by_uploader( $recipe_id, $sub_id, 0 ) < Mixmymeals_Photos::upload_limit();
 
-		if ( $has_rated && ! $can_photo ) {
+		// A photo comes only with a rating: once rated, there is nothing left.
+		if ( $has_rated ) {
 			return $this->rating_form_notice( __( 'You have already rated this recipe.', 'mixmymeals' ), true );
 		}
 
-		$notices     = '';
-		$error       = '';
-		$photo_saved = false;
-		$photo_given = false;
+		$notices = '';
+		$error   = '';
 
 		if ( $is_post && isset( $_POST['mmm_sub_rate_nonce'] ) ) {
 
@@ -12193,70 +12264,29 @@ class Mixmymeals_Shortcodes {
 				return $this->rating_form_notice( __( 'Your session has expired. Please reload the page.', 'mixmymeals' ) );
 			}
 
-			// Rating first: it must never be lost to a failed photo upload.
-			if ( ! $has_rated ) {
-				$stars = isset( $_POST['mmm_rating'] ) ? absint( wp_unslash( $_POST['mmm_rating'] ) ) : 0;
-				if ( $stars >= 1 && $stars <= 5 ) {
-					list( $name, $email ) = Mixmymeals_Subscriptions::subscriber_identity( $sub_id );
-					Mixmymeals_Ratings::add_subscriber_rating( $recipe_id, $sub_id, $stars, $name, $email );
-					$has_rated = true;
-					$notices  .= $this->rating_form_notice( __( 'Thank you! Your rating has been saved.', 'mixmymeals' ), true );
-				} else {
-					$error = __( 'Please select a rating.', 'mixmymeals' );
+			$stars = isset( $_POST['mmm_rating'] ) ? absint( wp_unslash( $_POST['mmm_rating'] ) ) : 0;
+			if ( $stars < 1 || $stars > 5 ) {
+				$error = __( 'Please select a rating.', 'mixmymeals' );
+			} else {
+
+				// Rating first: it must never be lost to a failed photo upload.
+				list( $name, $email ) = Mixmymeals_Subscriptions::subscriber_identity( $sub_id );
+				Mixmymeals_Ratings::add_subscriber_rating( $recipe_id, $sub_id, $stars, $name, $email );
+				$notices .= $this->rating_form_notice( __( 'Thank you! Your rating has been saved.', 'mixmymeals' ), true );
+
+				// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- nonce verified above; the file itself is validated in add_photo().
+				if ( $can_photo && ! empty( $_FILES['mmm_photo']['name'] ) ) {
+					$result   = Mixmymeals_Photos::add_photo( $recipe_id, 'mmm_photo', $name, $sub_id, 0 );
+					$notices .= is_wp_error( $result )
+						? $this->rating_form_notice( $result->get_error_message() )
+						: $this->rating_form_notice( Mixmymeals_Ratings::photo_thanks(), true );
 				}
-			}
 
-			// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- nonce verified above; the file itself is validated in add_photo().
-			$photo_given = $can_photo && ! empty( $_FILES['mmm_photo']['name'] );
-			if ( $photo_given ) {
-
-				list( $name, ) = Mixmymeals_Subscriptions::subscriber_identity( $sub_id );
-				$result        = Mixmymeals_Photos::add_photo( $recipe_id, 'mmm_photo', $name, $sub_id, 0 );
-
-				if ( ! is_wp_error( $result ) ) {
-					$photo_saved = true;
-					$notices    .= $this->rating_form_notice(
-						Mixmymeals_Photos::is_auto_approved()
-							? __( 'Thank you! Your photo is now in the recipe gallery.', 'mixmymeals' )
-							: __( 'Thank you! Your photo will appear in the recipe gallery once it has been approved.', 'mixmymeals' ),
-						true
-					);
-				} else {
-					$error = trim( $error . ' ' . $result->get_error_message() );
-				}
+				return $notices;
 			}
 		}
 
-		// Everything collected (or nothing left to ask for): just say thanks.
-		if ( $is_post && '' === $error && $has_rated && ( $photo_saved || ! $can_photo ) ) {
-			return $notices;
-		}
-
-		// Rated without a photo: thank for the rating, gently ask for a photo.
-		if ( $is_post && '' === $error && $has_rated && ! $photo_given ) {
-			return $notices . $this->render_subscriber_rating_form(
-				$token,
-				$recipe_id,
-				'',
-				false,
-				true,
-				__( 'Would you like to add a photo of your meal?', 'mixmymeals' )
-			);
-		}
-
-		$intro = '';
-		if ( $has_rated ) {
-			$intro = __( 'You have already rated this recipe — would you like to add a photo of your meal?', 'mixmymeals' );
-		}
-
-		return $notices . $this->render_subscriber_rating_form(
-			$token,
-			$recipe_id,
-			$error,
-			! $has_rated,
-			$can_photo && ! $photo_saved,
-			$intro
-		);
+		return $this->render_subscriber_rating_form( $token, $recipe_id, $error, true, $can_photo );
 	}
 
 	/**
@@ -12335,33 +12365,11 @@ class Mixmymeals_Shortcodes {
 					</span>
 				</p>
 			<?php endif; ?>
-			<?php if ( $with_photo ) : ?>
-				<p class="mmm-photo-upload__field">
-					<input type="hidden" name="MAX_FILE_SIZE" value="<?php echo esc_attr( (string) Mixmymeals_Photos::max_bytes() ); ?>">
-					<label class="mmm-photo-upload__label" for="mmm-photo">
-						<i class="mmm-icon fa-solid fa-camera" aria-hidden="true"></i>
-						<span>
-							<?php
-							echo esc_html(
-								$with_rating
-									? __( 'Your photo of this meal (optional)', 'mixmymeals' )
-									: __( 'Choose photo or take one', 'mixmymeals' )
-							);
-							?>
-						</span>
-					</label>
-					<input type="file" id="mmm-photo" name="mmm_photo" accept="image/jpeg,image/png,image/webp"<?php echo $with_rating ? '' : ' required'; ?>>
-				</p>
-				<p class="mmm-photo-upload__hint">
-					<?php
-					printf(
-						/* translators: %s: maximum file size, e.g. "10 MB" */
-						esc_html__( 'JPG, PNG or WebP, up to %s.', 'mixmymeals' ),
-						esc_html( size_format( Mixmymeals_Photos::max_bytes() ) )
-					);
-					?>
-				</p>
-			<?php endif; ?>
+			<?php
+			if ( $with_photo ) {
+				echo $this->photo_field_html( $with_rating ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
+			}
+			?>
 			<?php
 			if ( $with_rating ) {
 				echo self::input_notice( 'rating' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
@@ -12380,164 +12388,79 @@ class Mixmymeals_Shortcodes {
 	}
 
 	/**
-	 * Shortcode [mmm_photo_upload_form]: lets a visitor upload a photo of a
-	 * cooked meal for one recipe. Place it on a normal page and point the
-	 * "Photo Upload Page" setting at it. Two ways in:
-	 *  - tokenised link from a subscription mail (?token=…&recipe=…), limited
-	 *    to recipes from the subscriber's plan, or
-	 *  - a logged-in user with just ?recipe=… (e.g. via the gallery button).
+	 * The photo field of the rating forms: file input, its label and the size
+	 * hint. Shared by the subscriber form and the recipe page's review form.
 	 *
-	 * Photos await admin approval unless the auto-approve option is on.
+	 * @param bool $optional Whether the photo comes along with a rating (label
+	 *                       says "optional", the field is not required).
+	 * @return string
+	 */
+	private function photo_field_html( bool $optional ): string {
+
+		$max_bytes = Mixmymeals_Photos::max_bytes();
+
+		return '<p class="mmm-photo-upload__field">'
+			. '<input type="hidden" name="MAX_FILE_SIZE" value="' . esc_attr( (string) $max_bytes ) . '">'
+			. '<label class="mmm-photo-upload__label" for="mmm-photo">'
+			. '<i class="mmm-icon fa-solid fa-camera" aria-hidden="true"></i> '
+			. '<span>' . esc_html( $optional ? __( 'Your photo of this meal (optional)', 'mixmymeals' ) : __( 'Choose photo or take one', 'mixmymeals' ) ) . '</span>'
+			. '</label>'
+			. '<input type="file" id="mmm-photo" name="mmm_photo" accept="image/jpeg,image/png,image/webp"' . ( $optional ? '' : ' required' ) . '>'
+			. '</p>'
+			. '<p class="mmm-photo-upload__hint">'
+			. sprintf(
+				/* translators: %s: maximum file size, e.g. "10 MB" */
+				esc_html__( 'JPG, PNG or WebP, up to %s.', 'mixmymeals' ),
+				esc_html( size_format( $max_bytes ) )
+			)
+			. '</p>';
+	}
+
+	/**
+	 * Shortcode [mmm_photo_upload_form]: kept so that links sent before photos
+	 * came only with a rating still lead somewhere. Since 4.40.2 a photo is sent
+	 * together with a rating, so this page shows the rating form with its
+	 * optional photo field:
+	 *  - tokenised link from a subscription mail (?token=…&recipe=…) → the
+	 *    subscriber form, [mmm_recipe_rating_form];
+	 *  - a logged-in user with ?recipe=… → the recipe page's
+	 *    [mmm_recipe_review_form] for that recipe.
 	 *
 	 * @param array|string $atts Unused.
 	 * @return string
 	 */
 	public function mmm_photo_upload_form_callback( $atts = array() ): string {
 
-		if ( ! class_exists( 'Mixmymeals_Photos' ) ) {
-			return '';
-		}
+		unset( $atts );
 
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- token-authenticated public link; the POST additionally carries a nonce.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- token-authenticated public link; read only to pick the form.
 		$token     = isset( $_GET['token'] ) ? sanitize_text_field( wp_unslash( $_GET['token'] ) ) : '';
 		$recipe_id = isset( $_GET['recipe'] ) ? absint( wp_unslash( $_GET['recipe'] ) ) : 0;
-		$is_post   = isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) );
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-		if ( ! $recipe_id || get_post_type( $recipe_id ) !== 'mmm_recipe' ) {
+		if ( '' !== $token ) {
+			return $this->mmm_recipe_rating_form_callback();
+		}
+
+		if ( ! $recipe_id || get_post_type( $recipe_id ) !== 'mmm_recipe' || ! is_user_logged_in() ) {
 			return $this->rating_form_notice( __( 'This link is invalid or has expired.', 'mixmymeals' ) );
 		}
 
-		$sub_id  = 0;
-		$user_id = 0;
-		$by_name = '';
+		$form = $this->mmm_recipe_review_form_callback( array( 'id' => $recipe_id ) );
 
-		if ( '' !== $token && class_exists( 'Mixmymeals_Subscriptions' ) ) {
-
-			$sub_id = Mixmymeals_Subscriptions::find_subscription_by_token( $token );
-			if ( ! $sub_id || ! Mixmymeals_Subscriptions::subscription_is_active( $sub_id ) ) {
-				return $this->rating_form_notice( __( 'This link is invalid or has expired.', 'mixmymeals' ) );
-			}
-
-			if ( ! Mixmymeals_Subscriptions::subscription_has_recipe( $sub_id, $recipe_id ) ) {
-				return $this->rating_form_notice( __( 'This recipe is not part of your meal plan.', 'mixmymeals' ) );
-			}
-
-			list( $by_name, ) = Mixmymeals_Subscriptions::subscriber_identity( $sub_id );
-
-		} elseif ( is_user_logged_in() ) {
-
-			$user_id = get_current_user_id();
-			$by_name = wp_get_current_user()->display_name;
-
-		} else {
-
-			return $this->rating_form_notice(
-				sprintf(
-					wp_kses(
-						/* translators: %s: log-in URL */
-						__( 'You need to be <a href="%s">logged in</a> to upload a photo.', 'mixmymeals' ),
-						array( 'a' => array( 'href' => array() ) )
-					),
-					esc_url( wp_login_url( (string) add_query_arg( 'recipe', $recipe_id, get_permalink() ) ) )
-				),
-				false,
-				true
-			);
-		}
-
-		if ( Mixmymeals_Photos::count_by_uploader( $recipe_id, $sub_id, $user_id ) >= Mixmymeals_Photos::upload_limit() ) {
-			return $this->rating_form_notice( __( 'You have already uploaded the maximum number of photos for this recipe. Thank you!', 'mixmymeals' ), true );
-		}
-
-		$error = '';
-		if ( $is_post && isset( $_FILES['mmm_photo'] ) ) {
-
-			$nonce = isset( $_POST['mmm_photo_nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['mmm_photo_nonce'] ) ) : '';
-			if ( ! wp_verify_nonce( $nonce, 'mmm_photo_upload' ) ) {
-				return $this->rating_form_notice( __( 'Your session has expired. Please reload the page.', 'mixmymeals' ) );
-			}
-
-			$result = Mixmymeals_Photos::add_photo( $recipe_id, 'mmm_photo', $by_name, $sub_id, $user_id );
-
-			if ( ! is_wp_error( $result ) ) {
-				return $this->rating_form_notice(
-					Mixmymeals_Photos::is_auto_approved()
-						? __( 'Thank you! Your photo is now in the recipe gallery.', 'mixmymeals' )
-						: __( 'Thank you! Your photo will appear in the recipe gallery once it has been approved.', 'mixmymeals' ),
-					true
-				);
-			}
-
-			$error = $result->get_error_message();
-		}
-
-		return $this->render_photo_upload_form( $token, $recipe_id, $error );
-	}
-
-	/**
-	 * Builds the photo upload form for one recipe.
-	 *
-	 * @param string $token     Subscription token ('' for logged-in uploads).
-	 * @param int    $recipe_id Recipe post ID.
-	 * @param string $error     Optional error message.
-	 * @return string
-	 */
-	private function render_photo_upload_form( string $token, int $recipe_id, string $error = '' ): string {
-
-		$args = array( 'recipe' => $recipe_id );
-		if ( '' !== $token ) {
-			$args['token'] = $token;
-		}
-		$action = esc_url( add_query_arg( $args, get_permalink() ) );
-
-		$max_bytes = Mixmymeals_Photos::max_bytes();
-
-		ob_start();
-		?>
-		<form class="mmm-photo-upload" method="post" enctype="multipart/form-data" action="<?php echo $action; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped via esc_url() above. ?>">
-			<h3 class="mmm-photo-upload__title"><?php echo esc_html( get_the_title( $recipe_id ) ); ?></h3>
-			<?php if ( has_post_thumbnail( $recipe_id ) ) : ?>
-				<div class="mmm-photo-upload__recipe-image"><?php echo get_the_post_thumbnail( $recipe_id, 'medium' ); ?></div>
-			<?php endif; ?>
-			<p><?php esc_html_e( 'You cooked this? Show us! Upload a photo of your meal.', 'mixmymeals' ); ?></p>
-			<?php if ( '' !== $error ) : ?>
-				<p class="mmm-rating-notice mmm-rating-notice--error"><?php echo esc_html( $error ); ?></p>
-			<?php endif; ?>
-			<p class="mmm-photo-upload__field">
-				<input type="hidden" name="MAX_FILE_SIZE" value="<?php echo esc_attr( (string) $max_bytes ); ?>">
-				<label class="mmm-photo-upload__label" for="mmm-photo">
-					<i class="mmm-icon fa-solid fa-camera" aria-hidden="true"></i>
-					<span><?php esc_html_e( 'Choose photo or take one', 'mixmymeals' ); ?></span>
-				</label>
-				<input type="file" id="mmm-photo" name="mmm_photo" accept="image/jpeg,image/png,image/webp" required>
-			</p>
-			<p class="mmm-photo-upload__hint">
-				<?php
-				printf(
-					/* translators: %s: maximum file size, e.g. "10 MB" */
-					esc_html__( 'JPG, PNG or WebP, up to %s.', 'mixmymeals' ),
-					esc_html( size_format( $max_bytes ) )
-				);
-				?>
-			</p>
-			<?php
-			echo self::input_notice( 'photo' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
-			wp_nonce_field( 'mmm_photo_upload', 'mmm_photo_nonce' );
-			?>
-			<button type="submit" class="mmm-rating-submit"><?php esc_html_e( 'Upload photo', 'mixmymeals' ); ?></button>
-		</form>
-		<?php
-		return (string) ob_get_clean();
+		return '' !== $form
+			? $form
+			: $this->rating_form_notice( __( 'You have already rated this recipe.', 'mixmymeals' ), true );
 	}
 
 	/**
 	 * Shortcode [mmm_recipe_photo_gallery]: the approved visitor photos of a
-	 * recipe as a thumbnail grid, plus an upload button when the "Photo Upload
-	 * Page" setting is configured. Self-contained: uses the current recipe on
-	 * a single recipe page, or an explicit recipe="123" attribute elsewhere.
+	 * recipe as a thumbnail grid; '' without photos. No upload button since
+	 * 4.40.2 — a photo comes only with a rating ([mmm_recipe_review_form]).
+	 * Self-contained: uses the current recipe on a single recipe page, or an
+	 * explicit recipe="123" attribute elsewhere.
 	 *
-	 * @param array|string $atts Shortcode attributes: recipe, size.
+	 * @param array|string $atts Shortcode attributes: recipe, size (upload is accepted and ignored).
 	 * @return string
 	 */
 	public function mmm_recipe_photo_gallery_callback( $atts = array() ): string {
@@ -12550,6 +12473,7 @@ class Mixmymeals_Shortcodes {
 			array(
 				'recipe' => 0,
 				'size'   => 'medium',
+				'upload' => '1',
 			),
 			$atts,
 			'mmm_recipe_photo_gallery'
@@ -12569,42 +12493,24 @@ class Mixmymeals_Shortcodes {
 
 		$photos = Mixmymeals_Photos::get_photos( $recipe_id, true );
 
-		$upload_url = '';
-		if ( class_exists( 'Mixmymeals_Subscriptions' ) ) {
-			$upload_page = (int) get_option( Mixmymeals_Subscriptions::OPT_UPLOAD_PAGE, 0 );
-			if ( $upload_page > 0 && 'publish' === get_post_status( $upload_page ) ) {
-				$upload_url = (string) add_query_arg( 'recipe', $recipe_id, (string) get_permalink( $upload_page ) );
-			}
-		}
-
-		if ( empty( $photos ) && '' === $upload_url ) {
+		// No upload link any more: a photo comes only with a rating, in
+		// [mmm_recipe_review_form]. upload="…" is still accepted and ignored.
+		if ( empty( $photos ) ) {
 			return '';
 		}
 
 		ob_start();
 		?>
 		<div class="mmm-photo-gallery">
-			<?php if ( ! empty( $photos ) ) : ?>
-				<ul class="mmm-photo-gallery__grid">
-					<?php foreach ( $photos as $photo_id ) : ?>
-						<li class="mmm-photo-gallery__item">
-							<a href="<?php echo esc_url( (string) wp_get_attachment_url( $photo_id ) ); ?>" target="_blank" rel="noopener">
-								<?php echo wp_get_attachment_image( $photo_id, $size, false, array( 'loading' => 'lazy' ) ); ?>
-							</a>
-						</li>
-					<?php endforeach; ?>
-				</ul>
-			<?php else : ?>
-				<p class="mmm-photo-gallery__empty"><?php esc_html_e( 'No photos yet — be the first to show your version of this meal!', 'mixmymeals' ); ?></p>
-			<?php endif; ?>
-			<?php if ( '' !== $upload_url ) : ?>
-				<p class="mmm-photo-gallery__upload">
-					<a class="mmm-photo-gallery__upload-link" href="<?php echo esc_url( $upload_url ); ?>">
-						<i class="mmm-icon fa-solid fa-camera" aria-hidden="true"></i>
-						<?php esc_html_e( 'Upload your photo', 'mixmymeals' ); ?>
-					</a>
-				</p>
-			<?php endif; ?>
+			<ul class="mmm-photo-gallery__grid">
+				<?php foreach ( $photos as $photo_id ) : ?>
+					<li class="mmm-photo-gallery__item">
+						<a href="<?php echo esc_url( (string) wp_get_attachment_url( $photo_id ) ); ?>" target="_blank" rel="noopener">
+							<?php echo wp_get_attachment_image( $photo_id, $size, false, array( 'loading' => 'lazy' ) ); ?>
+						</a>
+					</li>
+				<?php endforeach; ?>
+			</ul>
 		</div>
 		<?php
 		return (string) ob_get_clean();

@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.40.0
+Stable tag: 4.40.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,34 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.40.2 =
+
+Changed:
+* A photo of a meal now comes only with a rating. Recipe page: a logged-in
+  visitor rates and may add a photo in the same submit; once rated, there
+  is no form any more. Subscribers: the rating form from the mail takes the
+  photo alongside the stars, and the mails link only "Rate".
+* Older "upload your photo" links still work: the upload page shows the
+  rating form with its photo field instead.
+* The photo gallery shows only the photos; the upload button is gone.
+* /audit (scope recipes): new group photos_without_rating lists the photos
+  sent without a rating by the same person, from before this change.
+
+= 4.40.1 =
+
+Changed:
+* Recipe page: the rating form is its own shortcode, [mmm_recipe_review_form].
+  It shows only to a logged-in visitor who has not rated the recipe yet;
+  guests no longer see a log-in prompt, and the reviews no longer appear
+  twice (the theme's comment list is not needed any more).
+* Photo gallery: the "Upload your photo" link shows only to logged-in
+  visitors, the only ones the upload page takes without the link from a
+  subscription mail. Without photos and without that link the gallery
+  prints nothing.
+
+Fixed:
+* One rating per recipe and account is now enforced when the rating is sent.
 
 = 4.40.0 =
 

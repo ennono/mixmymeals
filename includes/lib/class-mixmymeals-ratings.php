@@ -34,6 +34,12 @@ class Mixmymeals_Ratings {
 	const META_SUB = '_mmm_rating_sub';
 
 	/**
+	 * Transient prefix (+ user ID) for the thanks the review form shows after
+	 * the redirect that follows a rating.
+	 */
+	const REVIEW_NOTICE_PREFIX = 'mmm_review_notice_';
+
+	/**
 	 * Constructor: wires up the comment form, validation, persistence and the
 	 * aggregate recount, plus the display shortcode.
 	 */
@@ -51,6 +57,7 @@ class Mixmymeals_Ratings {
 		// Validate and persist the star value.
 		add_filter( 'preprocess_comment', array( $this, 'validate_comment' ) );
 		add_action( 'comment_post', array( $this, 'save_rating' ), 10, 2 );
+		add_filter( 'comment_post_redirect', array( $this, 'redirect_to_review_form' ), 10, 2 );
 
 		// Keep the per-recipe aggregate in sync with every status change.
 		add_action( 'transition_comment_status', array( $this, 'on_status_change' ), 10, 3 );
@@ -208,6 +215,17 @@ class Mixmymeals_Ratings {
 			);
 		}
 
+		if ( self::user_has_rated( $post_id, get_current_user_id() ) ) {
+			wp_die(
+				esc_html__( 'You have already rated this recipe.', 'mixmymeals' ),
+				'',
+				array(
+					'response'  => 409,
+					'back_link' => true,
+				)
+			);
+		}
+
 		$rating = isset( $_POST['mmm_rating'] ) ? absint( wp_unslash( $_POST['mmm_rating'] ) ) : 0;
 		if ( $rating < 1 || $rating > 5 ) {
 			wp_die(
@@ -245,6 +263,117 @@ class Mixmymeals_Ratings {
 		}
 
 		$this->recount( (int) $comment->comment_post_ID );
+
+		if ( 'spam' !== $approved && $rating >= 1 && $rating <= 5 ) {
+			$this->save_review_photo( $comment );
+		}
+	}
+
+	/**
+	 * Stores the optional photo sent with a rating from [mmm_recipe_review_form]
+	 * (after the rating, so a failed upload never costs the rating) and leaves
+	 * the thanks for the form to show after the redirect.
+	 *
+	 * @param WP_Comment $comment The rating just saved.
+	 * @return void
+	 */
+	private function save_review_photo( WP_Comment $comment ): void {
+
+		$user_id = (int) $comment->user_id;
+		if ( $user_id < 1 || get_current_user_id() !== $user_id ) {
+			return;
+		}
+
+		$recipe_id = (int) $comment->comment_post_ID;
+		$notices   = array(
+			array(
+				'ok'   => true,
+				'text' => __( 'Thank you! Your rating has been saved.', 'mixmymeals' ),
+			),
+		);
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked in validate_comment(); the file itself is validated in add_photo().
+		if ( ! empty( $_FILES['mmm_photo']['name'] ) && self::user_may_add_photo( $recipe_id, $user_id ) ) {
+
+			$result = Mixmymeals_Photos::add_photo( $recipe_id, 'mmm_photo', wp_get_current_user()->display_name, 0, $user_id );
+
+			$notices[] = is_wp_error( $result )
+				? array(
+					'ok'   => false,
+					'text' => $result->get_error_message(),
+				)
+				: array(
+					'ok'   => true,
+					'text' => self::photo_thanks(),
+				);
+		}
+
+		set_transient( self::REVIEW_NOTICE_PREFIX . $user_id, $notices, 10 * MINUTE_IN_SECONDS );
+	}
+
+	/**
+	 * After a rating on a recipe, back to the review form (where the thanks
+	 * are shown) instead of the comment's own anchor, which the recipe page
+	 * does not print.
+	 *
+	 * @param string     $location Redirect target.
+	 * @param WP_Comment $comment  The comment just posted.
+	 * @return string
+	 */
+	public function redirect_to_review_form( $location, $comment ) {
+
+		if ( ! $comment instanceof WP_Comment || get_post_type( (int) $comment->comment_post_ID ) !== self::POST_TYPE ) {
+			return $location;
+		}
+
+		return get_permalink( (int) $comment->comment_post_ID ) . '#mmm-review';
+	}
+
+	/**
+	 * The thanks of the last rating or photo of this user, once (the review
+	 * form reads them after the redirect).
+	 *
+	 * @param int $user_id User ID.
+	 * @return array<int, array{ok: bool, text: string}>
+	 */
+	public static function take_review_notices( int $user_id ): array {
+
+		if ( $user_id < 1 ) {
+			return array();
+		}
+
+		$notices = get_transient( self::REVIEW_NOTICE_PREFIX . $user_id );
+		if ( false === $notices ) {
+			return array();
+		}
+
+		delete_transient( self::REVIEW_NOTICE_PREFIX . $user_id );
+		return is_array( $notices ) ? $notices : array();
+	}
+
+	/**
+	 * Whether this user may add another photo of the recipe (photo feature
+	 * present, below the per-uploader limit).
+	 *
+	 * @param int $recipe_id Recipe post ID.
+	 * @param int $user_id   User ID.
+	 * @return bool
+	 */
+	public static function user_may_add_photo( int $recipe_id, int $user_id ): bool {
+		return $user_id > 0
+			&& class_exists( 'Mixmymeals_Photos' )
+			&& Mixmymeals_Photos::count_by_uploader( $recipe_id, 0, $user_id ) < Mixmymeals_Photos::upload_limit();
+	}
+
+	/**
+	 * Thanks for a photo, worded by whether it is shown at once.
+	 *
+	 * @return string
+	 */
+	public static function photo_thanks(): string {
+		return Mixmymeals_Photos::is_auto_approved()
+			? __( 'Thank you! Your photo is now in the recipe gallery.', 'mixmymeals' )
+			: __( 'Thank you! Your photo will appear in the recipe gallery once it has been approved.', 'mixmymeals' );
 	}
 
 	/**
@@ -380,6 +509,39 @@ class Mixmymeals_Ratings {
 			delete_post_meta( $post_id, self::META_AVG );
 			delete_post_meta( $post_id, self::META_COUNT );
 		}
+	}
+
+	/**
+	 * Whether the given user already rated this recipe through the comment
+	 * form (one rating per recipe per account; pending and spam count too, so
+	 * a held rating cannot be sent twice).
+	 *
+	 * @param int $recipe_id Recipe post ID.
+	 * @param int $user_id   User ID.
+	 * @return bool
+	 */
+	public static function user_has_rated( int $recipe_id, int $user_id ): bool {
+
+		if ( $recipe_id < 1 || $user_id < 1 ) {
+			return false;
+		}
+
+		$found = get_comments(
+			array(
+				'post_id'    => $recipe_id,
+				'user_id'    => $user_id,
+				'status'     => 'all',
+				'count'      => true,
+				'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+					array(
+						'key'     => self::META_RATING,
+						'compare' => 'EXISTS',
+					),
+				),
+			)
+		);
+
+		return (int) $found > 0;
 	}
 
 	/**

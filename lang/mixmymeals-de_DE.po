@@ -746,13 +746,13 @@ msgstr "Foto-Upload-Seite"
 
 #: includes/class-mixmymeals-settings.php:989
 msgid ""
-"Page that contains the [mmm_photo_upload_form] shortcode. The \"upload your "
-"photo\" links in the e-mails and the gallery upload button point here. Leave"
-" empty to omit those links."
+"Page that contains the [mmm_photo_upload_form] shortcode. A photo is sent "
+"together with a rating; this page only keeps older \"upload your photo\" "
+"links working and shows the rating form there."
 msgstr ""
-"Seite mit dem Shortcode [mmm_photo_upload_form]. Die „Foto hochladen“-Links "
-"in den E-Mails und der Upload-Button der Galerie führen hierhin. Leer "
-"lassen, um diese Links wegzulassen."
+"Seite mit dem Shortcode [mmm_photo_upload_form]. Ein Foto gibt es nur "
+"zusammen mit einer Bewertung; die Seite hält nur ältere „Foto hochladen“-"
+"Links am Leben und zeigt dort das Bewertungsformular."
 
 #: includes/class-mixmymeals-settings.php:1000
 msgid "E-Mail Content"
@@ -6482,9 +6482,6 @@ msgstr "%1$s: %2$s g je 100 g sind mehr als 100 g."
 
 #~ msgid "Subscribe by e-mail"
 #~ msgstr "Per E-Mail abonnieren"
-
-#~ msgid "Not offered"
-#~ msgstr "Nicht angeboten"
 
 #~ msgid "Hint only (a sentence, no field)"
 #~ msgstr "Nur ein Hinweis (ein Satz, kein Feld)"

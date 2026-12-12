@@ -2703,14 +2703,14 @@ class Mixmymeals_Subscriptions {
 			}
 
 			/*
-			 * Zwei benannte Handlungen statt eines Sterns hinter dem Titel:
-			 * Der Stern sah aus wie eine Auszeichnung des Rezepts, nicht wie
-			 * eine Aufforderung, und er verschwieg, dass es auch um das Foto
-			 * geht. Der Titel bleibt Text, die Links tragen die Verben.
+			 * Eine benannte Handlung statt eines Sterns hinter dem Titel: Der
+			 * Stern sah aus wie eine Auszeichnung des Rezepts, nicht wie eine
+			 * Aufforderung. Der Titel bleibt Text, der Link traegt das Verb.
 			 *
-			 * Der Foto-Link faellt weg, wenn keine Upload-Seite eingestellt
-			 * ist — upload_url() gibt dann '' zurueck. Der Bewerten-Link
-			 * entscheidet wie bisher ueber den ganzen Block.
+			 * Seit 4.40.2 nur noch "Bewerten" (vorher daneben "Foto
+			 * hochladen"): Ein Foto gibt es nur zusammen mit einer Bewertung,
+			 * das Bewertungsformular nimmt es mit. Der Link entscheidet wie
+			 * bisher ueber den ganzen Block.
 			 *
 			 * Unterstrichen, weil in einer Mail nichts anderes sie als Links
 			 * ausweist: Der Titel daneben traegt kein Fett mehr, und auf die
@@ -2722,14 +2722,6 @@ class Mixmymeals_Subscriptions {
 				. '" style="color:' . self::mail_color( 'link' ) . ';text-decoration:underline;">'
 				. esc_html__( 'Rate', 'mixmymeals' ) . '</a>',
 			);
-
-			$upload_href = $this->upload_url( $rate_token, $recipe_id );
-
-			if ( '' !== $upload_href ) {
-				$actions[] = '<a href="' . esc_url( $upload_href )
-					. '" style="color:' . self::mail_color( 'link' ) . ';text-decoration:underline;">'
-					. esc_html__( 'Upload photo', 'mixmymeals' ) . '</a>';
-			}
 
 			$items[] = '<li style="margin:0 0 8px;">'
 				. esc_html( get_the_title( $recipe_id ) )
@@ -3295,31 +3287,6 @@ class Mixmymeals_Subscriptions {
 	private function rate_url( string $token, int $recipe_id ): string {
 
 		$base = self::redirect_url( self::OPT_RATE_PAGE );
-		if ( '' === $base ) {
-			return '';
-		}
-
-		return add_query_arg(
-			array(
-				'token'  => $token,
-				'recipe' => $recipe_id,
-			),
-			$base
-		);
-	}
-
-	/**
-	 * Builds the tokenised "upload your photo" URL pointing at the configured
-	 * photo upload page (which carries the [mmm_photo_upload_form] shortcode).
-	 * Returns '' when no upload page is set.
-	 *
-	 * @param string $token     Subscription token.
-	 * @param int    $recipe_id Recipe post ID.
-	 * @return string
-	 */
-	private function upload_url( string $token, int $recipe_id ): string {
-
-		$base = self::redirect_url( self::OPT_UPLOAD_PAGE );
 		if ( '' === $base ) {
 			return '';
 		}

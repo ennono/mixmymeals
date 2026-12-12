@@ -6533,6 +6533,7 @@ class Mixmymeals_Rest_Api {
 		if ( in_array( $scope, array( 'recipes', 'all' ), true ) ) {
 			$groups += $this->audit_recipes();
 			$groups += $this->audit_legacy_author();
+			$groups += $this->audit_photos_without_rating();
 		}
 		if ( in_array( $scope, array( 'ingredients', 'all' ), true ) ) {
 			$groups += $this->audit_ingredients();
@@ -7041,6 +7042,78 @@ class Mixmymeals_Rest_Api {
 		}
 
 		return $groups + $this->audit_legacy_ingredients();
+	}
+
+	/**
+	 * Meal photos whose uploader has not rated the recipe (4.40.2). Since then
+	 * a photo comes only with a rating; before, the upload page and the
+	 * gallery button took a photo on its own. Read only: whether such a photo
+	 * stays is the site owner's call.
+	 *
+	 * The uploader is the subscription (`_mmm_photo_sub`) or, without one, the
+	 * attachment's author. `source` says which: `subscription`, `user`, or
+	 * `staff` for an account that may edit others' posts — photos added on the
+	 * moderation screen land there too and never came with a rating.
+	 * Newest first.
+	 *
+	 * @return array{photos_without_rating: array<int, array<string, mixed>>}
+	 */
+	private function audit_photos_without_rating(): array {
+
+		$out = array();
+
+		if ( ! class_exists( 'Mixmymeals_Photos' ) ) {
+			return array( 'photos_without_rating' => $out );
+		}
+
+		$ids = get_posts(
+			array(
+				'post_type'      => 'attachment',
+				'post_status'    => 'inherit',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'orderby'        => 'date',
+				'order'          => 'DESC',
+				'meta_key'       => Mixmymeals_Photos::META_FLAG, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_value'     => 1, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+			)
+		);
+
+		foreach ( $ids as $photo_id ) {
+
+			$photo_id  = (int) $photo_id;
+			$recipe_id = (int) wp_get_post_parent_id( $photo_id );
+			$sub_id    = (int) get_post_meta( $photo_id, Mixmymeals_Photos::META_SUB, true );
+			$user_id   = (int) get_post_field( 'post_author', $photo_id );
+
+			if ( $sub_id > 0 ) {
+				$source = 'subscription';
+				$rated  = Mixmymeals_Ratings::subscriber_has_rated( $recipe_id, $sub_id );
+			} else {
+				$source = $user_id > 0 && user_can( $user_id, 'edit_others_posts' ) ? 'staff' : 'user';
+				$rated  = Mixmymeals_Ratings::user_has_rated( $recipe_id, $user_id );
+			}
+
+			if ( $rated ) {
+				continue;
+			}
+
+			$out[] = array(
+				'id'            => $photo_id,
+				'recipe_id'     => $recipe_id,
+				'recipe_title'  => $recipe_id > 0 ? get_the_title( $recipe_id ) : '',
+				'recipe_status' => $recipe_id > 0 ? (string) get_post_status( $recipe_id ) : 'missing',
+				'source'        => $source,
+				'sub_id'        => $sub_id,
+				'user_id'       => $sub_id > 0 ? 0 : $user_id,
+				'by'            => (string) get_post_meta( $photo_id, Mixmymeals_Photos::META_BY, true ),
+				'approved'      => '1' === (string) get_post_meta( $photo_id, Mixmymeals_Photos::META_APPROVED, true ),
+				'date'          => (string) get_post_field( 'post_date', $photo_id ),
+				'url'           => (string) wp_get_attachment_url( $photo_id ),
+			);
+		}
+
+		return array( 'photos_without_rating' => $out );
 	}
 
 	/**

@@ -19,10 +19,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  * gallery after an admin approves them — unless the blanket auto-approve
  * option is on.
  *
- * Uploads come in via the [mmm_photo_upload_form] shortcode (in
- * Mixmymeals_Shortcodes): either through a tokenised link from a subscription
- * drip mail, or from a logged-in user. The uploader is recorded per photo
- * (subscription ID or user ID plus a display name).
+ * A photo comes only with a rating (4.40.2): uploads arrive with the rating
+ * forms — [mmm_recipe_rating_form] through a tokenised link from a
+ * subscription mail, [mmm_recipe_review_form] (Mixmymeals_Ratings::save_rating())
+ * from a logged-in user; [mmm_photo_upload_form] only forwards older links to
+ * them. The uploader is recorded per photo (subscription ID or user ID plus a
+ * display name).
  *
  * Moderation happens on a dedicated "Meal Photos" submenu under Meal Plans.
  */

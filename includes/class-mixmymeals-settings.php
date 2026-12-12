@@ -1130,7 +1130,7 @@ class Mixmymeals_Settings {
 					'id'          => 'subscription_upload_page',
 					'label'       => __( 'Photo Upload Page', 'mixmymeals' ),
 					'description' => __(
-						'Page that contains the [mmm_photo_upload_form] shortcode. The "upload your photo" links in the e-mails and the gallery upload button point here. Leave empty to omit those links.',
+						'Page that contains the [mmm_photo_upload_form] shortcode. A photo is sent together with a rating; this page only keeps older "upload your photo" links working and shows the rating form there.',
 						'mixmymeals'
 					),
 					'default'     => 0,
