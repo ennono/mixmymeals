@@ -1,0 +1,30 @@
+---
+paths:
+  - "includes/lib/class-mixmymeals-privacy.php"
+  - "includes/lib/class-mixmymeals-shortcodes.php"
+  - "includes/lib/class-mixmymeals-subscriptions.php"
+  - "includes/lib/class-mixmymeals-mailer.php"
+  - "includes/class-mixmymeals-settings.php"
+---
+
+# Tracking (Matomo) and privacy
+
+## Tracking (Matomo)
+
+The plugin loads no tracker; consent is Matomo's. Both features live on the Matomo settings tab.
+
+**Events** (4.9.0; values only where an event has some): registry `Mixmymeals_Shortcodes::tracking_events()` (`plan`, `add_recipe`, `subscribe`, `confirm`, `cook_mode`: label, default category/action, `tokens`, `values`). Options `mixmymeals_matomo_<event>_event` (`on`), `_category` / `_action` (empty = default), `_name` (tokens in braces; empty = no name), `_value` (`tracking_value_choices()`), all named by `tracking_option()`; fields from `Mixmymeals_Settings::matomo_fields()`, rendered by id pattern in `display_field()`. `tracking_event( $event, $facts )` builds an event (null while off) — the server decides, no setting is printed on pages. Plan: `mmm_create_meal_plan` answers `tracking` as a **list** (plan, plus `subscribe` with `source=save` when a subscription came with it; `mmmTrackEvent()` takes one or a list); subscribing on the plan page: `mmm_subscribe` answers `tracking` (`source=form`), the redirect waits for it; confirming: the click in the mail ends in a server redirect, so `confirm()` stores the event with `tracking_defer()` (transient `mmm_track_<key>`, 10 min) and `finish_confirmed()` appends `?mmm_ev=<key>` (`TRACKING_QUERY_VAR`) to the confirmation page; `tracking_pending()` reads it once into `mixmymeals.track` (and sets `DONOTCACHEPAGE`), `frontend.js` pushes it and strips the key from the address. "Already confirmed" passes no key; without a confirmation page (built-in `wp_die` page, no Matomo) nothing is sent; adding a recipe: `mmm_add_to_cart` answers `tracking` — the one door of every plan button (day sheet, dialog, picker each post `source` = `sheet|dialog|picker`, closed vocabulary), so a new button needs nothing; cooking mode: both cook-mode buttons carry `data-mmm-track` (`tracking_attr()`, facts `cook_mode_facts()`). `frontend.js` `mmmTrackEvent()` pushes `trackEvent` to `_paq`; the save holds its redirect until Matomo's callback, at most 600 ms (none when Matomo is not loaded). Privacy item `analytics` lists the events that are on (plan/meal numbers only where the name carries them). A new event: an entry in the registry, a facts source, a privacy phrase.
+
+**Campaign links in subscription mails** (4.13.0): option `mixmymeals_matomo_mail_campaign` (`MAIL_CAMPAIGN_OPTION`, `_name`, `_keyword` with `{mail}` / `{plan_id}`). `Mixmymeals_Shortcodes::mail_campaign_args( $mail, $plan_id )` → `mtm_campaign`, `mtm_kwd`, `mtm_medium=email` ([] while off); `mail_campaign_url()` tags only links to this site and **never one with `token` or `mmm_sub`** (the token next to a campaign would make clicks personal — the privacy paragraph `analytics_mail` promises they are not). Applied by the mailer's `link_filter` arg (`filter_links()`, every href of the finished body, layout included), passed by `Mixmymeals_Subscriptions::campaign_link_filter()` from `send_drip_mail()` (`$mail` = template without extension) and `send_message()` (`message`); not on confirmation and test mails. Test `tools/mail-campaign-test.php`.
+
+## Privacy
+
+**The privacy-policy section is generated**: `Mixmymeals_Privacy::policy_section_html( $heading )` is the single source for the Privacy Policy settings tab (preview + HTML), `[mmm_privacy_policy heading="h2|h3|h4|none"]` and WordPress's guide (`add_privacy_policy_content()`). Structure: data types, persons, purposes, legal bases, one item per processing.
+- **Every figure comes from the constant or option that decides it** (`Mixmymeals_Cart::COOKIE_NAME`, `EXPIRATION`, `SHARE_EXPIRATION`, `Mixmymeals_Subscriptions::get_pending_hours()` / `get_retention_days()`, `Mixmymeals_Mail_Log::get_max_entries()` / `get_retention_days()`).
+- **Every conditional sentence appears only where its condition holds** (subscriptions, consent IP `subscription_log_ip`, planner sign-up and `plan_subscribe_mode`, `photos_auto_approve`, the hashed save counter, the send log). `tools/privacy-policy-test.php` flips each condition.
+- Settled positions from a data-protection review (2026-10-06): ratings and photos on Art. 6(1)(b), only subscriptions on consent; legitimate interests name the interest; saved plans are public pages (with the account name for logged-in users); the planner cookie is a *pseudonymous* identifier; comment-form ratings carry WP's IP and UA, subscriber-link ratings neither; mail content is named (rating/photo invitations make them advertising under § 7 UWG); Art. 13(2)(e) per planner mode; only finished subscriptions are deleted, N days after they ended. `consent_text()` links the policy as information, never as something to "accept".
+- Add-ons contribute via `mixmymeals_privacy_policy_items` (plain text, escaped).
+- **Date**: `[mmm_privacy_policy_date format="" post_id=""]` prints plain text, `Mixmymeals_Privacy::policy_updated( $post_id )` = later of the page's modification (`get_post_datetime()`, drafts too; default the page it stands on, else `wp_page_for_privacy_policy`) and `section_changed()`. No stored date can know when the generated text moved, so `section_changed()` compares an md5 of `policy_section_html( '' )` — always in the site language — with option `mixmymeals_privacy_section_stamp` (`hash`, `time`) and records the first request that sees a difference; the first look ever counts as a change.
+- A site owner who copied the HTML instead of using the shortcode does not get changes — the tab says so.
+
+IPs (and the e-mail in the mailer's rate limit) are hashed with `wp_hash()`, never `md5()` (unsalted md5 of IPv4 is reversible). Option `mixmymeals_disable_wp_emoji` (`OPT_DISABLE_EMOJI`, `maybe_disable_emoji()`) unhooks WordPress's emoji script and `wp_staticize_emoji_for_email()` — the site's only third-party request — on `init` (front) and `admin_init` (admin).
