@@ -165,4 +165,24 @@ $cart->clear();
 wp_delete_post( $r1, true );
 update_option( 'mixmymeals_max_items_in_cart', $limit_before );
 
+/*
+ * 4.40.3: a guest gets the planner cookie only when something is stored.
+ * Reading (the menu badge on every page, the planner page) mints none.
+ */
+wp_set_current_user( 0 );
+unset( $_COOKIE[ Mixmymeals_Cart::COOKIE_NAME ] );
+$guest = new Mixmymeals_Cart();
+$ok( 'guest read: empty, no cookie', array() === $guest->get_items() && array() === $guest->get_eaters() && ! isset( $_COOKIE[ Mixmymeals_Cart::COOKIE_NAME ] ) );
+$guest->clear();
+$guest->save_items( array() );
+$ok( 'guest clear / empty save: no cookie', ! isset( $_COOKIE[ Mixmymeals_Cart::COOKIE_NAME ] ) );
+$r_guest = wp_insert_post( array( 'post_type' => 'mmm_recipe', 'post_title' => 'ZZ Share Guest', 'post_status' => 'publish' ) );
+$guest->add( $r_guest, 2 );
+$ok( 'guest add: cookie set, item kept', wp_is_uuid( $_COOKIE[ Mixmymeals_Cart::COOKIE_NAME ] ?? '', 4 ) && 1 === count( ( new Mixmymeals_Cart() )->get_items() ) );
+$guest->clear();
+$ok( 'guest clear: empty again', array() === $guest->get_items() );
+unset( $_COOKIE[ Mixmymeals_Cart::COOKIE_NAME ] );
+wp_delete_post( $r_guest, true );
+wp_set_current_user( 1 );
+
 echo PHP_EOL . ( $fails ? "$fails FAILURES" : 'all assertions passed' ) . PHP_EOL;

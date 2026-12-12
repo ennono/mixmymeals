@@ -575,6 +575,9 @@ class Mixmymeals_Privacy {
 			$cart_days
 		);
 
+		// Since 4.40.3 only a write mints the cookie (Mixmymeals_Cart::get_anon_key()).
+		$items['planner'] .= ' ' . __( 'The cookie is only set once something is put into the planner; merely visiting pages sets none.', 'mixmymeals' );
+
 		/*
 		 * Since 3.70.0 the selection may say who eats what. Only by number —
 		 * the planner asks for no names (Mixmymeals_Cart::get_eaters()) — so

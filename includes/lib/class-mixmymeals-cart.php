@@ -41,8 +41,16 @@ class Mixmymeals_Cart {
 
 	/**
 	 * Returns the storage key for anonymous users.
+	 *
+	 * Only a write may mint the cookie: a visitor who has never put anything
+	 * into the planner gets none, and so does a page that merely reads it
+	 * (the menu badge asks on every page). Reading without a cookie gives
+	 * '' — no key, nothing stored.
+	 *
+	 * @param bool $create Set the cookie if there is none (writes only).
+	 * @return string Storage key, or '' when there is none and $create is false.
 	 */
-	private function get_anon_key(): string {
+	private function get_anon_key( bool $create = false ): string {
 
 		$uuid = isset( $_COOKIE[ self::COOKIE_NAME ] )
 			? sanitize_text_field( wp_unslash( $_COOKIE[ self::COOKIE_NAME ] ) )
@@ -51,6 +59,10 @@ class Mixmymeals_Cart {
 		// The cookie is the visitor's to edit, and its value becomes part of
 		// a storage key: anything that is not a UUID of ours is no key.
 		if ( ! wp_is_uuid( $uuid, 4 ) ) {
+			if ( ! $create ) {
+				return '';
+			}
+
 			$uuid = wp_generate_uuid4();
 
 			setcookie(
@@ -84,7 +96,7 @@ class Mixmymeals_Cart {
 		}
 
 		$key  = $this->get_anon_key();
-		$data = get_transient( $key );
+		$data = '' !== $key ? get_transient( $key ) : false;
 
 		return is_array( $data ) ? $data : array();
 	}
@@ -99,7 +111,12 @@ class Mixmymeals_Cart {
 			return;
 		}
 
-		$key = $this->get_anon_key();
+		// Nothing to keep for a visitor without a planner: no cookie for it.
+		$key = $this->get_anon_key( ! empty( $items ) );
+		if ( '' === $key ) {
+			return;
+		}
+
 		set_transient( $key, $items, self::EXPIRATION );
 	}
 
@@ -112,9 +129,12 @@ class Mixmymeals_Cart {
 	 */
 	public function get_eaters(): array {
 
-		$data = $this->is_logged_in()
-			? get_user_meta( get_current_user_id(), self::EATERS_META_KEY, true )
-			: get_transient( $this->get_anon_key() . self::EATERS_KEY_SUFFIX );
+		if ( $this->is_logged_in() ) {
+			$data = get_user_meta( get_current_user_id(), self::EATERS_META_KEY, true );
+		} else {
+			$key  = $this->get_anon_key();
+			$data = '' !== $key ? get_transient( $key . self::EATERS_KEY_SUFFIX ) : array();
+		}
 
 		return self::strip_eater_names( Mixmymeals_Meal_Plan::sanitize_eaters( $data ) );
 	}
@@ -139,7 +159,7 @@ class Mixmymeals_Cart {
 			return;
 		}
 
-		set_transient( $this->get_anon_key() . self::EATERS_KEY_SUFFIX, $eaters, self::EXPIRATION );
+		set_transient( $this->get_anon_key( true ) . self::EATERS_KEY_SUFFIX, $eaters, self::EXPIRATION );
 	}
 
 	/**
@@ -165,7 +185,10 @@ class Mixmymeals_Cart {
 			return;
 		}
 
-		delete_transient( $this->get_anon_key() . self::EATERS_KEY_SUFFIX );
+		$key = $this->get_anon_key();
+		if ( '' !== $key ) {
+			delete_transient( $key . self::EATERS_KEY_SUFFIX );
+		}
 	}
 
 	/**
@@ -495,7 +518,9 @@ class Mixmymeals_Cart {
 		}
 
 		$key = $this->get_anon_key();
-		delete_transient( $key );
+		if ( '' !== $key ) {
+			delete_transient( $key );
+		}
 	}
 
 	/**

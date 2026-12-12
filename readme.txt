@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.40.2
+Stable tag: 4.40.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,15 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.40.3 =
+
+Fixed:
+* The meal planner's cookie (mixmymeals_cart_uuid) was set for every
+  visitor on the first page view, because the menu badge reads the planner
+  on every page. It is now set only once something is put into the
+  planner; reading an empty planner sets none.
+* Privacy policy section: says when the planner cookie is set.
 
 = 4.40.2 =
 

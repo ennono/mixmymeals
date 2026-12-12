@@ -9283,3 +9283,7 @@ msgstr "Erscheinen als Chips neben „Alle Filter“, in dieser Reihenfolge. Am 
 #, php-format
 msgid "Row: %s"
 msgstr "Zeile: %s"
+
+#: includes/lib/class-mixmymeals-privacy.php:579
+msgid "The cookie is only set once something is put into the planner; merely visiting pages sets none."
+msgstr "Das Cookie wird erst gesetzt, wenn etwas in den Planer gelegt wird; das bloße Aufrufen von Seiten setzt keines."
