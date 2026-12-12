@@ -39,6 +39,9 @@ class Mixmymeals_Ratings {
 	 */
 	const REVIEW_NOTICE_PREFIX = 'mmm_review_notice_';
 
+	/** Option: when the IP addresses of older ratings were cleared (clear_stored_ips()). */
+	const OPT_IPS_CLEARED = 'mixmymeals_rating_ips_cleared';
+
 	/**
 	 * Constructor: wires up the comment form, validation, persistence and the
 	 * aggregate recount, plus the display shortcode.
@@ -56,6 +59,11 @@ class Mixmymeals_Ratings {
 
 		// Validate and persist the star value.
 		add_filter( 'preprocess_comment', array( $this, 'validate_comment' ) );
+
+		// A rating is from a logged-in account: no IP address or user agent
+		// to keep. Late, so spam checks on priority 1 (Akismet) still see them.
+		add_filter( 'preprocess_comment', array( __CLASS__, 'drop_ip_and_agent' ), 99 );
+		add_action( 'admin_init', array( __CLASS__, 'clear_stored_ips' ) );
 		add_action( 'comment_post', array( $this, 'save_rating' ), 10, 2 );
 		add_filter( 'comment_post_redirect', array( $this, 'redirect_to_review_form' ), 10, 2 );
 
@@ -70,6 +78,68 @@ class Mixmymeals_Ratings {
 
 		// The display shortcodes [mmm_recipe_rating] and [mmm_recipe_reviews] live
 		// in Mixmymeals_Shortcodes; the per-review stars are rendered there.
+	}
+
+	/**
+	 * Blanks the IP address and user agent of a comment on a recipe before
+	 * WordPress stores them.
+	 *
+	 * Only logged-in accounts can rate through the form (require_registration()),
+	 * so the account is the accountability; an IP kept for ever beside it
+	 * was data without a purpose (data-protection review 2026-12, M7).
+	 *
+	 * @param array $commentdata Comment data.
+	 * @return array
+	 */
+	public static function drop_ip_and_agent( $commentdata ) {
+
+		if ( is_array( $commentdata ) && get_post_type( (int) ( $commentdata['comment_post_ID'] ?? 0 ) ) === self::POST_TYPE ) {
+			$commentdata['comment_author_IP'] = '';
+			$commentdata['comment_agent']     = '';
+		}
+
+		return $commentdata;
+	}
+
+	/**
+	 * Clears IP address and user agent of the ratings stored before 4.41.0,
+	 * once (option OPT_IPS_CLEARED).
+	 *
+	 * @return void
+	 */
+	public static function clear_stored_ips(): void {
+
+		if ( get_option( self::OPT_IPS_CLEARED ) ) {
+			return;
+		}
+
+		update_option( self::OPT_IPS_CLEARED, time(), false );
+
+		global $wpdb;
+
+		$ids = array_map(
+			'intval',
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-off lookup; the caches are cleaned below.
+			$wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT c.comment_ID FROM {$wpdb->comments} c INNER JOIN {$wpdb->posts} p ON p.ID = c.comment_post_ID
+					WHERE p.post_type = %s AND ( c.comment_author_IP <> '' OR c.comment_agent <> '' )",
+					self::POST_TYPE
+				)
+			)
+		);
+
+		if ( ! $ids ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- integer list.
+		$wpdb->query( "UPDATE {$wpdb->comments} SET comment_author_IP = '', comment_agent = '' WHERE comment_ID IN (" . implode( ',', $ids ) . ')' );
+
+		clean_comment_cache( $ids );
+		if ( class_exists( 'Mixmymeals_Cleanup' ) ) {
+			Mixmymeals_Cleanup::record( 'comment_ips', count( $ids ) );
+		}
 	}
 
 	/**

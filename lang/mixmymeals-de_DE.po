@@ -9287,3 +9287,51 @@ msgstr "Zeile: %s"
 #: includes/lib/class-mixmymeals-privacy.php:579
 msgid "The cookie is only set once something is put into the planner; merely visiting pages sets none."
 msgstr "Das Cookie wird erst gesetzt, wenn etwas in den Planer gelegt wird; das bloße Aufrufen von Seiten setzt keines."
+
+msgid "MixMyMeals e-mails sent"
+msgstr "MixMyMeals: versandte E-Mails"
+
+msgid "MixMyMeals saved meal plans"
+msgstr "MixMyMeals: gespeicherte Essenspläne"
+
+msgid "Sent at"
+msgstr "Gesendet am"
+
+msgid "Suppression list"
+msgstr "Sperrliste"
+
+msgid "This address is on the list of addresses that receive no further e-mails from us."
+msgstr "Diese Adresse steht auf der Liste der Adressen, die keine weiteren E-Mails von uns erhalten."
+
+msgid "The address stays on the suppression list so that it receives no further e-mails; that is the only purpose it is kept for."
+msgstr "Die Adresse bleibt auf der Sperrliste, damit sie keine weiteren E-Mails erhält; nur dafür wird sie aufbewahrt."
+
+msgid "Saved at"
+msgstr "Gespeichert am"
+
+msgid "Address"
+msgstr "Adresse"
+
+msgid "Meal plans of an editorial account are content of this website and were kept."
+msgstr "Essenspläne eines Redaktionskontos sind Inhalte dieser Website und wurden behalten."
+
+
+msgid "Ratings submitted through the comment form are stored without IP address and browser identification (user agent)."
+msgstr "Bewertungen über das Kommentarformular werden ohne IP-Adresse und ohne Browserkennung (User-Agent) gespeichert."
+
+
+
+
+
+
+#, php-format
+msgid "%d item deleted on a data erasure request"
+msgid_plural "%d items deleted on data erasure requests"
+msgstr[0] "%d Eintrag auf einen Löschantrag hin gelöscht"
+msgstr[1] "%d Einträge auf Löschanträge hin gelöscht"
+
+#, php-format
+msgid "%d rating cleared of IP address and user agent"
+msgid_plural "%d ratings cleared of IP address and user agent"
+msgstr[0] "%d Bewertung von IP-Adresse und User-Agent bereinigt"
+msgstr[1] "%d Bewertungen von IP-Adresse und User-Agent bereinigt"

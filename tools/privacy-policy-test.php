@@ -268,6 +268,63 @@ mmm_ppt_assert( wp_date( 'Y-m-d', $mmm_stamp['time'] ) === $mmm_out, 'Shortcode:
 mmm_ppt_assert( wp_date( (string) get_option( 'date_format' ), $mmm_stamp['time'] ) === do_shortcode( '[mmm_privacy_policy_date]' ), 'ohne Format: das Datumsformat der Website' );
 wp_delete_post( $mmm_page, true );
 
+echo "-- 3c. Auskunft und Löschung, Bewertungen, private Parameter (4.41.0)\n";
+
+$mmm_priv  = new Mixmymeals_Privacy();
+$mmm_mail  = 'zz-privacy@example.invalid';
+$mmm_log   = get_option( Mixmymeals_Mail_Log::OPTION, null );
+$mmm_supp  = get_option( Mixmymeals_Mailer::OPTION_SUPPRESSION, null );
+update_option( Mixmymeals_Mail_Log::OPTION_ENABLED, 'on' );
+Mixmymeals_Mail_Log::record( $mmm_mail, 'T Betreff', true );
+Mixmymeals_Mail_Log::record( 'zz-other@example.invalid', 'T Andere', true );
+Mixmymeals_Mailer::add_suppression( $mmm_mail );
+$mmm_exp = $mmm_priv->export_mail( $mmm_mail );
+mmm_ppt_assert( 2 === count( $mmm_exp['data'] ), 'Auskunft Mail: ein Protokolleintrag und die Sperrliste' );
+$mmm_er = $mmm_priv->erase_mail( $mmm_mail );
+mmm_ppt_assert( $mmm_er['items_removed'] && $mmm_er['items_retained'], 'Löschung Mail: Eintrag weg, Sperrliste ehrlich als behalten gemeldet' );
+mmm_ppt_assert( array() === Mixmymeals_Mail_Log::entries_for( $mmm_mail ) && 1 === count( Mixmymeals_Mail_Log::entries_for( 'zz-other@example.invalid' ) ), 'nur die eigenen Einträge gelöscht' );
+mmm_ppt_assert( Mixmymeals_Mailer::is_suppressed( $mmm_mail ), 'Adresse bleibt gesperrt' );
+null === $mmm_log ? delete_option( Mixmymeals_Mail_Log::OPTION ) : update_option( Mixmymeals_Mail_Log::OPTION, $mmm_log );
+null === $mmm_supp ? delete_option( Mixmymeals_Mailer::OPTION_SUPPRESSION ) : update_option( Mixmymeals_Mailer::OPTION_SUPPRESSION, $mmm_supp );
+
+$mmm_user = wp_insert_user( array( 'user_login' => 'zz_privacy', 'user_pass' => wp_generate_password(), 'user_email' => $mmm_mail, 'role' => 'subscriber' ) );
+$mmm_plan = wp_insert_post( array( 'post_type' => 'mmm_meal_plan', 'post_title' => 'T Plan', 'post_status' => 'publish', 'post_author' => $mmm_user ) );
+$mmm_meal = wp_insert_post( array( 'post_type' => 'mmm_meal', 'post_title' => 'T Meal', 'post_status' => 'publish', 'post_parent' => $mmm_plan ) );
+$mmm_exp  = $mmm_priv->export_plans( $mmm_mail );
+mmm_ppt_assert( 1 === count( $mmm_exp['data'] ), 'Auskunft: gespeicherter Plan' );
+$mmm_er = $mmm_priv->erase_plans( $mmm_mail );
+mmm_ppt_assert( $mmm_er['items_removed'] && ! get_post( $mmm_plan ) && ! get_post( $mmm_meal ), 'Löschung: Plan samt Mahlzeit weg' );
+$mmm_att = wp_insert_attachment( array( 'post_title' => 'T Foto', 'post_mime_type' => 'image/jpeg', 'post_author' => $mmm_user ) );
+update_post_meta( $mmm_att, '_mmm_meal_photo', 1 );
+$mmm_er = $mmm_priv->erase_photos( $mmm_mail );
+mmm_ppt_assert( $mmm_er['items_removed'] && ! get_post( $mmm_att ), 'Löschung: Foto ganz gelöscht, nicht nur anonymisiert' );
+$mmm_ed   = wp_insert_user( array( 'user_login' => 'zz_privacy_ed', 'user_pass' => wp_generate_password(), 'user_email' => 'zz-ed@example.invalid', 'role' => 'editor' ) );
+$mmm_plan = wp_insert_post( array( 'post_type' => 'mmm_meal_plan', 'post_title' => 'T Redaktion', 'post_status' => 'publish', 'post_author' => $mmm_ed ) );
+$mmm_er   = $mmm_priv->erase_plans( 'zz-ed@example.invalid' );
+mmm_ppt_assert( ! $mmm_er['items_removed'] && $mmm_er['items_retained'] && get_post( $mmm_plan ), 'Redaktionskonto: Pläne bleiben, als behalten gemeldet' );
+wp_delete_post( $mmm_plan, true );
+require_once ABSPATH . 'wp-admin/includes/user.php';
+wp_delete_user( $mmm_user );
+wp_delete_user( $mmm_ed );
+
+$mmm_rec = wp_insert_post( array( 'post_type' => 'mmm_recipe', 'post_title' => 'T Rezept', 'post_status' => 'publish' ) );
+$mmm_cd  = Mixmymeals_Ratings::drop_ip_and_agent( array( 'comment_post_ID' => $mmm_rec, 'comment_author_IP' => '1.2.3.4', 'comment_agent' => 'UA' ) );
+mmm_ppt_assert( '' === $mmm_cd['comment_author_IP'] && '' === $mmm_cd['comment_agent'], 'Bewertung: keine IP, kein User-Agent' );
+$mmm_pg = wp_insert_post( array( 'post_type' => 'post', 'post_title' => 'T Beitrag', 'post_status' => 'publish' ) );
+$mmm_cd = Mixmymeals_Ratings::drop_ip_and_agent( array( 'comment_post_ID' => $mmm_pg, 'comment_author_IP' => '1.2.3.4', 'comment_agent' => 'UA' ) );
+mmm_ppt_assert( '1.2.3.4' === $mmm_cd['comment_author_IP'], 'andere Kommentare unverändert' );
+$mmm_c = wp_insert_comment( array( 'comment_post_ID' => $mmm_rec, 'comment_content' => 'x', 'comment_author_IP' => '1.2.3.4', 'comment_agent' => 'UA' ) );
+$mmm_ips = get_option( Mixmymeals_Ratings::OPT_IPS_CLEARED, null );
+delete_option( Mixmymeals_Ratings::OPT_IPS_CLEARED );
+Mixmymeals_Ratings::clear_stored_ips();
+$mmm_cm = get_comment( $mmm_c );
+mmm_ppt_assert( '' === $mmm_cm->comment_author_IP && '' === $mmm_cm->comment_agent, 'Altbestand: IP und User-Agent gelöscht' );
+null === $mmm_ips ? update_option( Mixmymeals_Ratings::OPT_IPS_CLEARED, time() ) : update_option( Mixmymeals_Ratings::OPT_IPS_CLEARED, $mmm_ips );
+wp_delete_post( $mmm_rec, true );
+wp_delete_post( $mmm_pg, true );
+
+mmm_ppt_assert( array( 'mmm_key', 'mmm_sub', 'token', 'mmm_ev' ) === Mixmymeals_Shortcodes::tracking_private_params(), 'private Parameter für das Theme' );
+
 echo "-- 4. Aufräumen\n";
 
 foreach ( $saved as $k => $v ) {

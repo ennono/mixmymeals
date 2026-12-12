@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.40.4
+Stable tag: 4.41.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,27 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.41.0 =
+
+Added:
+* Personal-data export and erasure now cover the e-mail send log, the
+  suppression list (exported; kept on erasure and reported as retained,
+  since it is what stops further mail) and meal plans saved under an
+  account (deleted with their meals; plans of editorial accounts are kept
+  and reported as retained).
+* Mixmymeals_Shortcodes::tracking_private_params(): the query parameters
+  that must never reach the web analytics (access codes, subscription
+  tokens), read by the theme before the Matomo code.
+
+Changed:
+* The photo eraser deletes a person's meal photos instead of only removing
+  the name beside them.
+* Recipe ratings are stored without IP address and user agent; those of
+  older ratings are cleared once, on the first wp-admin page view after
+  the update. The privacy policy section says so.
+* Cleanup report: lines for items deleted on erasure requests and for
+  ratings cleared of IP address and user agent.
 
 = 4.40.4 =
 

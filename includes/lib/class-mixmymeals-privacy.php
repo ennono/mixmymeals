@@ -113,6 +113,14 @@ class Mixmymeals_Privacy {
 			'exporter_friendly_name' => __( 'MixMyMeals meal photos', 'mixmymeals' ),
 			'callback'               => array( $this, 'export_photos' ),
 		);
+		$exporters['mixmymeals-mail']          = array(
+			'exporter_friendly_name' => __( 'MixMyMeals e-mails sent', 'mixmymeals' ),
+			'callback'               => array( $this, 'export_mail' ),
+		);
+		$exporters['mixmymeals-plans']         = array(
+			'exporter_friendly_name' => __( 'MixMyMeals saved meal plans', 'mixmymeals' ),
+			'callback'               => array( $this, 'export_plans' ),
+		);
 		return $exporters;
 	}
 
@@ -130,6 +138,14 @@ class Mixmymeals_Privacy {
 		$erasers['mixmymeals-photos']        = array(
 			'eraser_friendly_name' => __( 'MixMyMeals meal photos', 'mixmymeals' ),
 			'callback'             => array( $this, 'erase_photos' ),
+		);
+		$erasers['mixmymeals-mail']          = array(
+			'eraser_friendly_name' => __( 'MixMyMeals e-mails sent', 'mixmymeals' ),
+			'callback'             => array( $this, 'erase_mail' ),
+		);
+		$erasers['mixmymeals-plans']         = array(
+			'eraser_friendly_name' => __( 'MixMyMeals saved meal plans', 'mixmymeals' ),
+			'callback'             => array( $this, 'erase_plans' ),
 		);
 		return $erasers;
 	}
@@ -256,10 +272,10 @@ class Mixmymeals_Privacy {
 		$removed = false;
 
 		foreach ( $this->subscription_ids_for( $email ) as $sub_id ) {
-			// Anonymise this subscription's photos before deleting it — the
+			// Delete this subscription's photos before deleting it — the
 			// link (_mmm_photo_sub) would otherwise be lost and the photo
 			// eraser (which may run afterwards) could no longer find them.
-			$this->anonymize_photos( $this->photo_ids_by_sub( array( $sub_id ) ) );
+			$this->delete_photos( $this->photo_ids_by_sub( array( $sub_id ) ) );
 
 			wp_delete_post( $sub_id, true );
 			$removed = true;
@@ -357,22 +373,25 @@ class Mixmymeals_Privacy {
 	}
 
 	/**
-	 * Removes the personal parts (displayed name + person link) of the given
-	 * meal photos, keeping the image as anonymous gallery content.
+	 * Deletes the given meal photos with all their files.
 	 *
 	 * @param int[] $att_ids Attachment IDs.
-	 * @return bool Whether anything was anonymised.
+	 * @return int Number deleted.
 	 */
-	private function anonymize_photos( array $att_ids ): bool {
+	private function delete_photos( array $att_ids ): int {
 
-		$done = false;
+		$deleted = 0;
 		foreach ( $att_ids as $att_id ) {
-			delete_post_meta( (int) $att_id, '_mmm_photo_by' );
-			delete_post_meta( (int) $att_id, '_mmm_photo_sub' );
-			$done = true;
+			if ( wp_delete_attachment( (int) $att_id, true ) ) {
+				++$deleted;
+			}
 		}
 
-		return $done;
+		if ( $deleted && class_exists( 'Mixmymeals_Cleanup' ) ) {
+			Mixmymeals_Cleanup::record( 'privacy_erased', $deleted );
+		}
+
+		return $deleted;
 	}
 
 	/**
@@ -411,9 +430,11 @@ class Mixmymeals_Privacy {
 	}
 
 	/**
-	 * Erases the personal parts of meal photos (the displayed name and the
-	 * link to the person). The image itself is kept as anonymous gallery
-	 * content.
+	 * Deletes the meal photos of one person, image files included.
+	 *
+	 * A photo of somebody's own cooking is their personal data as a whole,
+	 * not only the name beside it: until 4.41.0 the eraser kept the image
+	 * as "anonymous" gallery content and still reported nothing retained.
 	 *
 	 * @param string $email E-mail address.
 	 * @param int    $page  Page (unused).
@@ -421,19 +442,240 @@ class Mixmymeals_Privacy {
 	 */
 	public function erase_photos( string $email, int $page = 1 ): array {
 
-		// Subscription-linked photos are anonymised by the subscription eraser
+		// Subscription-linked photos are deleted by the subscription eraser
 		// (before the link is deleted); here we handle photos uploaded by a
 		// logged-in user, plus any subscription-linked ones still present.
-		$ids = $this->photo_ids_for( $email );
-
-		$removed = $this->anonymize_photos( $ids );
+		$deleted = $this->delete_photos( $this->photo_ids_for( $email ) );
 
 		return array(
-			'items_removed'  => $removed,
+			'items_removed'  => $deleted > 0,
 			'items_retained' => false,
-			'messages'       => $removed
-				? array( __( 'Meal photos were anonymised (name and link to the person removed).', 'mixmymeals' ) )
+			'messages'       => array(),
+			'done'           => true,
+		);
+	}
+
+	/*
+	---------------------------------------------------------------------
+	 * E-mails sent: send log and suppression list
+	 * ------------------------------------------------------------------ */
+
+	/**
+	 * Exports the send-log entries for one address and whether it is on the
+	 * suppression list.
+	 *
+	 * @param string $email E-mail address.
+	 * @param int    $page  Page (unused; the log is capped).
+	 * @return array
+	 */
+	public function export_mail( string $email, int $page = 1 ): array {
+
+		$export = array();
+		$group  = __( 'MixMyMeals e-mails sent', 'mixmymeals' );
+
+		foreach ( Mixmymeals_Mail_Log::entries_for( $email ) as $i => $entry ) {
+			$export[] = array(
+				'group_id'    => 'mixmymeals-mail',
+				'group_label' => $group,
+				'item_id'     => 'mmm-mail-' . (int) ( $entry['time'] ?? 0 ) . '-' . $i,
+				'data'        => array(
+					array(
+						'name'  => __( 'Sent at', 'mixmymeals' ),
+						'value' => wp_date( 'c', (int) ( $entry['time'] ?? 0 ) ),
+					),
+					array(
+						'name'  => __( 'Subject', 'mixmymeals' ),
+						'value' => (string) ( $entry['subject'] ?? '' ),
+					),
+					array(
+						'name'  => __( 'Status', 'mixmymeals' ),
+						'value' => (string) ( $entry['status'] ?? '' ),
+					),
+				),
+			);
+		}
+
+		if ( Mixmymeals_Mailer::is_suppressed( $email ) ) {
+			$export[] = array(
+				'group_id'    => 'mixmymeals-mail',
+				'group_label' => $group,
+				'item_id'     => 'mmm-mail-suppression',
+				'data'        => array(
+					array(
+						'name'  => __( 'Suppression list', 'mixmymeals' ),
+						'value' => __( 'This address is on the list of addresses that receive no further e-mails from us.', 'mixmymeals' ),
+					),
+				),
+			);
+		}
+
+		return array(
+			'data' => $export,
+			'done' => true,
+		);
+	}
+
+	/**
+	 * Deletes the send-log entries for one address. The suppression list
+	 * keeps it: the entry is what stops further mail to it, so deleting it
+	 * would undo the objection it records (Art. 17(3)(b), Art. 21(3) GDPR).
+	 *
+	 * @param string $email E-mail address.
+	 * @param int    $page  Page (unused).
+	 * @return array
+	 */
+	public function erase_mail( string $email, int $page = 1 ): array {
+
+		$removed = Mixmymeals_Mail_Log::forget( $email );
+		if ( $removed && class_exists( 'Mixmymeals_Cleanup' ) ) {
+			Mixmymeals_Cleanup::record( 'privacy_erased', $removed );
+		}
+
+		$suppressed = Mixmymeals_Mailer::is_suppressed( $email );
+
+		return array(
+			'items_removed'  => $removed > 0,
+			'items_retained' => $suppressed,
+			'messages'       => $suppressed
+				? array( __( 'The address stays on the suppression list so that it receives no further e-mails; that is the only purpose it is kept for.', 'mixmymeals' ) )
 				: array(),
+			'done'           => true,
+		);
+	}
+
+	/*
+	---------------------------------------------------------------------
+	 * Saved meal plans
+	 * ------------------------------------------------------------------ */
+
+	/**
+	 * Meal plans whose author is the account with this address.
+	 *
+	 * @param string $email E-mail address.
+	 * @return int[]
+	 */
+	private function plan_ids_for( string $email ): array {
+
+		$user = get_user_by( 'email', $email );
+		if ( ! $user ) {
+			return array();
+		}
+
+		return array_map(
+			'intval',
+			get_posts(
+				array(
+					'post_type'      => 'mmm_meal_plan',
+					'post_status'    => 'any',
+					'author'         => (int) $user->ID,
+					'posts_per_page' => 500,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+				)
+			)
+		);
+	}
+
+	/**
+	 * Exports the meal plans saved under one account.
+	 *
+	 * @param string $email E-mail address.
+	 * @param int    $page  Page (unused).
+	 * @return array
+	 */
+	public function export_plans( string $email, int $page = 1 ): array {
+
+		$export = array();
+
+		foreach ( $this->plan_ids_for( $email ) as $plan_id ) {
+			$export[] = array(
+				'group_id'    => 'mixmymeals-plans',
+				'group_label' => __( 'MixMyMeals saved meal plans', 'mixmymeals' ),
+				'item_id'     => 'mmm-plan-' . $plan_id,
+				'data'        => array(
+					array(
+						'name'  => __( 'Title', 'mixmymeals' ),
+						'value' => get_the_title( $plan_id ),
+					),
+					array(
+						'name'  => __( 'Saved at', 'mixmymeals' ),
+						'value' => (string) get_post_time( 'c', false, $plan_id ),
+					),
+					array(
+						'name'  => __( 'Address', 'mixmymeals' ),
+						'value' => (string) get_permalink( $plan_id ),
+					),
+				),
+			);
+		}
+
+		return array(
+			'data' => $export,
+			'done' => true,
+		);
+	}
+
+	/**
+	 * Deletes the meal plans saved under one account, with their meals.
+	 *
+	 * Only a visitor's: an account that may edit posts writes the site's own
+	 * plans, which are the site's content, not the person's — those are kept
+	 * and reported as retained.
+	 *
+	 * @param string $email E-mail address.
+	 * @param int    $page  Page (unused).
+	 * @return array
+	 */
+	public function erase_plans( string $email, int $page = 1 ): array {
+
+		$ids = $this->plan_ids_for( $email );
+		if ( ! $ids ) {
+			return array(
+				'items_removed'  => false,
+				'items_retained' => false,
+				'messages'       => array(),
+				'done'           => true,
+			);
+		}
+
+		$user = get_user_by( 'email', $email );
+		if ( $user && user_can( $user, 'edit_posts' ) ) {
+			return array(
+				'items_removed'  => false,
+				'items_retained' => true,
+				'messages'       => array( __( 'Meal plans of an editorial account are content of this website and were kept.', 'mixmymeals' ) ),
+				'done'           => true,
+			);
+		}
+
+		$deleted = 0;
+		foreach ( $ids as $plan_id ) {
+			$meal_ids = get_posts(
+				array(
+					'post_type'      => 'mmm_meal',
+					'post_status'    => 'any',
+					'post_parent'    => $plan_id,
+					'posts_per_page' => -1,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+				)
+			);
+			foreach ( $meal_ids as $meal_id ) {
+				wp_delete_post( (int) $meal_id, true );
+			}
+			if ( wp_delete_post( $plan_id, true ) ) {
+				++$deleted;
+			}
+		}
+
+		if ( $deleted && class_exists( 'Mixmymeals_Cleanup' ) ) {
+			Mixmymeals_Cleanup::record( 'privacy_erased', $deleted );
+		}
+
+		return array(
+			'items_removed'  => $deleted > 0,
+			'items_retained' => $deleted < count( $ids ),
+			'messages'       => array(),
 			'done'           => true,
 		);
 	}
@@ -763,16 +1005,17 @@ class Mixmymeals_Privacy {
 		}
 
 		/*
-		 * Two routes, two different records: the comment form of logged-in
-		 * users runs through wp_new_comment(), which stores IP address and
-		 * user agent; the subscriber link goes through wp_insert_comment()
+		 * Two routes, one record: the comment form of logged-in users runs
+		 * through wp_new_comment(), whose IP address and user agent
+		 * Mixmymeals_Ratings::drop_ip_and_agent() blanks (4.41.0); the
+		 * subscriber link goes through wp_insert_comment()
 		 * (Mixmymeals_Ratings::add_subscriber_rating()), which stores neither
 		 * and approves at once.
 		 */
 		$items['ratings'] = ( $subs_on
 				? __( 'Recipe ratings: logged-in users and e-mail subscribers (via a personalised link) can leave star ratings and reviews. These are published as a comment with the name given and stored together with the e-mail address, until the author objects or requests deletion. Ratings via the subscriber link appear immediately and are stored without an IP address.', 'mixmymeals' )
 				: __( 'Recipe ratings: logged-in users can leave star ratings and reviews. These are published as a comment with the name given and stored together with the e-mail address, until the author objects or requests deletion.', 'mixmymeals' ) )
-			. ' ' . __( 'Ratings submitted through the comment form are processed by WordPress\'s comment function, which also stores the IP address and the browser identification (user agent).', 'mixmymeals' );
+			. ' ' . __( 'Ratings submitted through the comment form are stored without IP address and browser identification (user agent).', 'mixmymeals' );
 
 		$photo_review = class_exists( 'Mixmymeals_Photos' ) && Mixmymeals_Photos::is_auto_approved()
 			? __( 'Photos appear publicly without prior review.', 'mixmymeals' )

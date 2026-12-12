@@ -339,6 +339,61 @@ class Mixmymeals_Mail_Log {
 	}
 
 	/**
+	 * The entries sent to one address (newest first) — for the personal-data
+	 * exporter.
+	 *
+	 * @param string $email E-mail address.
+	 * @return array[]
+	 */
+	public static function entries_for( string $email ): array {
+
+		$email = strtolower( sanitize_email( $email ) );
+		if ( '' === $email ) {
+			return array();
+		}
+
+		return array_values(
+			array_filter(
+				self::get_entries(),
+				static function ( $entry ) use ( $email ) {
+					return is_array( $entry ) && ( $entry['to'] ?? '' ) === $email;
+				}
+			)
+		);
+	}
+
+	/**
+	 * Deletes every entry sent to one address — for the personal-data eraser.
+	 *
+	 * @param string $email E-mail address.
+	 * @return int Number of entries deleted.
+	 */
+	public static function forget( string $email ): int {
+
+		$email = strtolower( sanitize_email( $email ) );
+		if ( '' === $email ) {
+			return 0;
+		}
+
+		$entries = self::get_entries();
+		$kept    = array_values(
+			array_filter(
+				$entries,
+				static function ( $entry ) use ( $email ) {
+					return ! is_array( $entry ) || ( $entry['to'] ?? '' ) !== $email;
+				}
+			)
+		);
+
+		$removed = count( $entries ) - count( $kept );
+		if ( $removed > 0 ) {
+			update_option( self::OPTION, $kept, false );
+		}
+
+		return $removed;
+	}
+
+	/**
 	 * Empties the log.
 	 *
 	 * @return void

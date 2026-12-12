@@ -6718,6 +6718,20 @@ class Mixmymeals_Shortcodes {
 	const TRACKING_QUERY_VAR = 'mmm_ev';
 
 	/**
+	 * Query parameters that never reach Matomo: an access code opens a
+	 * bought plan, a subscription token acts for its subscriber, and the
+	 * event key is spent on its first read. The plugin loads no tracker;
+	 * whoever prints one (the Hello child theme's tracking.php) reads them
+	 * here, so a new private parameter needs no change there.
+	 *
+	 * @return string[]
+	 */
+	public static function tracking_private_params(): array {
+		return array( Mixmymeals_Meal_Plan::ACCESS_QUERY_VAR, 'mmm_sub', 'token', self::TRACKING_QUERY_VAR );
+	}
+
+
+	/**
 	 * The Matomo events this plugin can send, key => definition.
 	 *
 	 * Each is configured on the Matomo settings tab under the options

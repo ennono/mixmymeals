@@ -443,6 +443,26 @@ class Mixmymeals_Cleanup {
 				);
 				break;
 
+			case 'privacy_erased':
+				/* translators: %d: number of items (photos, plans, mail log entries) deleted on data erasure requests. */
+				$text = _n(
+					'%d item deleted on a data erasure request',
+					'%d items deleted on data erasure requests',
+					$count,
+					'mixmymeals'
+				);
+				break;
+
+			case 'comment_ips':
+				/* translators: %d: number of recipe ratings whose IP address and user agent were removed. */
+				$text = _n(
+					'%d rating cleared of IP address and user agent',
+					'%d ratings cleared of IP address and user agent',
+					$count,
+					'mixmymeals'
+				);
+				break;
+
 			case 'access_keys':
 				/* translators: %d: number of deleted access codes. */
 				$text = _n(
