@@ -128,5 +128,31 @@ foreach ( array( $p_user, $p_sub, $p_staff, $p_rated ) as $a ) { wp_delete_attac
 wp_delete_post( $r, true ); wp_delete_post( $sub, true );
 require_once ABSPATH . 'wp-admin/includes/user.php'; wp_delete_user( $sub_user );
 
+// --- 4.40.4: Metadaten (GPS) weg, Drehung bleibt ---
+// JPEG 40×20 mit APP1/EXIF: Orientation 6 (90° im Uhrzeigersinn) und ein GPS-IFD.
+$mmm_rp_exif = static function (): string {
+	$ifd0 = pack( 'v', 2 )
+		. pack( 'vvVvv', 0x0112, 3, 1, 6, 0 )        // Orientation = 6
+		. pack( 'vvVV', 0x8825, 4, 1, 38 )           // GPS-IFD bei Offset 38
+		. pack( 'V', 0 );
+	$gps  = pack( 'v', 1 ) . pack( 'vvVa4', 0x0001, 2, 2, "N\0\0\0" ) . pack( 'V', 0 ); // GPSLatitudeRef
+	$tiff = 'II' . pack( 'vV', 42, 8 ) . $ifd0 . $gps;
+	$app1 = "Exif\0\0" . $tiff;
+	return "\xFF\xE1" . pack( 'n', strlen( $app1 ) + 2 ) . $app1;
+};
+$img = imagecreatetruecolor( 40, 20 );
+ob_start(); imagejpeg( $img ); $jpeg = ob_get_clean(); imagedestroy( $img );
+$file = wp_tempnam( 'mmm-exif' ) . '.jpg';
+file_put_contents( $file, substr( $jpeg, 0, 2 ) . $mmm_rp_exif() . substr( $jpeg, 2 ) );
+$before = @exif_read_data( $file );
+mmm_rp_ok( 6 === (int) ( $before['Orientation'] ?? 0 ) && isset( $before['GPSLatitudeRef'] ), 'Testbild trägt EXIF mit GPS' );
+mmm_rp_ok( Mixmymeals_Photos::strip_metadata( $file ), 'strip_metadata() meldet Erfolg' );
+$raw  = file_get_contents( $file );
+$size = getimagesize( $file );
+mmm_rp_ok( false === strpos( $raw, "Exif\0\0" ), 'kein EXIF mehr in der Datei' );
+mmm_rp_ok( 20 === $size[0] && 40 === $size[1], 'Drehung in die Pixel übernommen (20×40)' );
+mmm_rp_ok( ! Mixmymeals_Photos::strip_metadata( __FILE__ ), 'keine Bilddatei: false' );
+wp_delete_file( $file );
+
 $_SERVER['REQUEST_METHOD'] = 'GET';
 echo $GLOBALS['fail'] ? $GLOBALS['fail'] . " FAIL\n" : "alles ok\n";

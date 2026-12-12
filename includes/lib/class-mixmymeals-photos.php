@@ -49,6 +49,13 @@ class Mixmymeals_Photos {
 	const ADMIN_SLUG = 'mixmymeals_photos';
 
 	/**
+	 * Option: the version of the metadata removal the stored photos have been
+	 * through (strip_stored_photos()). Raise STRIP_VERSION to run it again.
+	 */
+	const OPT_STRIPPED  = 'mixmymeals_photos_meta_stripped';
+	const STRIP_VERSION = 1;
+
+	/**
 	 * The admin URL of the moderation screen.
 	 *
 	 * One place, because the screen has moved twice — from Recipes to the
@@ -68,6 +75,7 @@ class Mixmymeals_Photos {
 		add_action( 'admin_menu', array( $this, 'add_admin_page' ) );
 		add_action( 'admin_post_mmm_photo_action', array( $this, 'handle_admin_action' ) );
 		add_action( 'admin_post_mmm_photo_admin_upload', array( $this, 'handle_admin_upload' ) );
+		add_action( 'admin_init', array( __CLASS__, 'strip_stored_photos' ) );
 	}
 
 	/**
@@ -133,6 +141,15 @@ class Mixmymeals_Photos {
 			);
 		}
 
+		// Before WordPress sees the file: every copy it makes (the "-scaled"
+		// file, each sub-size, the kept original) is made from this one, and
+		// ImageMagick keeps EXIF in all of them. No clean file, no upload —
+		// the privacy policy promises the location is gone.
+		$tmp = isset( $file['tmp_name'] ) ? (string) $file['tmp_name'] : '';
+		if ( '' === $tmp || ! is_uploaded_file( $tmp ) || ! self::strip_metadata( $tmp ) ) {
+			return new WP_Error( 'mmm_photo_upload', __( 'This file could not be uploaded. Please use a JPG, PNG or WebP image.', 'mixmymeals' ) );
+		}
+
 		require_once ABSPATH . 'wp-admin/includes/file.php';
 		require_once ABSPATH . 'wp-admin/includes/media.php';
 		require_once ABSPATH . 'wp-admin/includes/image.php';
@@ -162,8 +179,6 @@ class Mixmymeals_Photos {
 			return new WP_Error( 'mmm_photo_upload', __( 'This file could not be uploaded. Please use a JPG, PNG or WebP image.', 'mixmymeals' ) );
 		}
 
-		self::strip_exif( (int) $attachment_id );
-
 		update_post_meta( $attachment_id, self::META_FLAG, 1 );
 		update_post_meta( $attachment_id, self::META_APPROVED, self::is_auto_approved() ? '1' : '0' );
 		update_post_meta( $attachment_id, self::META_SUB, $sub_id );
@@ -173,28 +188,215 @@ class Mixmymeals_Photos {
 	}
 
 	/**
-	 * Re-saves the uploaded original through the WP image editor, which drops
-	 * embedded metadata (EXIF/GPS location) that a visitor photo may carry.
-	 * Best-effort: on any failure the original is left as uploaded.
+	 * Rewrites an image file without its embedded metadata (EXIF with GPS
+	 * location, XMP, IPTC, comments), in place.
 	 *
-	 * @param int $attachment_id Attachment ID.
+	 * The EXIF orientation is applied to the pixels first, since it goes
+	 * with the rest; the ICC colour profile is kept (it says nothing about
+	 * the person). Not WP_Image_Editor: its ImageMagick editor deliberately
+	 * keeps the "exif" profile, even in the sizes it makes.
+	 *
+	 * @param string $path Image file (JPEG, PNG or WebP).
+	 * @return bool Whether the file is now free of metadata.
+	 */
+	public static function strip_metadata( string $path ): bool {
+
+		$mime = wp_get_image_mime( $path );
+		if ( ! in_array( $mime, array( 'image/jpeg', 'image/png', 'image/webp' ), true ) ) {
+			return false;
+		}
+
+		wp_raise_memory_limit( 'image' );
+
+		if ( extension_loaded( 'imagick' ) && class_exists( 'Imagick' ) ) {
+			try {
+				$image = new Imagick( $path );
+
+				switch ( $image->getImageOrientation() ) {
+					case Imagick::ORIENTATION_TOPRIGHT:
+						$image->flopImage();
+						break;
+					case Imagick::ORIENTATION_BOTTOMRIGHT:
+						$image->rotateImage( '#000', 180 );
+						break;
+					case Imagick::ORIENTATION_BOTTOMLEFT:
+						$image->flipImage();
+						break;
+					case Imagick::ORIENTATION_LEFTTOP:
+						$image->transposeImage();
+						break;
+					case Imagick::ORIENTATION_RIGHTTOP:
+						$image->rotateImage( '#000', 90 );
+						break;
+					case Imagick::ORIENTATION_RIGHTBOTTOM:
+						$image->transverseImage();
+						break;
+					case Imagick::ORIENTATION_LEFTBOTTOM:
+						$image->rotateImage( '#000', 270 );
+						break;
+				}
+
+				$image->setImageOrientation( Imagick::ORIENTATION_TOPLEFT );
+				$icc = $image->getImageProfiles( 'icc', true );
+
+				$image->stripImage();
+
+				if ( ! empty( $icc['icc'] ) ) {
+					$image->profileImage( 'icc', $icc['icc'] );
+				}
+
+				if ( 'image/png' !== $mime ) {
+					$image->setImageCompressionQuality( 90 );
+				}
+
+				$written = $image->writeImage( $path );
+				$image->clear();
+
+				if ( $written ) {
+					return true;
+				}
+			} catch ( Exception $e ) {
+				// ImageMagick without this format: GD below.
+				unset( $e );
+			}
+		}
+
+		return self::strip_metadata_gd( $path, $mime );
+	}
+
+	/**
+	 * Does strip_metadata() with GD, which writes no metadata at all.
+	 *
+	 * @param string $path Image file.
+	 * @param string $mime Its MIME type.
+	 * @return bool
+	 */
+	private static function strip_metadata_gd( string $path, string $mime ): bool {
+
+		$loaders = array(
+			'image/jpeg' => 'imagecreatefromjpeg',
+			'image/png'  => 'imagecreatefrompng',
+			'image/webp' => 'imagecreatefromwebp',
+		);
+
+		if ( ! function_exists( $loaders[ $mime ] ) ) {
+			return false;
+		}
+
+		$image = @call_user_func( $loaders[ $mime ], $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a broken file is a false, not a warning.
+		if ( ! $image ) {
+			return false;
+		}
+
+		if ( 'image/jpeg' === $mime && function_exists( 'exif_read_data' ) ) {
+			$exif = @exif_read_data( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- malformed EXIF is common in phone photos.
+			switch ( (int) ( $exif['Orientation'] ?? 1 ) ) {
+				case 2:
+					imageflip( $image, IMG_FLIP_HORIZONTAL );
+					break;
+				case 3:
+					$image = imagerotate( $image, 180, 0 );
+					break;
+				case 4:
+					imageflip( $image, IMG_FLIP_VERTICAL );
+					break;
+				case 5:
+					$image = imagerotate( $image, 270, 0 );
+					imageflip( $image, IMG_FLIP_HORIZONTAL );
+					break;
+				case 6:
+					$image = imagerotate( $image, 270, 0 );
+					break;
+				case 7:
+					$image = imagerotate( $image, 90, 0 );
+					imageflip( $image, IMG_FLIP_HORIZONTAL );
+					break;
+				case 8:
+					$image = imagerotate( $image, 90, 0 );
+					break;
+			}
+
+			if ( ! $image ) {
+				return false;
+			}
+		}
+
+		switch ( $mime ) {
+			case 'image/png':
+				imagealphablending( $image, false );
+				imagesavealpha( $image, true );
+				$written = imagepng( $image, $path, 6 );
+				break;
+			case 'image/webp':
+				imagealphablending( $image, false );
+				imagesavealpha( $image, true );
+				$written = imagewebp( $image, $path, 90 );
+				break;
+			default:
+				$written = imagejpeg( $image, $path, 90 );
+		}
+
+		imagedestroy( $image );
+		clearstatcache( true, $path );
+
+		return (bool) $written;
+	}
+
+	/**
+	 * Removes metadata from every file of every meal photo already stored —
+	 * the original WordPress keeps beside a "-scaled" copy and each sub-size.
+	 *
+	 * Photos uploaded before 4.40.4 were cleaned with WP_Image_Editor only,
+	 * which with ImageMagick kept EXIF (GPS included), and never touched the
+	 * original of a large photo. Runs once per STRIP_VERSION, in wp-admin.
+	 *
 	 * @return void
 	 */
-	private static function strip_exif( int $attachment_id ): void {
+	public static function strip_stored_photos(): void {
 
-		$path = get_attached_file( $attachment_id );
-		if ( ! $path || ! file_exists( $path ) ) {
+		if ( (int) get_option( self::OPT_STRIPPED, 0 ) >= self::STRIP_VERSION ) {
 			return;
 		}
 
-		$editor = wp_get_image_editor( $path );
-		if ( is_wp_error( $editor ) ) {
-			return;
+		// Claim the run first: a second admin request must not start it too,
+		// and a photo that cannot be read must not make every request retry.
+		update_option( self::OPT_STRIPPED, self::STRIP_VERSION, false );
+
+		foreach ( self::get_photos( 0, null ) as $attachment_id ) {
+			foreach ( self::attachment_files( $attachment_id ) as $path ) {
+				self::strip_metadata( $path );
+			}
+		}
+	}
+
+	/**
+	 * Every file on disk of an attachment: the attached file, the original
+	 * it was scaled from and each sub-size.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 * @return string[] Existing paths.
+	 */
+	private static function attachment_files( int $attachment_id ): array {
+
+		$main = get_attached_file( $attachment_id );
+		if ( ! $main ) {
+			return array();
 		}
 
-		// Keep quality high to minimise re-encode loss; the save drops EXIF.
-		$editor->set_quality( 90 );
-		$editor->save( $path );
+		$paths    = array( $main );
+		$original = wp_get_original_image_path( $attachment_id );
+		if ( $original ) {
+			$paths[] = $original;
+		}
+
+		$meta = wp_get_attachment_metadata( $attachment_id );
+		foreach ( (array) ( $meta['sizes'] ?? array() ) as $size ) {
+			if ( ! empty( $size['file'] ) ) {
+				$paths[] = path_join( dirname( $main ), $size['file'] );
+			}
+		}
+
+		return array_values( array_filter( array_unique( $paths ), 'file_exists' ) );
 	}
 
 	/**

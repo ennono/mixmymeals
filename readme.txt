@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.40.3
+Stable tag: 4.40.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,16 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.40.4 =
+
+Fixed:
+* Meal photos: embedded metadata (EXIF including GPS location) is now
+  removed from the uploaded file before WordPress makes any copy of it.
+  With ImageMagick it used to stay in the image, and the unscaled original
+  of a large photo was never cleaned. The orientation is kept.
+* Photos already stored are cleaned once, on the first wp-admin page view
+  after the update.
 
 = 4.40.3 =
 
