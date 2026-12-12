@@ -365,7 +365,7 @@ class Mixmymeals_Ratings {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked in validate_comment(); the file itself is validated in add_photo().
 		if ( ! empty( $_FILES['mmm_photo']['name'] ) && self::user_may_add_photo( $recipe_id, $user_id ) ) {
 
-			$result = Mixmymeals_Photos::add_photo( $recipe_id, 'mmm_photo', wp_get_current_user()->display_name, 0, $user_id );
+			$result = Mixmymeals_Photos::add_photo( $recipe_id, 'mmm_photo', wp_get_current_user()->display_name, 0, $user_id, (int) $comment->comment_ID );
 
 			$notices[] = is_wp_error( $result )
 				? array(
@@ -442,8 +442,8 @@ class Mixmymeals_Ratings {
 	 */
 	public static function photo_thanks(): string {
 		return Mixmymeals_Photos::is_auto_approved()
-			? __( 'Thank you! Your photo is now in the recipe gallery.', 'mixmymeals' )
-			: __( 'Thank you! Your photo will appear in the recipe gallery once it has been approved.', 'mixmymeals' );
+			? __( 'Thank you! Your photo now appears with your rating.', 'mixmymeals' )
+			: __( 'Thank you! Your photo will appear with your rating once it has been approved.', 'mixmymeals' );
 	}
 
 	/**
@@ -612,6 +612,51 @@ class Mixmymeals_Ratings {
 		);
 
 		return (int) $found > 0;
+	}
+
+	/**
+	 * The comment ID of an uploader's rating of a recipe: by subscription if
+	 * one is given, else by account; 0 if there is none.
+	 *
+	 * @param int $recipe_id Recipe post ID.
+	 * @param int $sub_id    Subscription post ID (0 for none).
+	 * @param int $user_id   User ID (used when there is no subscription).
+	 * @return int
+	 */
+	public static function rating_id_of( int $recipe_id, int $sub_id, int $user_id ): int {
+
+		if ( $recipe_id < 1 || ( $sub_id < 1 && $user_id < 1 ) ) {
+			return 0;
+		}
+
+		$meta = array(
+			array(
+				'key'     => self::META_RATING,
+				'compare' => 'EXISTS',
+			),
+		);
+		$args = array(
+			'post_id' => $recipe_id,
+			'status'  => 'all',
+			'number'  => 1,
+			'orderby' => 'comment_ID',
+			'order'   => 'ASC',
+			'fields'  => 'ids',
+		);
+
+		if ( $sub_id > 0 ) {
+			$meta[] = array(
+				'key'   => self::META_SUB,
+				'value' => $sub_id,
+			);
+		} else {
+			$args['user_id'] = $user_id;
+		}
+
+		$args['meta_query'] = $meta; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+
+		$ids = get_comments( $args );
+		return $ids ? (int) $ids[0] : 0;
 	}
 
 	/**

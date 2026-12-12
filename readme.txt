@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.41.0
+Stable tag: 4.42.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,16 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.42.0 =
+
+Changed:
+* A meal photo is now shown with the rating it was sent with, in
+  [mmm_recipe_reviews], instead of in a separate gallery. Photos stored
+  earlier are linked once to their uploader's rating; photos without a
+  rating stay listed in /audit (photos_without_rating).
+* The privacy-policy section says that a photo is shown with its rating,
+  under the name given there.
 
 = 4.41.0 =
 

@@ -7045,10 +7045,12 @@ class Mixmymeals_Rest_Api {
 	}
 
 	/**
-	 * Meal photos whose uploader has not rated the recipe (4.40.2). Since then
-	 * a photo comes only with a rating; before, the upload page and the
-	 * gallery button took a photo on its own. Read only: whether such a photo
-	 * stays is the site owner's call.
+	 * Meal photos without a rating (4.40.2): since 4.42.0 the photos linked
+	 * to no rating of their recipe (Mixmymeals_Photos::review_of()) — a photo
+	 * is shown only with its rating, so these appear nowhere on the recipe
+	 * page. Before 4.40.2 the upload page and the gallery button took a photo
+	 * on its own; link_stored_photos() linked those whose uploader rated.
+	 * Read only: whether such a photo stays is the site owner's call.
 	 *
 	 * The uploader is the subscription (`_mmm_photo_sub`) or, without one, the
 	 * attachment's author. `source` says which: `subscription`, `user`, or
@@ -7086,16 +7088,16 @@ class Mixmymeals_Rest_Api {
 			$sub_id    = (int) get_post_meta( $photo_id, Mixmymeals_Photos::META_SUB, true );
 			$user_id   = (int) get_post_field( 'post_author', $photo_id );
 
-			if ( $sub_id > 0 ) {
-				$source = 'subscription';
-				$rated  = Mixmymeals_Ratings::subscriber_has_rated( $recipe_id, $sub_id );
-			} else {
-				$source = $user_id > 0 && user_can( $user_id, 'edit_others_posts' ) ? 'staff' : 'user';
-				$rated  = Mixmymeals_Ratings::user_has_rated( $recipe_id, $user_id );
+			// Since 4.42.0 a photo is shown only with its rating, so one
+			// without a linked rating is shown nowhere on the recipe page.
+			if ( Mixmymeals_Photos::review_of( $photo_id ) > 0 ) {
+				continue;
 			}
 
-			if ( $rated ) {
-				continue;
+			if ( $sub_id > 0 ) {
+				$source = 'subscription';
+			} else {
+				$source = $user_id > 0 && user_can( $user_id, 'edit_others_posts' ) ? 'staff' : 'user';
 			}
 
 			$out[] = array(

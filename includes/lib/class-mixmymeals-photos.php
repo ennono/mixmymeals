@@ -44,6 +44,16 @@ class Mixmymeals_Photos {
 	// Attachment meta: uploader display name shown in the admin list.
 	const META_BY = '_mmm_photo_by';
 
+	// Attachment meta: comment ID of the rating the photo was sent with (4.42.0).
+	const META_REVIEW = '_mmm_photo_review';
+
+	/**
+	 * Option: photos stored before 4.42.0 have been linked to their rating
+	 * (link_stored_photos()). Raise LINK_VERSION to run it again.
+	 */
+	const OPT_LINKED   = 'mixmymeals_photos_review_linked';
+	const LINK_VERSION = 1;
+
 	const OPT_AUTO_APPROVE = 'mixmymeals_photos_auto_approve';
 
 	const ADMIN_SLUG = 'mixmymeals_photos';
@@ -76,6 +86,7 @@ class Mixmymeals_Photos {
 		add_action( 'admin_post_mmm_photo_action', array( $this, 'handle_admin_action' ) );
 		add_action( 'admin_post_mmm_photo_admin_upload', array( $this, 'handle_admin_upload' ) );
 		add_action( 'admin_init', array( __CLASS__, 'strip_stored_photos' ) );
+		add_action( 'admin_init', array( __CLASS__, 'link_stored_photos' ) );
 	}
 
 	/**
@@ -117,9 +128,10 @@ class Mixmymeals_Photos {
 	 * @param string $by_name   Uploader display name (may be empty).
 	 * @param int    $sub_id    Subscription post ID (0 for user uploads).
 	 * @param int    $user_id   User ID (0 for subscription uploads).
+	 * @param int    $review_id Comment ID of the rating it comes with (0 for none: admin uploads).
 	 * @return int|WP_Error Attachment ID or error.
 	 */
-	public static function add_photo( int $recipe_id, string $file_key, string $by_name, int $sub_id = 0, int $user_id = 0 ) {
+	public static function add_photo( int $recipe_id, string $file_key, string $by_name, int $sub_id = 0, int $user_id = 0, int $review_id = 0 ) {
 
 		if ( get_post_type( $recipe_id ) !== self::RECIPE_POST_TYPE ) {
 			return new WP_Error( 'mmm_photo_recipe', __( 'This recipe does not exist.', 'mixmymeals' ) );
@@ -183,8 +195,91 @@ class Mixmymeals_Photos {
 		update_post_meta( $attachment_id, self::META_APPROVED, self::is_auto_approved() ? '1' : '0' );
 		update_post_meta( $attachment_id, self::META_SUB, $sub_id );
 		update_post_meta( $attachment_id, self::META_BY, sanitize_text_field( $by_name ) );
+		if ( $review_id > 0 ) {
+			update_post_meta( $attachment_id, self::META_REVIEW, $review_id );
+		}
 
 		return (int) $attachment_id;
+	}
+
+	/**
+	 * The rating a photo belongs to: its linked comment, if that still is a
+	 * rating of the photo's recipe; 0 otherwise (admin upload, rating deleted).
+	 *
+	 * @param int $photo_id Attachment ID.
+	 * @return int Comment ID or 0.
+	 */
+	public static function review_of( int $photo_id ): int {
+
+		$review_id = (int) get_post_meta( $photo_id, self::META_REVIEW, true );
+		if ( $review_id < 1 ) {
+			return 0;
+		}
+
+		$comment   = get_comment( $review_id );
+		$recipe_id = (int) wp_get_post_parent_id( $photo_id );
+		if ( ! $comment instanceof WP_Comment
+			|| $recipe_id !== (int) $comment->comment_post_ID
+			|| '' === (string) get_comment_meta( $review_id, Mixmymeals_Ratings::META_RATING, true ) ) {
+			return 0;
+		}
+
+		return $review_id;
+	}
+
+	/**
+	 * The approved photos of a recipe's ratings, by comment ID, oldest first
+	 * — what [mmm_recipe_reviews] prints with each rating.
+	 *
+	 * @param int $recipe_id Recipe post ID.
+	 * @return array<int, int[]> Comment ID => attachment IDs.
+	 */
+	public static function review_photos( int $recipe_id ): array {
+
+		$out = array();
+
+		foreach ( array_reverse( self::get_photos( $recipe_id, true ) ) as $photo_id ) {
+			$review_id = (int) get_post_meta( $photo_id, self::META_REVIEW, true );
+			if ( $review_id > 0 ) {
+				$out[ $review_id ][] = $photo_id;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Links the photos stored before 4.42.0 to the rating of their uploader
+	 * (subscription or account) on the same recipe. A photo whose uploader
+	 * never rated stays unlinked; /audit lists it under photos_without_rating.
+	 * Runs once per LINK_VERSION, in wp-admin.
+	 *
+	 * @return void
+	 */
+	public static function link_stored_photos(): void {
+
+		if ( (int) get_option( self::OPT_LINKED, 0 ) >= self::LINK_VERSION ) {
+			return;
+		}
+
+		update_option( self::OPT_LINKED, self::LINK_VERSION, false );
+
+		foreach ( self::get_photos( 0, null ) as $photo_id ) {
+
+			if ( self::review_of( $photo_id ) > 0 ) {
+				continue;
+			}
+
+			$review_id = Mixmymeals_Ratings::rating_id_of(
+				(int) wp_get_post_parent_id( $photo_id ),
+				(int) get_post_meta( $photo_id, self::META_SUB, true ),
+				(int) get_post_field( 'post_author', $photo_id )
+			);
+
+			if ( $review_id > 0 ) {
+				update_post_meta( $photo_id, self::META_REVIEW, $review_id );
+			}
+		}
 	}
 
 	/**

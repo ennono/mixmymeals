@@ -12096,8 +12096,9 @@ class Mixmymeals_Shortcodes {
 
 	/**
 	 * Shortcode [mmm_recipe_reviews]: a clean list of the published reviews for
-	 * the current (or given) recipe — stars, author and date — rendered so it
-	 * reads as a reviews list rather than a blog comment thread.
+	 * the current (or given) recipe — stars, author, date, text and the
+	 * approved photos sent with the rating (4.42.0, ul.mmm-review__photos) —
+	 * rendered so it reads as a reviews list rather than a blog comment thread.
 	 *
 	 * @param array|string $atts Optional: id to force a specific recipe.
 	 * @return string
@@ -12129,10 +12130,14 @@ class Mixmymeals_Shortcodes {
 			return '';
 		}
 
+		// Each photo is shown with the rating it was sent with (4.42.0).
+		$photos = class_exists( 'Mixmymeals_Photos' ) ? Mixmymeals_Photos::review_photos( $post_id ) : array();
+
 		ob_start();
 		echo '<ol class="mmm-reviews">';
 		foreach ( $comments as $comment ) {
 			$rating = (int) get_comment_meta( $comment->comment_ID, Mixmymeals_Ratings::META_RATING, true );
+			$own    = $photos[ (int) $comment->comment_ID ] ?? array();
 			?>
 			<li class="mmm-review">
 				<div class="mmm-review__head">
@@ -12142,7 +12147,31 @@ class Mixmymeals_Shortcodes {
 					<span class="mmm-review__author"><?php echo esc_html( get_comment_author( $comment ) ); ?></span>
 					<time class="mmm-review__date" datetime="<?php echo esc_attr( get_comment_date( 'c', $comment ) ); ?>"><?php echo esc_html( get_comment_date( '', $comment ) ); ?></time>
 				</div>
-				<div class="mmm-review__text"><?php echo wp_kses_post( wpautop( get_comment_text( $comment ) ) ); ?></div>
+				<?php if ( '' !== trim( (string) $comment->comment_content ) ) : ?>
+					<div class="mmm-review__text"><?php echo wp_kses_post( wpautop( get_comment_text( $comment ) ) ); ?></div>
+				<?php endif; ?>
+				<?php if ( $own ) : ?>
+					<ul class="mmm-review__photos">
+						<?php foreach ( $own as $photo_id ) : ?>
+							<li class="mmm-review__photo">
+								<a href="<?php echo esc_url( (string) wp_get_attachment_url( $photo_id ) ); ?>" target="_blank" rel="noopener">
+									<?php
+									echo wp_get_attachment_image(
+										$photo_id,
+										'medium',
+										false,
+										array(
+											'loading' => 'lazy',
+											/* translators: %s: name of the person who rated the recipe */
+											'alt'     => sprintf( __( 'Photo by %s', 'mixmymeals' ), get_comment_author( $comment ) ),
+										)
+									);
+									?>
+								</a>
+							</li>
+						<?php endforeach; ?>
+					</ul>
+				<?php endif; ?>
 			</li>
 			<?php
 		}
@@ -12154,8 +12183,8 @@ class Mixmymeals_Shortcodes {
 	/**
 	 * Shortcode [mmm_recipe_review_form]: rating and photo of a recipe page in
 	 * one form, without the comment list a theme's comments template prints
-	 * beside it (the reviews are [mmm_recipe_reviews], the photos
-	 * [mmm_recipe_photo_gallery]). A photo comes only with a rating:
+	 * beside it (the reviews are [mmm_recipe_reviews], each with its photos).
+	 * A photo comes only with a rating:
 	 *  - logged in, not rated yet: the comment form (stars, review) with an
 	 *    optional photo field while the photo limit allows one more — one
 	 *    submit, the photo is stored by Mixmymeals_Ratings::save_rating();
@@ -12285,12 +12314,13 @@ class Mixmymeals_Shortcodes {
 
 				// Rating first: it must never be lost to a failed photo upload.
 				list( $name, $email ) = Mixmymeals_Subscriptions::subscriber_identity( $sub_id );
-				Mixmymeals_Ratings::add_subscriber_rating( $recipe_id, $sub_id, $stars, $name, $email );
+				$review_id            = Mixmymeals_Ratings::add_subscriber_rating( $recipe_id, $sub_id, $stars, $name, $email );
+
 				$notices .= $this->rating_form_notice( __( 'Thank you! Your rating has been saved.', 'mixmymeals' ), true );
 
 				// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- nonce verified above; the file itself is validated in add_photo().
-				if ( $can_photo && ! empty( $_FILES['mmm_photo']['name'] ) ) {
-					$result   = Mixmymeals_Photos::add_photo( $recipe_id, 'mmm_photo', $name, $sub_id, 0 );
+				if ( $can_photo && $review_id > 0 && ! empty( $_FILES['mmm_photo']['name'] ) ) {
+					$result   = Mixmymeals_Photos::add_photo( $recipe_id, 'mmm_photo', $name, $sub_id, 0, $review_id );
 					$notices .= is_wp_error( $result )
 						? $this->rating_form_notice( $result->get_error_message() )
 						: $this->rating_form_notice( Mixmymeals_Ratings::photo_thanks(), true );
@@ -12471,6 +12501,8 @@ class Mixmymeals_Shortcodes {
 	 * Shortcode [mmm_recipe_photo_gallery]: the approved visitor photos of a
 	 * recipe as a thumbnail grid; '' without photos. No upload button since
 	 * 4.40.2 — a photo comes only with a rating ([mmm_recipe_review_form]).
+	 * Since 4.42.0 the photos show with their rating in [mmm_recipe_reviews];
+	 * the gallery stays for pages that still place it.
 	 * Self-contained: uses the current recipe on a single recipe page, or an
 	 * explicit recipe="123" attribute elsewhere.
 	 *

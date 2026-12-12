@@ -9,7 +9,9 @@
  *   nichts mehr nach der Bewertung; ein Foto ohne Sterne wird nicht gespeichert.
  * - [mmm_photo_upload_form]: alte Links führen zum passenden Bewertungsformular.
  * - [mmm_recipe_photo_gallery]: nur Fotos, kein Upload-Link.
- * - /audit photos_without_rating: Fotos ohne Bewertung derselben Person.
+ * - 4.42.0: Foto hängt an seiner Bewertung (_mmm_photo_review), steht in
+ *   [mmm_recipe_reviews] bei ihr; alte Fotos werden einmal zugeordnet.
+ * - /audit photos_without_rating: Fotos ohne verknüpfte Bewertung.
  *
  * Legt eigene Posts an (Titel „T …“) und löscht sie wieder.
  *
@@ -48,7 +50,7 @@ wp_set_current_user( $admin );
 $f = do_shortcode( '[mmm_recipe_review_form]' );
 mmm_rp_ok( false !== strpos( $f, 'mmm_rating' ) && false !== strpos( $f, 'name="mmm_photo"' ) && false !== strpos( $f, 'enctype=' ), 'Angemeldet: Sterne + Fotofeld' );
 mmm_rp_ok( false === strpos( do_shortcode( "[mmm_recipe_photo_gallery recipe=$r upload=\"1\"]" ), 'upload-link' ), 'Galerie ohne Upload-Link' );
-$u = do_shortcode( "[mmm_photo_upload_form]" ); preg_match_all( "/(comment_post_ID[^>]*)/", $u, $m ); var_dump( $m[1], strlen( $u ) );
+$u = do_shortcode( "[mmm_photo_upload_form]" );
 mmm_rp_ok( false !== strpos( $u, 'mmm_rating' ) && false !== strpos( $u, 'comment_post_ID' ) && false !== strpos( $u, "value='$r'" ), 'Alte Upload-Seite, angemeldet: Bewertungsformular des Rezepts' );
 $c = wp_insert_comment( array( 'comment_post_ID' => $r, 'user_id' => $admin, 'comment_content' => 'x', 'comment_approved' => 0 ) );
 update_comment_meta( $c, '_mmm_rating', 4 );
@@ -99,6 +101,8 @@ $mk = function ( $author, $sub_id ) use ( $r ) {
 	update_post_meta( $a, Mixmymeals_Photos::META_FLAG, 1 );
 	update_post_meta( $a, Mixmymeals_Photos::META_SUB, $sub_id );
 	update_post_meta( $a, Mixmymeals_Photos::META_APPROVED, '0' );
+	update_attached_file( $a, 'zz-t-' . $a . '.jpg' );
+	wp_update_attachment_metadata( $a, array( 'width' => 10, 'height' => 10, 'file' => 'zz-t-' . $a . '.jpg', 'sizes' => array() ) );
 	return $a;
 };
 $p_user  = $mk( $sub_user, 0 );   // Konto, keine Bewertung → Treffer (user)
@@ -117,13 +121,32 @@ $by = array(); foreach ( (array) $g as $e ) { $by[ $e['id'] ] = $e; }
 mmm_rp_ok( isset( $by[ $p_user ] ) && 'user' === $by[ $p_user ]['source'] && $by[ $p_user ]['recipe_id'] === $r, 'Konto-Foto ohne Bewertung: user' );
 mmm_rp_ok( isset( $by[ $p_sub ] ) && 'subscription' === $by[ $p_sub ]['source'] && $by[ $p_sub ]['sub_id'] === $sub, 'Abo-Foto ohne Bewertung: subscription' );
 mmm_rp_ok( isset( $by[ $p_staff ] ) && 'staff' === $by[ $p_staff ]['source'], 'Redaktions-Foto: staff' );
-$c = wp_insert_comment( array( 'comment_post_ID' => $r, 'user_id' => $sub_user, 'comment_content' => 'x', 'comment_approved' => 1 ) );
+$c = wp_insert_comment( array( 'comment_post_ID' => $r, 'user_id' => $sub_user, 'comment_author' => 'T Rater', 'comment_content' => 'x', 'comment_approved' => 1 ) );
 update_comment_meta( $c, '_mmm_rating', 5 );
-Mixmymeals_Ratings::add_subscriber_rating( $r, $sub, 4, 'T', 'zz@example.invalid' );
+$cs = Mixmymeals_Ratings::add_subscriber_rating( $r, $sub, 4, 'T', 'zz@example.invalid' );
+$by = array(); foreach ( (array) $get() as $e ) { $by[ $e['id'] ] = $e; }
+mmm_rp_ok( isset( $by[ $p_user ] ), 'Bewertet, aber nicht verknüpft: noch drin' );
+$old_linked = get_option( Mixmymeals_Photos::OPT_LINKED );
+delete_option( Mixmymeals_Photos::OPT_LINKED );
+Mixmymeals_Photos::link_stored_photos();
+mmm_rp_ok( $c === Mixmymeals_Photos::review_of( $p_user ) && $c === Mixmymeals_Photos::review_of( $p_rated ), 'Zuordnung alter Fotos: Konto' );
+mmm_rp_ok( $cs === Mixmymeals_Photos::review_of( $p_sub ), 'Zuordnung alter Fotos: Abo' );
+mmm_rp_ok( 0 === Mixmymeals_Photos::review_of( $p_staff ), 'Redaktions-Foto bleibt ohne Bewertung' );
 $by = array(); foreach ( (array) $get() as $e ) { $by[ $e['id'] ] = $e; }
 mmm_rp_ok( ! isset( $by[ $p_user ] ) && ! isset( $by[ $p_rated ] ), 'Konto hat bewertet: raus' );
 mmm_rp_ok( ! isset( $by[ $p_sub ] ), 'Abo hat bewertet: raus' );
 mmm_rp_ok( isset( $by[ $p_staff ] ), 'Redaktion bleibt' );
+// Anzeige: nur freigegebene Fotos, bei ihrer Bewertung.
+update_post_meta( $p_user, Mixmymeals_Photos::META_APPROVED, '1' );
+update_post_meta( $p_staff, Mixmymeals_Photos::META_APPROVED, '1' );
+$list = do_shortcode( "[mmm_recipe_reviews id=$r]" );
+$m_rev = array_values( array_filter( explode( '<li class="mmm-review">', $list ), static fn( $chunk ) => false !== strpos( $chunk, 'T Rater' ) ) );
+mmm_rp_ok( isset( $m_rev[0] ) && false !== strpos( $m_rev[0], 'mmm-review__photos' ) && false !== strpos( $m_rev[0], 'zz-t-' . $p_user . '.jpg' ), 'Foto steht bei seiner Bewertung' );
+mmm_rp_ok( false === strpos( $list, 'zz-t-' . $p_rated . '.jpg' ) && false === strpos( $list, 'zz-t-' . $p_staff . '.jpg' ), 'Nicht freigegeben bzw. ohne Bewertung: nicht in der Liste' );
+mmm_rp_ok( 1 === substr_count( $list, 'mmm-review__photos' ), 'Abo-Bewertung ohne freigegebenes Foto: keine Fotoliste' );
+wp_delete_comment( $c, true );
+mmm_rp_ok( 0 === Mixmymeals_Photos::review_of( $p_user ), 'Bewertung gelöscht: Foto ohne Bewertung' );
+update_option( Mixmymeals_Photos::OPT_LINKED, $old_linked );
 foreach ( array( $p_user, $p_sub, $p_staff, $p_rated ) as $a ) { wp_delete_attachment( $a, true ); }
 wp_delete_post( $r, true ); wp_delete_post( $sub, true );
 require_once ABSPATH . 'wp-admin/includes/user.php'; wp_delete_user( $sub_user );

@@ -1024,6 +1024,7 @@ class Mixmymeals_Privacy {
 		$items['photos'] = ( $subs_on
 				? __( 'Meal photos: logged-in users and subscribers (via a personalised link) can upload photos of dishes they cooked. The photo and the display name given are stored; embedded metadata of the image file (EXIF, including GPS location data) is removed automatically on upload.', 'mixmymeals' )
 				: __( 'Meal photos: logged-in users can upload photos of dishes they cooked. The photo and the display name given are stored; embedded metadata of the image file (EXIF, including GPS location data) is removed automatically on upload.', 'mixmymeals' ) )
+			. ' ' . __( 'A photo can only be sent together with a rating and is shown publicly with that rating, under the name given there.', 'mixmymeals' )
 			. ' ' . $photo_review . ' '
 			. __( 'They are kept until consent is withdrawn or deletion is requested.', 'mixmymeals' );
 

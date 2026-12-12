@@ -5206,17 +5206,30 @@ msgstr "Danke! Deine Bewertung wurde gespeichert."
 
 #: includes/lib/class-mixmymeals-shortcodes.php:7621
 #: includes/lib/class-mixmymeals-shortcodes.php:7867
-msgid "Thank you! Your photo is now in the recipe gallery."
-msgstr "Vielen Dank! Dein Foto ist jetzt in der Galerie des Rezepts."
+msgid "Thank you! Your photo now appears with your rating."
+msgstr "Vielen Dank! Dein Foto steht jetzt bei deiner Bewertung."
 
-#: includes/lib/class-mixmymeals-shortcodes.php:7622
-#: includes/lib/class-mixmymeals-shortcodes.php:7868
+#: includes/lib/class-mixmymeals-ratings.php
 msgid ""
-"Thank you! Your photo will appear in the recipe gallery once it has been "
+"Thank you! Your photo will appear with your rating once it has been "
 "approved."
 msgstr ""
-"Vielen Dank! Dein Foto erscheint in der Galerie des Rezepts, sobald es "
+"Vielen Dank! Dein Foto erscheint bei deiner Bewertung, sobald es "
 "freigegeben wurde."
+
+#: includes/lib/class-mixmymeals-shortcodes.php
+#. translators: %s: name of the person who rated the recipe
+#, php-format
+msgid "Photo by %s"
+msgstr "Foto von %s"
+
+#: includes/lib/class-mixmymeals-privacy.php
+msgid ""
+"A photo can only be sent together with a rating and is shown publicly with "
+"that rating, under the name given there."
+msgstr ""
+"Ein Foto lässt sich nur zusammen mit einer Bewertung senden und wird "
+"öffentlich bei dieser Bewertung angezeigt, unter dem dort angegebenen Namen."
 
 #: includes/lib/class-mixmymeals-shortcodes.php:7644
 #: includes/lib/class-mixmymeals-shortcodes.php:7706
