@@ -341,8 +341,10 @@ class Mixmymeals_Post_Types {
 		// saved from the planner are meant to be found — and those are
 		// unlisted since 4.0.0, so the clause would empty it. Passwords
 		// still keep a plan out (below).
+		// "My plans" (?mmm_mine=) lists the visitor's own saved plans,
+		// which are unlisted for the same reason.
 		$visitor_view = $query->is_post_type_archive( 'mmm_meal_plan' )
-			&& $query->get( 'mmm_uncategorized' );
+			&& ( $query->get( 'mmm_uncategorized' ) || ( $query->is_main_query() && Mixmymeals_Shortcodes::my_plans_requested() ) );
 
 		if ( ! $visitor_view ) {
 			$meta_query = $query->get( 'meta_query' );

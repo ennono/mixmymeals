@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: MixMyMeals 4.41.0\n"
+"Project-Id-Version: MixMyMeals 4.42.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mixmymeals\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-12T19:12:00+00:00\n"
+"POT-Creation-Date: 2026-12-12T19:33:32+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: mixmymeals\n"
@@ -108,7 +108,7 @@ msgid "When the plugin is deleted, also remove personal data (newsletter subscri
 msgstr ""
 
 #: includes/class-mixmymeals-settings.php:367
-#: includes/lib/class-mixmymeals-post-types.php:1124
+#: includes/lib/class-mixmymeals-post-types.php:1126
 msgid "Recipes"
 msgstr ""
 
@@ -195,9 +195,9 @@ msgid "Shown on the rating and review form on recipe pages (e.g. a note that rev
 msgstr ""
 
 #: includes/class-mixmymeals-settings.php:492
-#: includes/lib/class-mixmymeals-post-types.php:976
-#: includes/lib/class-mixmymeals-post-types.php:977
-#: includes/lib/class-mixmymeals-post-types.php:980
+#: includes/lib/class-mixmymeals-post-types.php:978
+#: includes/lib/class-mixmymeals-post-types.php:979
+#: includes/lib/class-mixmymeals-post-types.php:982
 msgid "Equipment"
 msgstr ""
 
@@ -303,7 +303,7 @@ msgid "Ingredient Archive Description"
 msgstr ""
 
 #: includes/class-mixmymeals-settings.php:642
-#: includes/lib/class-mixmymeals-post-types.php:762
+#: includes/lib/class-mixmymeals-post-types.php:764
 msgid "Meal Plans"
 msgstr ""
 
@@ -755,15 +755,15 @@ msgstr ""
 #: includes/class-mixmymeals-settings.php:1344
 #: includes/class-mixmymeals-settings.php:1482
 #: includes/class-mixmymeals-settings.php:1516
-#: includes/lib/class-mixmymeals-shortcodes.php:17006
+#: includes/lib/class-mixmymeals-shortcodes.php:17117
 msgid "kcal"
 msgstr ""
 
 #: includes/class-mixmymeals-settings.php:1344
 #: includes/class-mixmymeals-settings.php:1482
 #: includes/class-mixmymeals-settings.php:1516
-#: includes/lib/class-mixmymeals-shortcodes.php:16912
-#: includes/lib/class-mixmymeals-shortcodes.php:17006
+#: includes/lib/class-mixmymeals-shortcodes.php:17023
+#: includes/lib/class-mixmymeals-shortcodes.php:17117
 msgid "g"
 msgstr ""
 
@@ -807,21 +807,21 @@ msgstr ""
 
 #: includes/class-mixmymeals-settings.php:1422
 #: includes/lib/class-mixmymeals-nutrition-table.php:108
-#: includes/lib/class-mixmymeals-post-types.php:1244
+#: includes/lib/class-mixmymeals-post-types.php:1246
 msgid "per serving"
 msgstr ""
 
 #: includes/class-mixmymeals-settings.php:1423
 #: includes/lib/class-mixmymeals-nutrition-table.php:93
 #: includes/lib/class-mixmymeals-post-meta.php:2980
-#: includes/lib/class-mixmymeals-post-types.php:1256
+#: includes/lib/class-mixmymeals-post-types.php:1258
 msgid "per 100 g"
 msgstr ""
 
 #. translators: 1: nutrition figure, e.g. "Energy"; 2: "per serving" or "per 100 g".
 #. translators: 1: name of a piece of equipment, 2: e.g. "Used in 8 recipes".
 #: includes/class-mixmymeals-settings.php:1434
-#: includes/lib/class-mixmymeals-shortcodes.php:16490
+#: includes/lib/class-mixmymeals-shortcodes.php:16601
 #, php-format
 msgid "%1$s, %2$s"
 msgstr ""
@@ -1196,8 +1196,9 @@ msgid "Continue"
 msgstr ""
 
 #: includes/class-mixmymeals.php:417
-#: includes/class-mixmymeals.php:432
-#: includes/class-mixmymeals.php:443
+#: includes/class-mixmymeals.php:435
+#: includes/class-mixmymeals.php:441
+#: includes/class-mixmymeals.php:452
 msgid "Cancel"
 msgstr ""
 
@@ -1221,21 +1222,34 @@ msgstr ""
 msgid "Tick off %s"
 msgstr ""
 
-#: includes/class-mixmymeals.php:429
-#: includes/class-mixmymeals.php:431
+#: includes/class-mixmymeals.php:432
+#: includes/lib/class-mixmymeals-shortcodes.php:12691
+msgid "Forget this list"
+msgstr ""
+
+#: includes/class-mixmymeals.php:433
+msgid "This browser will no longer remember which plans you saved. The plans themselves stay online and can still be opened by their link. Continue?"
+msgstr ""
+
+#: includes/class-mixmymeals.php:434
+msgid "Forget"
+msgstr ""
+
+#: includes/class-mixmymeals.php:438
+#: includes/class-mixmymeals.php:440
 #: includes/lib/class-mixmymeals-shortcodes.php:6097
 msgid "Clear Plan"
 msgstr ""
 
-#: includes/class-mixmymeals.php:430
+#: includes/class-mixmymeals.php:439
 msgid "All recipes will be removed from the planner. Continue?"
 msgstr ""
 
-#: includes/class-mixmymeals.php:435
+#: includes/class-mixmymeals.php:444
 msgid "Plan this recipe as a meal"
 msgstr ""
 
-#: includes/class-mixmymeals.php:436
+#: includes/class-mixmymeals.php:445
 #: includes/lib/class-mixmymeals-post-meta.php:282
 #: includes/lib/class-mixmymeals-post-meta.php:1167
 #: includes/lib/class-mixmymeals-post-meta.php:3365
@@ -1247,18 +1261,18 @@ msgstr ""
 msgid "Servings"
 msgstr ""
 
-#: includes/class-mixmymeals.php:437
+#: includes/class-mixmymeals.php:446
 msgctxt "planner dialog field"
 msgid "Diet"
 msgstr ""
 
-#: includes/class-mixmymeals.php:438
+#: includes/class-mixmymeals.php:447
 #: includes/lib/class-mixmymeals-shortcodes.php:5723
 msgid "Meal type"
 msgstr ""
 
 #. translators: the word after a number of days a plan lasts.
-#: includes/class-mixmymeals.php:439
+#: includes/class-mixmymeals.php:448
 #: includes/lib/class-mixmymeals-post-meta.php:1166
 #: includes/lib/class-mixmymeals-shortcodes.php:5711
 #: includes/lib/class-mixmymeals-shortcodes.php:8264
@@ -1268,60 +1282,60 @@ msgid_plural "Days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-mixmymeals.php:440
+#: includes/class-mixmymeals.php:449
 #: includes/lib/class-mixmymeals-shortcodes.php:5732
 msgid "No type"
 msgstr ""
 
-#: includes/class-mixmymeals.php:441
+#: includes/class-mixmymeals.php:450
 #: includes/lib/class-mixmymeals-shortcodes.php:5713
 msgid "No day"
 msgstr ""
 
-#: includes/class-mixmymeals.php:442
+#: includes/class-mixmymeals.php:451
 #: includes/lib/class-mixmymeals-shortcodes.php:5328
 msgid "Add to Planner"
 msgstr ""
 
-#: includes/class-mixmymeals.php:447
+#: includes/class-mixmymeals.php:456
 msgid "Which day?"
 msgstr ""
 
-#: includes/class-mixmymeals.php:448
-#: includes/class-mixmymeals.php:476
+#: includes/class-mixmymeals.php:457
+#: includes/class-mixmymeals.php:485
 msgid "today"
 msgstr ""
 
-#: includes/class-mixmymeals.php:449
-#: includes/class-mixmymeals.php:474
+#: includes/class-mixmymeals.php:458
+#: includes/class-mixmymeals.php:483
 msgid "No day yet"
 msgstr ""
 
-#: includes/class-mixmymeals.php:450
+#: includes/class-mixmymeals.php:459
 msgid "Adjust servings and more"
 msgstr ""
 
 #. translators: %s: weekday.
-#: includes/class-mixmymeals.php:455
+#: includes/class-mixmymeals.php:464
 #, php-format
 msgid "Recipe for %s"
 msgstr ""
 
-#: includes/class-mixmymeals.php:456
+#: includes/class-mixmymeals.php:465
 msgid "Search by title or ingredient"
 msgstr ""
 
-#: includes/class-mixmymeals.php:457
+#: includes/class-mixmymeals.php:466
 msgid "Nothing found."
 msgstr ""
 
-#: includes/class-mixmymeals.php:458
+#: includes/class-mixmymeals.php:467
 msgid "New recipes"
 msgstr ""
 
-#: includes/class-mixmymeals.php:459
-#: includes/lib/class-mixmymeals-shortcodes.php:13434
-#: includes/lib/class-mixmymeals-shortcodes.php:13444
+#: includes/class-mixmymeals.php:468
+#: includes/lib/class-mixmymeals-shortcodes.php:13540
+#: includes/lib/class-mixmymeals-shortcodes.php:13550
 msgid "Close"
 msgstr ""
 
@@ -1329,7 +1343,7 @@ msgstr ""
 #. translators: %s: preparation time in minutes.
 #. translators: %s: remaining minutes on top of the full hours.
 #. translators: %s: a number of minutes.
-#: includes/class-mixmymeals.php:461
+#: includes/class-mixmymeals.php:470
 #: includes/lib/class-mixmymeals-shortcodes.php:9945
 #: includes/lib/class-mixmymeals-shortcodes.php:9962
 #: includes/lib/class-mixmymeals-yoast.php:340
@@ -1338,102 +1352,102 @@ msgstr ""
 msgid "%s min"
 msgstr ""
 
-#: includes/class-mixmymeals.php:465
+#: includes/class-mixmymeals.php:474
 msgid "Suggest a new plan"
 msgstr ""
 
-#: includes/class-mixmymeals.php:466
+#: includes/class-mixmymeals.php:475
 msgid "Your planner will be cleared and filled with a new suggestion. Continue?"
 msgstr ""
 
-#: includes/class-mixmymeals.php:467
+#: includes/class-mixmymeals.php:476
 #: includes/lib/class-mixmymeals-planner-tools.php:635
 msgid "Suggest a plan"
 msgstr ""
 
-#: includes/class-mixmymeals.php:468
+#: includes/class-mixmymeals.php:477
 msgid "Putting your plan together…"
 msgstr ""
 
-#: includes/class-mixmymeals.php:473
+#: includes/class-mixmymeals.php:482
 msgid "Nothing planned yet. Tap + on a recipe."
 msgstr ""
 
-#: includes/class-mixmymeals.php:475
+#: includes/class-mixmymeals.php:484
 msgid "Open planner"
 msgstr ""
 
 #. translators: 1: recipe name, 2: weekday, 3: meal type.
-#: includes/class-mixmymeals.php:490
+#: includes/class-mixmymeals.php:499
 #, php-format
 msgid "%1$s planned for %2$s, %3$s."
 msgstr ""
 
 #. translators: 1: recipe name, 2: weekday.
-#: includes/class-mixmymeals.php:492
+#: includes/class-mixmymeals.php:501
 #, php-format
 msgid "%1$s planned for %2$s."
 msgstr ""
 
 #. translators: 1: recipe name, 2: meal type.
-#: includes/class-mixmymeals.php:494
+#: includes/class-mixmymeals.php:503
 #, php-format
 msgid "%1$s planned as %2$s."
 msgstr ""
 
 #. translators: %s: recipe name.
-#: includes/class-mixmymeals.php:496
+#: includes/class-mixmymeals.php:505
 #, php-format
 msgid "%s added to the planner."
 msgstr ""
 
 #. translators: %s: number of recipes in the planner.
-#: includes/class-mixmymeals.php:498
-#: includes/class-mixmymeals.php:500
+#: includes/class-mixmymeals.php:507
+#: includes/class-mixmymeals.php:509
 #, php-format
 msgid "%s recipe in the planner."
 msgid_plural "%s recipes in the planner."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-mixmymeals.php:501
+#: includes/class-mixmymeals.php:510
 msgid "To the planner"
 msgstr ""
 
-#: includes/class-mixmymeals.php:504
+#: includes/class-mixmymeals.php:513
 #: includes/lib/class-mixmymeals-shortcodes.php:6123
 msgid "Save Plan"
 msgstr ""
 
-#: includes/class-mixmymeals.php:506
+#: includes/class-mixmymeals.php:515
 msgid "My meal plan"
 msgstr ""
 
-#: includes/class-mixmymeals.php:507
+#: includes/class-mixmymeals.php:516
 msgid "Here is what I have planned for the week."
 msgstr ""
 
-#: includes/class-mixmymeals.php:508
+#: includes/class-mixmymeals.php:517
 msgid "Link copied."
 msgstr ""
 
-#: includes/class-mixmymeals.php:509
+#: includes/class-mixmymeals.php:518
 msgid "The link could not be created."
 msgstr ""
 
-#: includes/class-mixmymeals.php:510
+#: includes/class-mixmymeals.php:519
 msgid "Loading the shared planner…"
 msgstr ""
 
-#: includes/class-mixmymeals.php:511
+#: includes/class-mixmymeals.php:520
 msgid "Someone shared a planner with you. Your own planner will be replaced by it. Continue?"
 msgstr ""
 
-#: includes/class-mixmymeals.php:512
+#: includes/class-mixmymeals.php:521
 msgid "Load shared planner"
 msgstr ""
 
-#: includes/class-mixmymeals.php:515
+#: includes/class-mixmymeals.php:524
 #: includes/lib/class-mixmymeals-planner-tools.php:466
 #: includes/lib/class-mixmymeals-post-meta.php:3050
 #: includes/lib/class-mixmymeals-post-meta.php:3303
@@ -1443,7 +1457,7 @@ msgstr ""
 msgid "Monday"
 msgstr ""
 
-#: includes/class-mixmymeals.php:516
+#: includes/class-mixmymeals.php:525
 #: includes/lib/class-mixmymeals-planner-tools.php:467
 #: includes/lib/class-mixmymeals-post-meta.php:3051
 #: includes/lib/class-mixmymeals-post-meta.php:3304
@@ -1453,7 +1467,7 @@ msgstr ""
 msgid "Tuesday"
 msgstr ""
 
-#: includes/class-mixmymeals.php:517
+#: includes/class-mixmymeals.php:526
 #: includes/lib/class-mixmymeals-planner-tools.php:468
 #: includes/lib/class-mixmymeals-post-meta.php:3052
 #: includes/lib/class-mixmymeals-post-meta.php:3305
@@ -1463,7 +1477,7 @@ msgstr ""
 msgid "Wednesday"
 msgstr ""
 
-#: includes/class-mixmymeals.php:518
+#: includes/class-mixmymeals.php:527
 #: includes/lib/class-mixmymeals-planner-tools.php:469
 #: includes/lib/class-mixmymeals-post-meta.php:3053
 #: includes/lib/class-mixmymeals-post-meta.php:3306
@@ -1473,7 +1487,7 @@ msgstr ""
 msgid "Thursday"
 msgstr ""
 
-#: includes/class-mixmymeals.php:519
+#: includes/class-mixmymeals.php:528
 #: includes/lib/class-mixmymeals-planner-tools.php:470
 #: includes/lib/class-mixmymeals-post-meta.php:3054
 #: includes/lib/class-mixmymeals-post-meta.php:3307
@@ -1483,7 +1497,7 @@ msgstr ""
 msgid "Friday"
 msgstr ""
 
-#: includes/class-mixmymeals.php:520
+#: includes/class-mixmymeals.php:529
 #: includes/lib/class-mixmymeals-planner-tools.php:471
 #: includes/lib/class-mixmymeals-post-meta.php:3055
 #: includes/lib/class-mixmymeals-post-meta.php:3308
@@ -1493,7 +1507,7 @@ msgstr ""
 msgid "Saturday"
 msgstr ""
 
-#: includes/class-mixmymeals.php:521
+#: includes/class-mixmymeals.php:530
 #: includes/lib/class-mixmymeals-planner-tools.php:472
 #: includes/lib/class-mixmymeals-post-meta.php:3056
 #: includes/lib/class-mixmymeals-post-meta.php:3309
@@ -1504,119 +1518,119 @@ msgid "Sunday"
 msgstr ""
 
 #. translators: %1$s: current step number, %2$s: total number of steps
-#: includes/class-mixmymeals.php:526
+#: includes/class-mixmymeals.php:535
 #, php-format
 msgid "Step %1$s of %2$s"
 msgstr ""
 
-#: includes/class-mixmymeals.php:527
+#: includes/class-mixmymeals.php:536
 msgid "Exit"
 msgstr ""
 
-#: includes/class-mixmymeals.php:528
+#: includes/class-mixmymeals.php:537
 msgid "Back"
 msgstr ""
 
-#: includes/class-mixmymeals.php:529
+#: includes/class-mixmymeals.php:538
 msgid "Next"
 msgstr ""
 
-#: includes/class-mixmymeals.php:530
+#: includes/class-mixmymeals.php:539
 msgid "Done"
 msgstr ""
 
 #. translators: %s: title of the next recipe of the same meal
-#: includes/class-mixmymeals.php:532
+#: includes/class-mixmymeals.php:541
 #, php-format
 msgid "Continue with %s"
 msgstr ""
 
-#: includes/class-mixmymeals.php:533
+#: includes/class-mixmymeals.php:542
 msgid "Switch recipe"
 msgstr ""
 
 #. translators: %s: title of the recipe the link switches to
-#: includes/class-mixmymeals.php:535
+#: includes/class-mixmymeals.php:544
 #, php-format
 msgid "Switch to %s"
 msgstr ""
 
-#: includes/class-mixmymeals.php:605
+#: includes/class-mixmymeals.php:614
 #: includes/lib/class-mixmymeals-post-meta.php:618
 msgid "Not an option here:"
 msgstr ""
 
-#: includes/class-mixmymeals.php:606
+#: includes/class-mixmymeals.php:615
 #: includes/lib/class-mixmymeals-post-meta.php:638
 msgid "Only for diets the chosen product does not meet."
 msgstr ""
 
-#: includes/class-mixmymeals.php:645
-#: includes/class-mixmymeals.php:666
+#: includes/class-mixmymeals.php:654
+#: includes/class-mixmymeals.php:675
 msgid "Saved"
 msgstr ""
 
-#: includes/class-mixmymeals.php:646
-#: includes/class-mixmymeals.php:669
-#: includes/class-mixmymeals.php:686
+#: includes/class-mixmymeals.php:655
+#: includes/class-mixmymeals.php:678
+#: includes/class-mixmymeals.php:695
 #: includes/lib/class-mixmymeals-post-meta.php:1746
 msgid "Could not be saved."
 msgstr ""
 
-#: includes/class-mixmymeals.php:647
+#: includes/class-mixmymeals.php:656
 msgid "That one is already in the list."
 msgstr ""
 
-#: includes/class-mixmymeals.php:651
+#: includes/class-mixmymeals.php:660
 msgid "Type a name and press Enter."
 msgstr ""
 
-#: includes/class-mixmymeals.php:667
+#: includes/class-mixmymeals.php:676
 msgid "Meal added."
 msgstr ""
 
-#: includes/class-mixmymeals.php:668
+#: includes/class-mixmymeals.php:677
 msgid "Meal deleted."
 msgstr ""
 
-#: includes/class-mixmymeals.php:670
+#: includes/class-mixmymeals.php:679
 msgid "Delete this meal? This cannot be undone."
 msgstr ""
 
-#: includes/class-mixmymeals.php:681
+#: includes/class-mixmymeals.php:690
 msgid "Copy the code and the link now — they are shown only this once."
 msgstr ""
 
-#: includes/class-mixmymeals.php:682
+#: includes/class-mixmymeals.php:691
 #: includes/lib/class-mixmymeals-post-meta.php:1865
 msgid "Code"
 msgstr ""
 
-#: includes/class-mixmymeals.php:683
+#: includes/class-mixmymeals.php:692
 msgid "Link"
 msgstr ""
 
-#: includes/class-mixmymeals.php:684
+#: includes/class-mixmymeals.php:693
 msgid "Copy"
 msgstr ""
 
-#: includes/class-mixmymeals.php:685
+#: includes/class-mixmymeals.php:694
 msgid "Copied"
 msgstr ""
 
-#: includes/class-mixmymeals.php:687
+#: includes/class-mixmymeals.php:696
 msgid "Revoke this code? Whoever holds it can no longer open the plan."
 msgstr ""
 
-#: includes/class-mixmymeals.php:698
+#: includes/class-mixmymeals.php:707
 msgid "Delete?"
 msgstr ""
 
-#: includes/class-mixmymeals.php:765
+#: includes/class-mixmymeals.php:774
 msgid "Cloning of MixMyMeals is forbidden"
 msgstr ""
 
-#: includes/class-mixmymeals.php:781
+#: includes/class-mixmymeals.php:790
 msgid "Unserializing instances of MixMyMeals is forbidden"
 msgstr ""
 
@@ -1740,9 +1754,9 @@ msgstr ""
 
 #. translators: %d: number of minutes.
 #: includes/lib/class-mixmymeals-admin-api.php:804
-#: includes/lib/class-mixmymeals-shortcodes.php:13132
-#: includes/lib/class-mixmymeals-shortcodes.php:13465
-#: includes/lib/class-mixmymeals-shortcodes.php:13621
+#: includes/lib/class-mixmymeals-shortcodes.php:13238
+#: includes/lib/class-mixmymeals-shortcodes.php:13571
+#: includes/lib/class-mixmymeals-shortcodes.php:13727
 msgid "Time"
 msgstr ""
 
@@ -2294,7 +2308,7 @@ msgstr ""
 #: includes/lib/class-mixmymeals-meal.php:1038
 #: includes/lib/class-mixmymeals-post-meta.php:3284
 #: includes/lib/class-mixmymeals-shortcodes.php:1284
-#: includes/lib/class-mixmymeals-shortcodes.php:16211
+#: includes/lib/class-mixmymeals-shortcodes.php:16322
 msgid "Other"
 msgstr ""
 
@@ -2862,7 +2876,7 @@ msgid "Pack"
 msgstr ""
 
 #: includes/lib/class-mixmymeals-meal-plan.php:4101
-#: includes/lib/class-mixmymeals-post-types.php:680
+#: includes/lib/class-mixmymeals-post-types.php:682
 msgid "All Ingredients"
 msgstr ""
 
@@ -2985,9 +2999,9 @@ msgid "Avg. per 100 g"
 msgstr ""
 
 #: includes/lib/class-mixmymeals-nutrition-table.php:160
-#: includes/lib/class-mixmymeals-post-types.php:1176
-#: includes/lib/class-mixmymeals-shortcodes.php:13413
-#: includes/lib/class-mixmymeals-shortcodes.php:15510
+#: includes/lib/class-mixmymeals-post-types.php:1178
+#: includes/lib/class-mixmymeals-shortcodes.php:13519
+#: includes/lib/class-mixmymeals-shortcodes.php:15621
 msgid "Nutrition"
 msgstr ""
 
@@ -3419,9 +3433,9 @@ msgid "Lower value = image shown first per day."
 msgstr ""
 
 #: includes/lib/class-mixmymeals-post-meta.php:1099
-#: includes/lib/class-mixmymeals-post-types.php:797
-#: includes/lib/class-mixmymeals-post-types.php:802
-#: includes/lib/class-mixmymeals-post-types.php:1307
+#: includes/lib/class-mixmymeals-post-types.php:799
+#: includes/lib/class-mixmymeals-post-types.php:804
+#: includes/lib/class-mixmymeals-post-types.php:1309
 msgid "Meals"
 msgstr ""
 
@@ -3434,10 +3448,10 @@ msgstr ""
 #: includes/lib/class-mixmymeals-post-meta.php:3379
 #: includes/lib/class-mixmymeals-post-meta.php:4006
 #: includes/lib/class-mixmymeals-shortcodes.php:5756
-#: includes/lib/class-mixmymeals-shortcodes.php:13104
-#: includes/lib/class-mixmymeals-shortcodes.php:13464
-#: includes/lib/class-mixmymeals-shortcodes.php:13616
-#: includes/lib/class-mixmymeals-shortcodes.php:16073
+#: includes/lib/class-mixmymeals-shortcodes.php:13210
+#: includes/lib/class-mixmymeals-shortcodes.php:13570
+#: includes/lib/class-mixmymeals-shortcodes.php:13722
+#: includes/lib/class-mixmymeals-shortcodes.php:16184
 msgid "Diet"
 msgstr ""
 
@@ -3447,7 +3461,7 @@ msgid "Eats along"
 msgstr ""
 
 #: includes/lib/class-mixmymeals-post-meta.php:1174
-#: includes/lib/class-mixmymeals-post-types.php:798
+#: includes/lib/class-mixmymeals-post-types.php:800
 msgid "Meal"
 msgstr ""
 
@@ -3824,8 +3838,8 @@ msgid "Storage of the ingredient"
 msgstr ""
 
 #: includes/lib/class-mixmymeals-post-meta.php:3750
-#: includes/lib/class-mixmymeals-post-types.php:910
-#: includes/lib/class-mixmymeals-post-types.php:914
+#: includes/lib/class-mixmymeals-post-types.php:912
+#: includes/lib/class-mixmymeals-post-types.php:916
 msgid "Products"
 msgstr ""
 
@@ -4240,356 +4254,356 @@ msgstr ""
 msgid "These recipes list this one under “Goes well with”."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:514
+#: includes/lib/class-mixmymeals-post-types.php:516
 msgctxt "Post type general name"
 msgid "Recipes"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:519
+#: includes/lib/class-mixmymeals-post-types.php:521
 msgctxt "Post type singular name"
 msgid "Recipe"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:524
+#: includes/lib/class-mixmymeals-post-types.php:526
 msgctxt "Admin Menu text"
 msgid "Recipes"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:529
+#: includes/lib/class-mixmymeals-post-types.php:531
 msgctxt "Add New on Toolbar"
 msgid "Recipe"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:534
-#: includes/lib/class-mixmymeals-post-types.php:675
+#: includes/lib/class-mixmymeals-post-types.php:536
+#: includes/lib/class-mixmymeals-post-types.php:677
 msgid "Add New"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:535
+#: includes/lib/class-mixmymeals-post-types.php:537
 msgid "Add New Recipe"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:536
+#: includes/lib/class-mixmymeals-post-types.php:538
 msgid "New Recipe"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:537
+#: includes/lib/class-mixmymeals-post-types.php:539
 msgid "Edit Recipe"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:538
+#: includes/lib/class-mixmymeals-post-types.php:540
 msgid "View Recipe"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:543
+#: includes/lib/class-mixmymeals-post-types.php:545
 msgid "All Recipes"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:544
+#: includes/lib/class-mixmymeals-post-types.php:546
 msgid "Search Recipes"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:545
+#: includes/lib/class-mixmymeals-post-types.php:547
 msgid "Parent Recipes:"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:546
+#: includes/lib/class-mixmymeals-post-types.php:548
 #: includes/lib/class-mixmymeals-shortcodes.php:1264
 msgid "No recipes found."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:547
+#: includes/lib/class-mixmymeals-post-types.php:549
 msgid "No recipes found in Trash."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:551
+#: includes/lib/class-mixmymeals-post-types.php:553
 msgctxt "Overrides the “Featured Image” phrase."
 msgid "Recipe Cover Image"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:556
+#: includes/lib/class-mixmymeals-post-types.php:558
 msgctxt "Overrides the “Set featured image” phrase."
 msgid "Set recipe image"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:561
+#: includes/lib/class-mixmymeals-post-types.php:563
 msgctxt "Overrides the “Remove featured image” phrase."
 msgid "Remove recipe image"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:566
+#: includes/lib/class-mixmymeals-post-types.php:568
 msgctxt "Overrides the “Use as featured image” phrase."
 msgid "Use as recipe image"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:571
+#: includes/lib/class-mixmymeals-post-types.php:573
 msgctxt "The post type archive label."
 msgid "Recipe archives"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:576
+#: includes/lib/class-mixmymeals-post-types.php:578
 msgctxt "Overrides “Insert into post/page”."
 msgid "Insert into recipe"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:581
+#: includes/lib/class-mixmymeals-post-types.php:583
 msgctxt "Overrides “Uploaded to this post/page”."
 msgid "Uploaded to this recipe"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:586
+#: includes/lib/class-mixmymeals-post-types.php:588
 msgctxt "Screen reader text."
 msgid "Filter recipes list"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:591
+#: includes/lib/class-mixmymeals-post-types.php:593
 msgctxt "Screen reader text."
 msgid "Recipes list navigation"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:596
+#: includes/lib/class-mixmymeals-post-types.php:598
 msgctxt "Screen reader text."
 msgid "Recipes list"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:655
+#: includes/lib/class-mixmymeals-post-types.php:657
 msgctxt "Post type general name"
 msgid "Ingredients"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:660
+#: includes/lib/class-mixmymeals-post-types.php:662
 msgctxt "Post type singular name"
 msgid "Ingredient"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:665
+#: includes/lib/class-mixmymeals-post-types.php:667
 msgctxt "Admin Menu text"
 msgid "Ingredients"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:670
+#: includes/lib/class-mixmymeals-post-types.php:672
 msgctxt "Add New on Toolbar"
 msgid "Ingredient"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:676
+#: includes/lib/class-mixmymeals-post-types.php:678
 msgid "Add New Ingredient"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:677
+#: includes/lib/class-mixmymeals-post-types.php:679
 msgid "New Ingredient"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:678
+#: includes/lib/class-mixmymeals-post-types.php:680
 msgid "Edit Ingredient"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:679
+#: includes/lib/class-mixmymeals-post-types.php:681
 msgid "View Ingredient"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:681
+#: includes/lib/class-mixmymeals-post-types.php:683
 msgid "Search Ingredients"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:682
+#: includes/lib/class-mixmymeals-post-types.php:684
 msgid "Parent Ingredients:"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:686
+#: includes/lib/class-mixmymeals-post-types.php:688
 #: includes/lib/class-mixmymeals-shortcodes.php:4292
 msgid "No ingredients found."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:690
+#: includes/lib/class-mixmymeals-post-types.php:692
 msgid "No ingredients found in Trash."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:694
+#: includes/lib/class-mixmymeals-post-types.php:696
 msgid "Ingredient Image"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:695
+#: includes/lib/class-mixmymeals-post-types.php:697
 msgid "Set ingredient image"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:699
+#: includes/lib/class-mixmymeals-post-types.php:701
 msgid "Remove ingredient image"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:703
+#: includes/lib/class-mixmymeals-post-types.php:705
 msgid "Use as ingredient image"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:707
+#: includes/lib/class-mixmymeals-post-types.php:709
 msgid "Ingredient archives"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:711
+#: includes/lib/class-mixmymeals-post-types.php:713
 msgid "Insert into ingredient"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:715
+#: includes/lib/class-mixmymeals-post-types.php:717
 msgid "Uploaded to this ingredient"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:719
+#: includes/lib/class-mixmymeals-post-types.php:721
 msgid "Filter ingredients list"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:723
+#: includes/lib/class-mixmymeals-post-types.php:725
 msgid "Ingredients list navigation"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:727
+#: includes/lib/class-mixmymeals-post-types.php:729
 msgid "Ingredients list"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:763
+#: includes/lib/class-mixmymeals-post-types.php:765
 #: includes/lib/class-mixmymeals-shortcodes.php:6562
 #: includes/lib/class-mixmymeals-shortcodes.php:8698
 msgid "Meal Plan"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:764
+#: includes/lib/class-mixmymeals-post-types.php:766
 msgid "Add New Meal Plan"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:765
+#: includes/lib/class-mixmymeals-post-types.php:767
 msgid "Edit Meal Plan"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:766
+#: includes/lib/class-mixmymeals-post-types.php:768
 msgid "View Meal Plan"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:767
+#: includes/lib/class-mixmymeals-post-types.php:769
 msgid "All Meal Plans"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:799
+#: includes/lib/class-mixmymeals-post-types.php:801
 msgid "Add New Meal"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:800
+#: includes/lib/class-mixmymeals-post-types.php:802
 msgid "Edit Meal"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:801
+#: includes/lib/class-mixmymeals-post-types.php:803
 msgid "View Meal"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:860
-#: includes/lib/class-mixmymeals-post-types.php:864
+#: includes/lib/class-mixmymeals-post-types.php:862
+#: includes/lib/class-mixmymeals-post-types.php:866
 msgid "Ingredient Amounts"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:861
+#: includes/lib/class-mixmymeals-post-types.php:863
 msgid "Ingredient Amount"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:862
+#: includes/lib/class-mixmymeals-post-types.php:864
 msgid "Add New Amount"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:863
+#: includes/lib/class-mixmymeals-post-types.php:865
 msgid "Edit Amount"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:911
+#: includes/lib/class-mixmymeals-post-types.php:913
 msgid "Product"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:912
+#: includes/lib/class-mixmymeals-post-types.php:914
 msgid "Add New Product"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:913
+#: includes/lib/class-mixmymeals-post-types.php:915
 msgid "Edit Product"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:978
+#: includes/lib/class-mixmymeals-post-types.php:980
 msgid "Add New Piece Of Equipment"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:979
+#: includes/lib/class-mixmymeals-post-types.php:981
 msgid "Edit Piece Of Equipment"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:981
+#: includes/lib/class-mixmymeals-post-types.php:983
 msgid "All Equipment"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:982
+#: includes/lib/class-mixmymeals-post-types.php:984
 msgid "New Piece Of Equipment"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1175
+#: includes/lib/class-mixmymeals-post-types.php:1177
 msgid "Cost / Serving"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1177
+#: includes/lib/class-mixmymeals-post-types.php:1179
 msgid "Hidden"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1211
+#: includes/lib/class-mixmymeals-post-types.php:1213
 msgid "Hidden from listings"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1306
+#: includes/lib/class-mixmymeals-post-types.php:1308
 msgid "Days"
 msgstr ""
 
 #. translators: 1: name of a nutrition figure, e.g. "Fibre", 2: share of the dish weight that figure is built from.
-#: includes/lib/class-mixmymeals-post-types.php:1417
+#: includes/lib/class-mixmymeals-post-types.php:1419
 #, php-format
 msgid "%1$s: %2$d %% of the weight"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1472
+#: includes/lib/class-mixmymeals-post-types.php:1474
 msgid "No nutrition data"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1559
+#: includes/lib/class-mixmymeals-post-types.php:1561
 #: includes/lib/class-mixmymeals-taxonomies.php:273
 #: includes/lib/class-mixmymeals-taxonomies.php:321
 #: includes/lib/class-mixmymeals-taxonomies.php:367
 msgid "All Categories"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1564
+#: includes/lib/class-mixmymeals-post-types.php:1566
 msgid "No Category"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1888
+#: includes/lib/class-mixmymeals-post-types.php:1890
 msgid "Room temperature"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1889
+#: includes/lib/class-mixmymeals-post-types.php:1891
 msgid "Cool and dry"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1890
+#: includes/lib/class-mixmymeals-post-types.php:1892
 msgid "Refrigerated"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1891
+#: includes/lib/class-mixmymeals-post-types.php:1893
 msgid "Frozen"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1915
+#: includes/lib/class-mixmymeals-post-types.php:1917
 msgid "at room temperature"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1916
+#: includes/lib/class-mixmymeals-post-types.php:1918
 msgid "in a cool, dry place"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1917
+#: includes/lib/class-mixmymeals-post-types.php:1919
 msgid "in the fridge"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-post-types.php:1918
+#: includes/lib/class-mixmymeals-post-types.php:1920
 msgid "in the freezer"
 msgstr ""
 
@@ -4825,244 +4839,250 @@ msgstr[1] ""
 msgid "Browser storage: ticks set on a shopping list are kept only in the browser's local storage (“%1$s”) so that they are still there on the next visit; they are never sent to us. The planner also remembers the chosen start day in the browser's session storage (“%2$s”) until the tab is closed. Both are technically necessary for the function the user requested (§ 25(2) no. 2 TDDDG) and can be removed at any time by deleting this website's data in the browser."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:867
+#. translators: 1: localStorage key, 2: number of plans.
+#: includes/lib/class-mixmymeals-privacy.php:864
+#, php-format
+msgid "When a plan is saved, the browser's local storage (“%1$s”) also keeps its number and the time it was saved, so that “My plans” can list it again later without an account; at most %2$d plans are kept. This list comes into being only when a plan is saved. It is sent to us only when “My plans” is opened, as part of that page's address, and is not stored by us beyond the usual server log. “Forget this list” on that page removes it. This storage, too, serves only the function requested by saving (§ 25(2) no. 2 TDDDG)."
+msgstr ""
+
+#: includes/lib/class-mixmymeals-privacy.php:879
 msgid "Saving plans: a plan saved in the planner becomes a publicly accessible page showing its recipes, servings and weekdays."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:870
+#: includes/lib/class-mixmymeals-privacy.php:882
 msgid "Where a plan lists several people, which of them eat each meal and how many portions each eats is saved with it and the page shows nutrition figures for each of them, naming them by number only (“Person 1”, “Person 2”); names our editors may note for them in the administration are not published."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:873
+#: includes/lib/class-mixmymeals-privacy.php:885
 msgid "Plans saved by visitors who are not logged in are first stored as drafts and only appear publicly once we publish them; no name is stored with them."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:874
+#: includes/lib/class-mixmymeals-privacy.php:886
 msgid "Visitors who are not logged in can save plans too; no name is stored with them."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:876
+#: includes/lib/class-mixmymeals-privacy.php:888
 msgid "For logged-in users, the display name of their account is shown as the author."
 msgstr ""
 
 #. translators: %d: number of days.
-#: includes/lib/class-mixmymeals-privacy.php:881
+#: includes/lib/class-mixmymeals-privacy.php:893
 #, php-format
 msgid "Plans we do not assign to a category are deleted automatically %d day after they were saved."
 msgid_plural "Plans we do not assign to a category are deleted automatically %d days after they were saved."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/lib/class-mixmymeals-privacy.php:892
+#: includes/lib/class-mixmymeals-privacy.php:904
 msgid "Saved plans are kept until their deletion is requested."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:904
+#: includes/lib/class-mixmymeals-privacy.php:916
 msgid "Abuse protection: when a visitor saves a meal plan, the IP address is stored in hashed (pseudonymised) form as a short-lived counter and deleted automatically after an hour."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:922
+#: includes/lib/class-mixmymeals-privacy.php:934
 msgid "saving a plan in the planner, with the number of meals, days and people and the number of the plan"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:923
+#: includes/lib/class-mixmymeals-privacy.php:935
 msgid "saving a plan in the planner, with the number of meals, days and people"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:927
+#: includes/lib/class-mixmymeals-privacy.php:939
 msgid "adding a recipe to the planner, with the recipe, the day and servings chosen and the number of meals in the planner"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:932
+#: includes/lib/class-mixmymeals-privacy.php:944
 msgid "signing up for a plan by e-mail (without the address), with the number of the plan"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:933
+#: includes/lib/class-mixmymeals-privacy.php:945
 msgid "signing up for a plan by e-mail (without the address)"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:938
+#: includes/lib/class-mixmymeals-privacy.php:950
 msgid "confirming a subscription, with the number of the plan"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:939
+#: includes/lib/class-mixmymeals-privacy.php:951
 msgid "confirming a subscription"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:944
+#: includes/lib/class-mixmymeals-privacy.php:956
 msgid "opening the cooking mode, with the recipe, the number of its steps and the number of the meal and its plan"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:945
+#: includes/lib/class-mixmymeals-privacy.php:957
 msgid "opening the cooking mode, with the recipe and the number of its steps"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:950
+#: includes/lib/class-mixmymeals-privacy.php:962
 msgid "moving in the cooking mode to another recipe of the same meal, with that recipe, its place in the meal and the number of the meal and its plan"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:951
+#: includes/lib/class-mixmymeals-privacy.php:963
 msgid "moving in the cooking mode to another recipe of the same meal, with that recipe and its place in the meal"
 msgstr ""
 
 #. translators: %s: actions with the data passed along, separated by semicolons.
-#: includes/lib/class-mixmymeals-privacy.php:957
+#: includes/lib/class-mixmymeals-privacy.php:969
 #, php-format
 msgid "Usage statistics: the following actions are passed as events to the web analytics (Matomo) described in this privacy policy: %s. They are processed only as that section describes."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:967
+#: includes/lib/class-mixmymeals-privacy.php:979
 msgid "Links in subscription e-mails: links to this website carry a campaign marker naming the kind of e-mail and the number of the plan, so that the web analytics (Matomo) described in this privacy policy can count visits that come from the e-mails."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:968
+#: includes/lib/class-mixmymeals-privacy.php:980
 msgid "Links in subscription e-mails: links to this website carry a campaign marker naming the kind of e-mail, so that the web analytics (Matomo) described in this privacy policy can count visits that come from the e-mails."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:969
+#: includes/lib/class-mixmymeals-privacy.php:981
 msgid "The marker contains neither the e-mail address nor anything else that would tie a visit to a subscriber; links with a personal access token (rating, photos, unsubscribe) carry none. The visits are processed only as that section describes."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:980
+#: includes/lib/class-mixmymeals-privacy.php:992
 msgid "Bought meal plans: whoever buys a meal plan receives a personal access code that opens the plan on this website. For each code we store a check value derived from it (not the code itself), the plan, the order number where one is noted, when it was created, and how often and when it was last used; no name and no e-mail address. The code travels in the page address; the browser also keeps it in its local storage so that the plan opens again later — it is not sent to us from there on its own (§ 25(2) no. 2 TDDDG). Failed attempts are counted per IP address in hashed form and deleted automatically after an hour. Legal basis is the purchase contract (Art. 6(1)(b) GDPR) and, for counting failed attempts, our interest in protection against guessing codes (Art. 6(1)(f) GDPR)."
 msgstr ""
 
 #. translators: %d: number of days.
-#: includes/lib/class-mixmymeals-privacy.php:985
+#: includes/lib/class-mixmymeals-privacy.php:997
 #, php-format
 msgid "A code is kept as long as its plan; a revoked or expired code is deleted %d day later."
 msgid_plural "A code is kept as long as its plan; a revoked or expired code is deleted %d days later."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/lib/class-mixmymeals-privacy.php:993
+#: includes/lib/class-mixmymeals-privacy.php:1005
 msgid "A code is kept as long as its plan."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1004
+#: includes/lib/class-mixmymeals-privacy.php:1016
 msgid "AI assistants: editors of this website can connect AI assistants (via the Model Context Protocol) to their account, in order to maintain recipes, ingredients and meal plans with them. For each connection we store the account, the name and return address the program gave, when it was connected and last used, and check values derived from its access keys (not the keys themselves). Content the assistant reads on an editor’s behalf is passed to its provider. Registrations of programs are counted per IP address in hashed form for an hour. Legal basis is our interest in maintaining the website with such tools (Art. 6(1)(f) GDPR). An access key is valid for an hour, a renewal key for 30 days; keys that have expired or been revoked in the profile, and registrations never used, are deleted a day later."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1016
+#: includes/lib/class-mixmymeals-privacy.php:1028
 msgid "Recipe ratings: logged-in users and e-mail subscribers (via a personalised link) can leave star ratings and reviews. These are published as a comment with the name given and stored together with the e-mail address, until the author objects or requests deletion. Ratings via the subscriber link appear immediately and are stored without an IP address."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1017
+#: includes/lib/class-mixmymeals-privacy.php:1029
 msgid "Recipe ratings: logged-in users can leave star ratings and reviews. These are published as a comment with the name given and stored together with the e-mail address, until the author objects or requests deletion."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1018
+#: includes/lib/class-mixmymeals-privacy.php:1030
 msgid "Ratings submitted through the comment form are stored without IP address and browser identification (user agent)."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1021
+#: includes/lib/class-mixmymeals-privacy.php:1033
 msgid "Photos appear publicly without prior review."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1022
+#: includes/lib/class-mixmymeals-privacy.php:1034
 msgid "Photos are reviewed editorially before they appear publicly."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1025
+#: includes/lib/class-mixmymeals-privacy.php:1037
 msgid "Meal photos: logged-in users and subscribers (via a personalised link) can upload photos of dishes they cooked. The photo and the display name given are stored; embedded metadata of the image file (EXIF, including GPS location data) is removed automatically on upload."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1026
+#: includes/lib/class-mixmymeals-privacy.php:1038
 msgid "Meal photos: logged-in users can upload photos of dishes they cooked. The photo and the display name given are stored; embedded metadata of the image file (EXIF, including GPS location data) is removed automatically on upload."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1027
+#: includes/lib/class-mixmymeals-privacy.php:1039
 msgid "A photo can only be sent together with a rating and is shown publicly with that rating, under the name given there."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1029
+#: includes/lib/class-mixmymeals-privacy.php:1041
 msgid "They are kept until consent is withdrawn or deletion is requested."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1034
+#: includes/lib/class-mixmymeals-privacy.php:1046
 msgid "E-mail subscriptions: sign-ups use the double opt-in procedure, either on the page of a meal plan or when saving a plan in the planner."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1035
+#: includes/lib/class-mixmymeals-privacy.php:1047
 msgid "E-mail subscriptions: sign-ups use the double opt-in procedure, on the page of a meal plan."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1041
+#: includes/lib/class-mixmymeals-privacy.php:1053
 msgid "The e-mails contain the meals and the shopping list of the subscribed plan, links for rating its recipes and sharing photos, and a short additional text from us."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1042
+#: includes/lib/class-mixmymeals-privacy.php:1054
 msgid "The e-mails contain the meals and the shopping list of the subscribed plan and links for rating its recipes and sharing photos."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1048
+#: includes/lib/class-mixmymeals-privacy.php:1060
 msgid "While a subscription runs, we may also write to subscribers individually about the subscribed plan, for example with a correction or an answer to a question. Such a message is stored with the subscription (time, subject and text) and deleted with it."
 msgstr ""
 
 #. translators: %s: confirmation window, e.g. "48 hours".
-#: includes/lib/class-mixmymeals-privacy.php:1055
+#: includes/lib/class-mixmymeals-privacy.php:1067
 #, php-format
 msgid "Providing an e-mail address is required to save a plan in the planner; without it the plan cannot be saved. If the sign-up is not confirmed, the plan stays saved, the address is deleted after %s and no further e-mails are sent."
 msgstr ""
 
 #. translators: %d: number of hours.
-#: includes/lib/class-mixmymeals-privacy.php:1057
-#: includes/lib/class-mixmymeals-privacy.php:1076
+#: includes/lib/class-mixmymeals-privacy.php:1069
+#: includes/lib/class-mixmymeals-privacy.php:1088
 #, php-format
 msgid "%d hour"
 msgid_plural "%d hours"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1060
+#: includes/lib/class-mixmymeals-privacy.php:1072
 msgid "Giving an e-mail address when saving a plan is voluntary; the plan is saved without it."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1063
+#: includes/lib/class-mixmymeals-privacy.php:1075
 msgid "Stored are the e-mail address, optionally a name, the subscribed meal plan, the times of sign-up and confirmation, and an access token that the links in the e-mails rely on. To limit abuse, the IP address is additionally stored in hashed form for at most one hour when signing up."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1066
+#: includes/lib/class-mixmymeals-privacy.php:1078
 msgid "As proof of consent, the full IP address used to sign up is also stored with the subscription record and deleted with it."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1067
+#: includes/lib/class-mixmymeals-privacy.php:1079
 msgid "No IP address is stored as proof of consent."
 msgstr ""
 
 #. translators: 1: number of hours, 2: number of days.
-#: includes/lib/class-mixmymeals-privacy.php:1074
+#: includes/lib/class-mixmymeals-privacy.php:1086
 #, php-format
 msgid "Deletion: unconfirmed sign-ups are deleted automatically after %1$s. A running subscription is kept while it runs; finished or cancelled subscriptions are deleted %2$s after they ended and are kept until then as proof of consent (Art. 7(1), Art. 6(1)(f) GDPR)."
 msgstr ""
 
 #. translators: %d: number of days.
-#: includes/lib/class-mixmymeals-privacy.php:1078
+#: includes/lib/class-mixmymeals-privacy.php:1090
 #, php-format
 msgid "%d day"
 msgid_plural "%d days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1083
+#: includes/lib/class-mixmymeals-privacy.php:1095
 msgid "Suppression list: unsubscribed e-mail addresses are kept in an internal suppression list so that the objection is honoured permanently (Art. 6(1)(f) GDPR in conjunction with Art. 21(3) GDPR)."
 msgstr ""
 
 #. translators: %d: number of entries.
-#: includes/lib/class-mixmymeals-privacy.php:1093
+#: includes/lib/class-mixmymeals-privacy.php:1105
 #, php-format
 msgid "Send log: to trace delivery problems and prove delivery, a limited log of sent e-mails is kept. It records metadata only — recipient address, subject, delivery status and time — never the content of the messages. The log is limited to the %d most recent entries; older ones are dropped automatically."
 msgstr ""
 
 #. translators: %d: number of days.
-#: includes/lib/class-mixmymeals-privacy.php:1100
+#: includes/lib/class-mixmymeals-privacy.php:1112
 #, php-format
 msgid "Entries are also deleted after %d day at the latest."
 msgid_plural "Entries are also deleted after %d days at the latest."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/lib/class-mixmymeals-privacy.php:1124
+#: includes/lib/class-mixmymeals-privacy.php:1136
 msgid "Access to, export and deletion of the stored data are possible at any time via the channels named in the section on the rights of data subjects."
 msgstr ""
 
@@ -6537,82 +6557,90 @@ msgstr ""
 msgid "All"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:12797
+#: includes/lib/class-mixmymeals-shortcodes.php:12682
+msgid "My plans"
+msgstr ""
+
+#: includes/lib/class-mixmymeals-shortcodes.php:12689
+msgid "Plans saved in this browser. Which ones they are is stored only here, not with us."
+msgstr ""
+
+#: includes/lib/class-mixmymeals-shortcodes.php:12903
 msgid "Search recipes or ingredients…"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:12797
+#: includes/lib/class-mixmymeals-shortcodes.php:12903
 msgid "Search by title…"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:12811
+#: includes/lib/class-mixmymeals-shortcodes.php:12917
 msgid "Recipes with these ingredients"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:12812
+#: includes/lib/class-mixmymeals-shortcodes.php:12918
 msgid "I have these in: courgette, feta…"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:12827
+#: includes/lib/class-mixmymeals-shortcodes.php:12933
 msgid "Search"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:12829
-#: includes/lib/class-mixmymeals-shortcodes.php:16921
+#: includes/lib/class-mixmymeals-shortcodes.php:12935
+#: includes/lib/class-mixmymeals-shortcodes.php:17032
 msgid "Reset"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:13105
-#: includes/lib/class-mixmymeals-shortcodes.php:13133
-#: includes/lib/class-mixmymeals-shortcodes.php:13194
+#: includes/lib/class-mixmymeals-shortcodes.php:13211
+#: includes/lib/class-mixmymeals-shortcodes.php:13239
+#: includes/lib/class-mixmymeals-shortcodes.php:13300
 msgid "Any"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:13211
-#: includes/lib/class-mixmymeals-shortcodes.php:15906
+#: includes/lib/class-mixmymeals-shortcodes.php:13317
+#: includes/lib/class-mixmymeals-shortcodes.php:16017
 msgid "Per serving"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:13212
+#: includes/lib/class-mixmymeals-shortcodes.php:13318
 msgid "Per 100 g"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:13226
-#: includes/lib/class-mixmymeals-shortcodes.php:13473
+#: includes/lib/class-mixmymeals-shortcodes.php:13332
+#: includes/lib/class-mixmymeals-shortcodes.php:13579
 msgid "Nutrition basis"
 msgstr ""
 
 #. translators: %s: nutrition figure, e.g. "Energy".
-#: includes/lib/class-mixmymeals-shortcodes.php:13245
+#: includes/lib/class-mixmymeals-shortcodes.php:13351
 #, php-format
 msgid "%s, lowest first"
 msgstr ""
 
 #. translators: %s: nutrition figure, e.g. "Protein".
-#: includes/lib/class-mixmymeals-shortcodes.php:13247
+#: includes/lib/class-mixmymeals-shortcodes.php:13353
 #, php-format
 msgid "%s, highest first"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:13268
-#: includes/lib/class-mixmymeals-shortcodes.php:13474
+#: includes/lib/class-mixmymeals-shortcodes.php:13374
+#: includes/lib/class-mixmymeals-shortcodes.php:13580
 msgid "Sort"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:13269
+#: includes/lib/class-mixmymeals-shortcodes.php:13375
 msgid "Default"
 msgstr ""
 
 #. translators: %d: number of minutes.
-#: includes/lib/class-mixmymeals-shortcodes.php:13336
-#: includes/lib/class-mixmymeals-shortcodes.php:13621
-#: includes/lib/class-mixmymeals-shortcodes.php:13785
+#: includes/lib/class-mixmymeals-shortcodes.php:13442
+#: includes/lib/class-mixmymeals-shortcodes.php:13727
+#: includes/lib/class-mixmymeals-shortcodes.php:13891
 #, php-format
 msgid "Under %d min"
 msgstr ""
 
 #. translators: %s: number of filters in force.
-#: includes/lib/class-mixmymeals-shortcodes.php:13428
+#: includes/lib/class-mixmymeals-shortcodes.php:13534
 #, php-format
 msgid "(%s active)"
 msgid_plural "(%s active)"
@@ -6620,166 +6648,166 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of recipes.
-#: includes/lib/class-mixmymeals-shortcodes.php:13433
+#: includes/lib/class-mixmymeals-shortcodes.php:13539
 #, php-format
 msgid "Show %s recipe"
 msgid_plural "Show %s recipes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:13439
+#: includes/lib/class-mixmymeals-shortcodes.php:13545
 msgid "All filters"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:13443
+#: includes/lib/class-mixmymeals-shortcodes.php:13549
 msgid "Filters and sorting"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:13448
+#: includes/lib/class-mixmymeals-shortcodes.php:13554
 msgid "Reset all"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:13488
+#: includes/lib/class-mixmymeals-shortcodes.php:13594
 msgid "In the \"All filters\" window"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:13489
+#: includes/lib/class-mixmymeals-shortcodes.php:13595
 msgid "Always visible"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:13490
+#: includes/lib/class-mixmymeals-shortcodes.php:13596
 msgid "Not offered"
 msgstr ""
 
 #. translators: %s: the filter that is removed, e.g. "Vegan".
-#: includes/lib/class-mixmymeals-shortcodes.php:13807
+#: includes/lib/class-mixmymeals-shortcodes.php:13913
 #, php-format
 msgid "Remove filter: %s"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:13823
+#: includes/lib/class-mixmymeals-shortcodes.php:13929
 msgid "No recipe found"
 msgstr ""
 
 #. translators: %s: number of recipes.
-#: includes/lib/class-mixmymeals-shortcodes.php:13825
+#: includes/lib/class-mixmymeals-shortcodes.php:13931
 #, php-format
 msgid "%s recipe"
 msgid_plural "%s recipes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:13828
+#: includes/lib/class-mixmymeals-shortcodes.php:13934
 msgid "No meal plan found"
 msgstr ""
 
 #. translators: %s: number of meal plans.
-#: includes/lib/class-mixmymeals-shortcodes.php:13830
+#: includes/lib/class-mixmymeals-shortcodes.php:13936
 #, php-format
 msgid "%s meal plan"
 msgid_plural "%s meal plans"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:13843
+#: includes/lib/class-mixmymeals-shortcodes.php:13949
 msgid "Show all"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:15593
+#: includes/lib/class-mixmymeals-shortcodes.php:15704
 msgid "Values per 100 g as stated by the manufacturer. Listed for orientation, not as a recommendation."
 msgstr ""
 
 #. translators: %s: name of the product the other columns are compared against.
-#: includes/lib/class-mixmymeals-shortcodes.php:15598
+#: includes/lib/class-mixmymeals-shortcodes.php:15709
 #, php-format
 msgid "The other columns state the difference to %s."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:15728
+#: includes/lib/class-mixmymeals-shortcodes.php:15839
 msgid "Used for the nutrition figures"
 msgstr ""
 
 #. translators: %s: a package weight in grams.
-#: includes/lib/class-mixmymeals-shortcodes.php:15766
+#: includes/lib/class-mixmymeals-shortcodes.php:15877
 #, php-format
 msgid "%s g package"
 msgstr ""
 
 #. translators: %s: where the figures were taken from.
-#: includes/lib/class-mixmymeals-shortcodes.php:15783
+#: includes/lib/class-mixmymeals-shortcodes.php:15894
 #, php-format
 msgid "Source: %s"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:15854
+#: includes/lib/class-mixmymeals-shortcodes.php:15965
 msgid "Per day and person"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:15855
+#: includes/lib/class-mixmymeals-shortcodes.php:15966
 msgid "Nutrition per day and person over the whole plan, depending on which product is used for this ingredient."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:15856
+#: includes/lib/class-mixmymeals-shortcodes.php:15967
 msgid "The plan assumes this product."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:15907
+#: includes/lib/class-mixmymeals-shortcodes.php:16018
 msgid "Nutrition of one serving of this dish, depending on which product is used for this ingredient."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:15908
+#: includes/lib/class-mixmymeals-shortcodes.php:16019
 msgid "The recipe assumes this product."
 msgstr ""
 
 #. translators: %s: number of meals in the plan that use this ingredient.
-#: includes/lib/class-mixmymeals-shortcodes.php:15970
+#: includes/lib/class-mixmymeals-shortcodes.php:16081
 #, php-format
 msgid "in %s meal"
 msgid_plural "in %s meals"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:16046
+#: includes/lib/class-mixmymeals-shortcodes.php:16157
 msgid "as calculated now"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:16047
+#: includes/lib/class-mixmymeals-shortcodes.php:16158
 msgid "difference"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:16230
+#: includes/lib/class-mixmymeals-shortcodes.php:16341
 msgid "Filter ingredients"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:16232
+#: includes/lib/class-mixmymeals-shortcodes.php:16343
 msgid "Find an ingredient…"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:16235
+#: includes/lib/class-mixmymeals-shortcodes.php:16346
 msgid "Ingredient categories"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:16243
+#: includes/lib/class-mixmymeals-shortcodes.php:16354
 msgid "No ingredient matches."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:16404
+#: includes/lib/class-mixmymeals-shortcodes.php:16515
 msgid "Links marked with * are affiliate links. If you buy through them we may earn a commission. The price stays the same for you."
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:16462
+#: includes/lib/class-mixmymeals-shortcodes.php:16573
 msgid "Equipment index: unknown equipment category."
 msgstr ""
 
 #. translators: %s: number of recipes, printed beside a piece of equipment in the index.
-#: includes/lib/class-mixmymeals-shortcodes.php:16496
+#: includes/lib/class-mixmymeals-shortcodes.php:16607
 #, php-format
 msgctxt "equipment index count"
 msgid "(%s)"
 msgstr ""
 
 #. translators: the word after "used in" and a number of recipes; in German the dative.
-#: includes/lib/class-mixmymeals-shortcodes.php:16551
+#: includes/lib/class-mixmymeals-shortcodes.php:16662
 msgctxt "used in N recipes"
 msgid "recipe"
 msgid_plural "recipes"
@@ -6787,64 +6815,64 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: the word after a number of pieces of equipment.
-#: includes/lib/class-mixmymeals-shortcodes.php:16617
+#: includes/lib/class-mixmymeals-shortcodes.php:16728
 msgid "piece of equipment"
 msgid_plural "pieces of equipment"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:16642
+#: includes/lib/class-mixmymeals-shortcodes.php:16753
 msgid "Equipment categories"
 msgstr ""
 
 #. translators: %s: number of recipes needing both pieces of equipment.
-#: includes/lib/class-mixmymeals-shortcodes.php:16785
+#: includes/lib/class-mixmymeals-shortcodes.php:16896
 #, php-format
 msgid "together in %s recipe"
 msgid_plural "together in %s recipes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:16906
+#: includes/lib/class-mixmymeals-shortcodes.php:17017
 msgid "Amount eaten"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:16916
+#: includes/lib/class-mixmymeals-shortcodes.php:17027
 msgid "Amount eaten in grams"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:16930
+#: includes/lib/class-mixmymeals-shortcodes.php:17041
 msgid "Calculated with"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:16965
+#: includes/lib/class-mixmymeals-shortcodes.php:17076
 msgid "The highlighted column is calculated with your choice of products; the others stay as the recipe is calculated."
 msgstr ""
 
 #. translators: %s: grams eaten, e.g. "150 g"; heading of a nutrition table column.
-#: includes/lib/class-mixmymeals-shortcodes.php:16986
+#: includes/lib/class-mixmymeals-shortcodes.php:17097
 #, php-format
 msgctxt "nutrition table column"
 msgid "for %s"
 msgstr ""
 
 #. translators: %s: diet, e.g. "Vegan".
-#: includes/lib/class-mixmymeals-shortcodes.php:17096
+#: includes/lib/class-mixmymeals-shortcodes.php:17207
 #, php-format
 msgid "assumption: calculated with the least favourable product for %s"
 msgstr ""
 
 #. translators: %s: diet, e.g. "Vegan".
-#: includes/lib/class-mixmymeals-shortcodes.php:17100
+#: includes/lib/class-mixmymeals-shortcodes.php:17211
 #, php-format
 msgid "chosen for %s"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:17103
+#: includes/lib/class-mixmymeals-shortcodes.php:17214
 msgid "set by the recipe"
 msgstr ""
 
-#: includes/lib/class-mixmymeals-shortcodes.php:17106
+#: includes/lib/class-mixmymeals-shortcodes.php:17217
 msgid "default product"
 msgstr ""
 

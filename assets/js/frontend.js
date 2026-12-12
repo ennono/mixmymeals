@@ -86,6 +86,110 @@ jQuery(function ($) {
     })();
 
     /* ==========================================================
+       MY PLANS
+       Which saved plans are this visitor's is known only to this
+       browser: their numbers, kept in localStorage when a plan is saved
+       (no account, no cookie). They reach the server only when "My
+       plans" is opened, in that link's address, and are not stored
+       there (Mixmymeals_Shortcodes::my_plan_ids()). Max as MY_PLANS_MAX.
+       ========================================================== */
+    const MMM_MY_PLANS_KEY = 'mmm_my_plans_v1';
+    const MMM_MY_PLANS_MAX = 50;
+
+    function mmmMyPlans(store) {
+        try {
+            if (store === undefined) {
+                const read = JSON.parse(window.localStorage.getItem(MMM_MY_PLANS_KEY) || '{}');
+                return (read && typeof read === 'object' && !Array.isArray(read)) ? read : {};
+            }
+            if (!Object.keys(store).length) {
+                window.localStorage.removeItem(MMM_MY_PLANS_KEY);
+            } else {
+                window.localStorage.setItem(MMM_MY_PLANS_KEY, JSON.stringify(store));
+            }
+        } catch (err) { /* private mode: nothing remembered */ }
+        return {};
+    }
+
+    // Newest first, as the link lists them.
+    function mmmMyPlanIds(store) {
+        return Object.keys(store)
+            .filter(function (id) { return /^[1-9][0-9]*$/.test(id); })
+            .sort(function (a, b) { return (store[b] || 0) - (store[a] || 0); })
+            .slice(0, MMM_MY_PLANS_MAX);
+    }
+
+    function mmmRememberMyPlan(id) {
+        id = parseInt(id, 10);
+        if (!id) return;
+        const store = mmmMyPlans();
+        store[id] = Date.now();
+        const keep = {};
+        mmmMyPlanIds(store).forEach(function (k) { keep[k] = store[k]; });
+        mmmMyPlans(keep);
+    }
+
+    function mmmMyPlansLink() {
+        const ids = mmmMyPlanIds(mmmMyPlans());
+        $('[data-my-plans-link]').each(function () {
+            const $a = $(this);
+            if (!ids.length) {
+                if (!$a.hasClass('active')) $a.prop('hidden', true);
+                return;
+            }
+            try {
+                const url = new URL($a.attr('data-archive-url') || $a.attr('href'), window.location.href);
+                url.searchParams.set('mmm_mine', ids.join(','));
+                $a.attr('href', url.toString()).prop('hidden', false);
+            } catch (err) { /* stays hidden */ }
+        });
+    }
+
+    (function mmmMyPlansInit() {
+        // On the view: forget what can no longer be shown (deleted,
+        // unpublished) — only plans this browser asked for.
+        const found = window.mixmymeals && mixmymeals.my_plans && mixmymeals.my_plans.found;
+        if (Array.isArray(found)) {
+            let asked = [];
+            try {
+                asked = (new URLSearchParams(window.location.search).get('mmm_mine') || '').split(',');
+            } catch (err) { /* nothing to prune */ }
+            const shown = found.map(String);
+            const store = mmmMyPlans();
+            let changed = false;
+            asked.forEach(function (id) {
+                if (store[id] && shown.indexOf(id) === -1) {
+                    delete store[id];
+                    changed = true;
+                }
+            });
+            if (changed) mmmMyPlans(store);
+        }
+        mmmMyPlansLink();
+    })();
+
+    $(document).on('click', '[data-my-plans-forget]', function (e) {
+        e.preventDefault();
+        const d = (window.mixmymeals && mixmymeals.my_plans) || {};
+        const leave = function () {
+            mmmMyPlans({});
+            const $link = $('[data-my-plans-link]').first();
+            window.location.href = $link.attr('data-archive-url') || window.location.pathname;
+        };
+        if (typeof mmmOpenConfirmDialog !== 'function' || !d.forget_title) {
+            leave();
+            return;
+        }
+        mmmOpenConfirmDialog({
+            title: d.forget_title,
+            message: d.forget_message,
+            confirm: d.forget_confirm,
+            cancel: d.forget_cancel,
+            onConfirm: leave
+        });
+    });
+
+    /* ==========================================================
        UI HELPERS
        ========================================================== */
     function mmmFlashText($el, text, ms) {
@@ -1670,6 +1774,12 @@ jQuery(function ($) {
             .done(function (response) {
                 if (response && response.success) {
                     mmmShowInlineMessage(msgBox, (response.data && response.data.message) || 'Meal Plan created!', 'ok');
+
+                    // "My plans": a published plan is remembered in this
+                    // browser (a draft cannot be opened by its maker).
+                    if (response.data && response.data.post_status === 'publish') {
+                        mmmRememberMyPlan(response.data.meal_plan_id);
+                    }
 
                     // The site's Matomo, when the event is switched on (the
                     // server sends it only then); runs before the redirect,

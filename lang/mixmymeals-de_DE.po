@@ -9348,3 +9348,23 @@ msgid "%d rating cleared of IP address and user agent"
 msgid_plural "%d ratings cleared of IP address and user agent"
 msgstr[0] "%d Bewertung von IP-Adresse und User-Agent bereinigt"
 msgstr[1] "%d Bewertungen von IP-Adresse und User-Agent bereinigt"
+
+msgid "My plans"
+msgstr "Meine Pläne"
+
+msgid "Plans saved in this browser. Which ones they are is stored only here, not with us."
+msgstr "Pläne, die in diesem Browser gespeichert wurden. Welche das sind, ist nur hier hinterlegt, nicht bei uns."
+
+msgid "Forget this list"
+msgstr "Liste vergessen"
+
+msgid "This browser will no longer remember which plans you saved. The plans themselves stay online and can still be opened by their link. Continue?"
+msgstr "Dieser Browser merkt sich dann nicht mehr, welche Pläne du gespeichert hast. Die Pläne selbst bleiben online und lassen sich über ihren Link weiter öffnen. Fortfahren?"
+
+msgid "Forget"
+msgstr "Vergessen"
+
+#. translators: 1: localStorage key, 2: number of plans.
+#, php-format
+msgid "When a plan is saved, the browser's local storage (“%1$s”) also keeps its number and the time it was saved, so that “My plans” can list it again later without an account; at most %2$d plans are kept. This list comes into being only when a plan is saved. It is sent to us only when “My plans” is opened, as part of that page's address, and is not stored by us beyond the usual server log. “Forget this list” on that page removes it. This storage, too, serves only the function requested by saving (§ 25(2) no. 2 TDDDG)."
+msgstr "Wird ein Plan gespeichert, legt der lokale Speicher des Browsers („%1$s“) außerdem seine Nummer und den Zeitpunkt des Speicherns ab, damit „Meine Pläne“ ihn später ohne Konto wieder auflisten kann; höchstens %2$d Pläne werden behalten. Diese Liste entsteht nur, wenn ein Plan gespeichert wird. Sie wird nur an uns übertragen, wenn „Meine Pläne“ geöffnet wird, als Teil der Adresse dieser Seite, und von uns nicht über das übliche Server-Protokoll hinaus gespeichert. „Liste vergessen“ auf dieser Seite entfernt sie. Auch dieser Speicher dient nur der mit dem Speichern angeforderten Funktion (§ 25 Abs. 2 Nr. 2 TDDDG)."

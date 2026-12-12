@@ -855,6 +855,18 @@ class Mixmymeals_Privacy {
 		);
 
 		/*
+		 * "My plans" (frontend.js MMM_MY_PLANS_KEY, Mixmymeals_Shortcodes::
+		 * my_plan_ids()): the numbers of plans saved in this browser. Sent
+		 * only in the address of "My plans", never stored on the server.
+		 */
+		$items['browser_storage'] .= ' ' . sprintf(
+			/* translators: 1: localStorage key, 2: number of plans. */
+			__( 'When a plan is saved, the browser\'s local storage (“%1$s”) also keeps its number and the time it was saved, so that “My plans” can list it again later without an account; at most %2$d plans are kept. This list comes into being only when a plan is saved. It is sent to us only when “My plans” is opened, as part of that page\'s address, and is not stored by us beyond the usual server log. “Forget this list” on that page removes it. This storage, too, serves only the function requested by saving (§ 25(2) no. 2 TDDDG).', 'mixmymeals' ),
+			'mmm_my_plans_v1',
+			Mixmymeals_Shortcodes::MY_PLANS_MAX
+		);
+
+		/*
 		 * Saving a plan publishes it — the public is a recipient (Art. 13(1)(e)
 		 * GDPR) and was not named. Each sentence follows what decides it: who
 		 * may save (public mode), whether a guest's plan waits as a draft, the

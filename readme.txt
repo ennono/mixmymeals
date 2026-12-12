@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.42.0
+Stable tag: 4.43.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,17 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.43.0 =
+
+Added:
+* "My plans" in the plan archive's switcher: plans saved in the planner
+  are remembered in the visitor's browser (localStorage mmm_my_plans_v1,
+  at most 50), without an account or a cookie. The link lists exactly
+  those plans (?mmm_mine=), unlisted ones included, drafts and
+  password-protected plans not; the view is noindex. The IDs are never
+  stored on the server; plans deleted since are forgotten by the browser.
+  "Forget this list" clears it. Named in the privacy-policy section.
 
 = 4.42.0 =
 

@@ -425,6 +425,15 @@ class Mixmymeals {
 					/* translators: %s: ingredient. */
 					'tick'      => __( 'Tick off %s', 'mixmymeals' ),
 				),
+				// "My plans" (frontend.js keeps the list in the browser).
+				'my_plans'              => array(
+					// On the view: which of the asked plans still exist.
+					'found'          => Mixmymeals_Shortcodes::my_plans_found(),
+					'forget_title'   => __( 'Forget this list', 'mixmymeals' ),
+					'forget_message' => __( 'This browser will no longer remember which plans you saved. The plans themselves stay online and can still be opened by their link. Continue?', 'mixmymeals' ),
+					'forget_confirm' => __( 'Forget', 'mixmymeals' ),
+					'forget_cancel'  => __( 'Cancel', 'mixmymeals' ),
+				),
 				'clear_cart_dialog'     => array(
 					'title'   => __( 'Clear Plan', 'mixmymeals' ),
 					'message' => __( 'All recipes will be removed from the planner. Continue?', 'mixmymeals' ),

@@ -12666,7 +12666,31 @@ class Mixmymeals_Shortcodes {
 		$output          .= '<a class="meal-plan-switcher__individual ' . esc_attr( $active ) . '" href="' . esc_url( add_query_arg( 'mmm_uncategorized', '1', $archive_url ) )
 					. '">' . esc_html( $individual_label ) . '</a>';
 
+		/*
+		 * "My plans": which plans are this visitor's is known only to their
+		 * browser (frontend.js, localStorage), so the link is drawn hidden
+		 * and the script gives it the plans' numbers and shows it. Shown
+		 * from the server only on the view itself.
+		 */
+		$mine    = self::my_plans_requested();
+		$output .= sprintf(
+			'<a class="meal-plan-switcher__mine%s" href="%s" data-my-plans-link data-archive-url="%s"%s>%s</a>',
+			$mine ? ' active' : '',
+			esc_url( $mine ? add_query_arg( self::MY_PLANS_PARAM, implode( ',', self::my_plan_ids() ), $archive_url ) : $archive_url ),
+			esc_url( $archive_url ),
+			$mine ? '' : ' hidden',
+			esc_html__( 'My plans', 'mixmymeals' )
+		);
+
 		$output .= '</div>';
+
+		if ( $mine ) {
+			$output .= '<p class="mmm-my-plans-note">'
+				. esc_html__( 'Plans saved in this browser. Which ones they are is stored only here, not with us.', 'mixmymeals' )
+				. ' <button type="button" class="mmm-my-plans-forget" data-my-plans-forget>'
+				. esc_html__( 'Forget this list', 'mixmymeals' )
+				. '</button></p>';
+		}
 
 		return $output;
 	}
@@ -12685,6 +12709,17 @@ class Mixmymeals_Shortcodes {
 		}
 
 		if ( ! is_post_type_archive( 'mmm_meal_plan' ) ) {
+			return;
+		}
+
+		// "My plans": exactly the plans named in the address, whatever
+		// their category; unlisted ones too (exclude_unlisted()).
+		if ( self::my_plans_requested() ) {
+			$ids = self::my_plan_ids();
+			$query->set( 'post__in', $ids ? $ids : array( 0 ) );
+			$query->set( 'ignore_sticky_posts', true );
+			$query->set( 'orderby', 'date' );
+			$query->set( 'order', 'DESC' );
 			return;
 		}
 
@@ -12721,6 +12756,77 @@ class Mixmymeals_Shortcodes {
 				)
 			);
 		}
+	}
+
+	/**
+	 * Query parameter of the "My plans" view: plan IDs, comma-separated.
+	 */
+	const MY_PLANS_PARAM = 'mmm_mine';
+
+	/**
+	 * Most plans "My plans" lists — and frontend.js keeps (MMM_MY_PLANS_MAX).
+	 */
+	const MY_PLANS_MAX = 50;
+
+	/**
+	 * Whether this request is the "My plans" view of the plan archive.
+	 *
+	 * @return bool
+	 */
+	public static function my_plans_requested(): bool {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only public GET parameter.
+		return is_post_type_archive( 'mmm_meal_plan' ) && isset( $_GET[ self::MY_PLANS_PARAM ] );
+	}
+
+	/**
+	 * The plan IDs the "My plans" address names, cleaned: positive, unique,
+	 * at most MY_PLANS_MAX, in the order given.
+	 *
+	 * The list comes from the visitor's browser and is never stored here.
+	 * It may name any number; the view shows only what the archive would
+	 * show anyway (published, no password — exclude_unlisted()).
+	 *
+	 * @return int[]
+	 */
+	public static function my_plan_ids(): array {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only public GET parameter.
+		$raw = isset( $_GET[ self::MY_PLANS_PARAM ] ) ? sanitize_text_field( wp_unslash( (string) $_GET[ self::MY_PLANS_PARAM ] ) ) : '';
+		$ids = array_values( array_unique( array_filter( array_map( 'absint', explode( ',', $raw ) ) ) ) );
+
+		return array_slice( $ids, 0, self::MY_PLANS_MAX );
+	}
+
+	/**
+	 * Of the requested plans, those that can still be shown — for the
+	 * browser to forget the others (deleted by the cleanup, unpublished).
+	 *
+	 * @return int[]|null Null off the "My plans" view.
+	 */
+	public static function my_plans_found(): ?array {
+
+		if ( ! self::my_plans_requested() ) {
+			return null;
+		}
+
+		$ids = self::my_plan_ids();
+		if ( ! $ids ) {
+			return array();
+		}
+
+		return array_map(
+			'intval',
+			get_posts(
+				array(
+					'post_type'      => 'mmm_meal_plan',
+					'post_status'    => 'publish',
+					'post__in'       => $ids,
+					'has_password'   => false,
+					'fields'         => 'ids',
+					'posts_per_page' => self::MY_PLANS_MAX,
+					'no_found_rows'  => true,
+				)
+			)
+		);
 	}
 
 	/**
@@ -14063,6 +14169,11 @@ class Mixmymeals_Shortcodes {
 
 		if ( $noindex || is_admin() ) {
 			return (bool) $noindex;
+		}
+
+		// One visitor's own list.
+		if ( self::my_plans_requested() ) {
+			return true;
 		}
 
 		if ( ! is_post_type_archive( 'mmm_recipe' ) && ! is_tax( array( 'mmm_recipe_category', 'mmm_recipe_tag' ) ) ) {

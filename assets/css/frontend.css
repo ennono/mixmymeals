@@ -1398,3 +1398,9 @@ body.mmm-cook-mode-open {
 }
 
 
+
+/* "My plans" in the plan archive's switcher: drawn hidden, shown by
+   frontend.js once this browser remembers a saved plan. */
+.meal-plan-switcher__mine[hidden] {
+    display: none !important;
+}
