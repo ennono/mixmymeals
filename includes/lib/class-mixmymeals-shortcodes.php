@@ -12640,7 +12640,13 @@ class Mixmymeals_Shortcodes {
 			$current = get_query_var( 'mmm_meal_plan_category' );
 		}
 
-		$output = '<div class="meal-plan-switcher">';
+		/*
+		 * Two groups: the editorial categories, and the visitors' plans
+		 * ("Individual" and "My plans"). The theme decides how far apart
+		 * they stand; the links keep their own classes inside either.
+		 */
+		$output = '<div class="meal-plan-switcher">'
+			. '<div class="meal-plan-switcher__group meal-plan-switcher__group--categories">';
 
 		$archive_url      = get_post_type_archive_link( 'mmm_meal_plan' );
 		$is_uncategorized = (bool) get_query_var( 'mmm_uncategorized' );
@@ -12659,6 +12665,8 @@ class Mixmymeals_Shortcodes {
 			$output .= '<a class="' . $active . '" href="' . $url . '">'
 						. $term->name . '</a>';
 		}
+
+		$output .= '</div><div class="meal-plan-switcher__group meal-plan-switcher__group--visitors">';
 
 		$active           = ( $is_archive && $is_uncategorized ) ? 'active' : '';
 		$individual_label = get_option( 'mixmymeals_individual_tab_label' )
@@ -12682,7 +12690,7 @@ class Mixmymeals_Shortcodes {
 			esc_html__( 'My plans', 'mixmymeals' )
 		);
 
-		$output .= '</div>';
+		$output .= '</div></div>';
 
 		if ( $mine ) {
 			// A link: without the script it still leads back to the archive.
