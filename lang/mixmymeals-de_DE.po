@@ -9368,3 +9368,18 @@ msgstr "Vergessen"
 #, php-format
 msgid "When a plan is saved, the browser's local storage (“%1$s”) also keeps its number and the time it was saved, so that “My plans” can list it again later without an account; at most %2$d plans are kept. This list comes into being only when a plan is saved. It is sent to us only when “My plans” is opened, as part of that page's address, and is not stored by us beyond the usual server log. “Forget this list” on that page removes it. This storage, too, serves only the function requested by saving (§ 25(2) no. 2 TDDDG)."
 msgstr "Wird ein Plan gespeichert, legt der lokale Speicher des Browsers („%1$s“) außerdem seine Nummer und den Zeitpunkt des Speicherns ab, damit „Meine Pläne“ ihn später ohne Konto wieder auflisten kann; höchstens %2$d Pläne werden behalten. Diese Liste entsteht nur, wenn ein Plan gespeichert wird. Sie wird nur an uns übertragen, wenn „Meine Pläne“ geöffnet wird, als Teil der Adresse dieser Seite, und von uns nicht über das übliche Server-Protokoll hinaus gespeichert. „Liste vergessen“ auf dieser Seite entfernt sie. Auch dieser Speicher dient nur der mit dem Speichern angeforderten Funktion (§ 25 Abs. 2 Nr. 2 TDDDG)."
+
+msgid "Search engines"
+msgstr "Suchmaschinen"
+
+msgid "Index from how many recipes"
+msgstr "Indexieren ab wie vielen Rezepten"
+
+msgid "An ingredient page is offered to search engines only once at least this many published recipes use the ingredient. Below that the page stays reachable but gets noindex and leaves the sitemaps: a page with one or two recipes is too thin to rank and weighs on how search engines judge the whole site. As soon as enough recipes use the ingredient, it is indexed again by itself. Empty: 3. 0: index every ingredient."
+msgstr "Eine Zutatenseite wird Suchmaschinen erst angeboten, wenn mindestens so viele veröffentlichte Rezepte die Zutat verwenden. Darunter bleibt die Seite erreichbar, bekommt aber noindex und fehlt in den Sitemaps: Eine Seite mit ein oder zwei Rezepten ist zu dünn, um zu ranken, und drückt darauf, wie Suchmaschinen die ganze Website bewerten. Sobald genug Rezepte die Zutat verwenden, wird sie von selbst wieder indexiert. Leer: 3. 0: jede Zutat indexieren."
+
+msgid "No image"
+msgstr "Kein Bild"
+
+msgid "This recipe has no featured image. Without one, Google does not show it as a recipe result with a photo."
+msgstr "Dieses Rezept hat kein Beitragsbild. Ohne Bild zeigt Google es nicht als Rezept-Ergebnis mit Foto."

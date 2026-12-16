@@ -2205,4 +2205,161 @@ class Mixmymeals_Ingredient {
 
 		return rtrim( rtrim( number_format( $amount, 2, '.', '' ), '0' ), '.' );
 	}
+
+	/*
+	---------------------------------------------------------------------
+	 * Search engines: thin ingredient pages
+	 * ------------------------------------------------------------------ */
+
+	/**
+	 * Option: how many listed recipes an ingredient needs before its page is
+	 * offered to search engines. Never saved or empty = INDEX_MIN_RECIPES_DEFAULT,
+	 * saved 0 = every ingredient page is indexable.
+	 *
+	 * @var string
+	 */
+	const INDEX_MIN_RECIPES_OPTION = 'mixmymeals_ingredient_index_min_recipes';
+
+	/**
+	 * Default for INDEX_MIN_RECIPES_OPTION. Most of the 340 ingredient pages
+	 * carried one or two recipes and Google left them unindexed (BUS-153).
+	 */
+	const INDEX_MIN_RECIPES_DEFAULT = 3;
+
+	/**
+	 * Memo of listed_recipe_counts(), emptied by flush_listed_recipe_counts().
+	 *
+	 * @var array<int,int>|null
+	 */
+	private static $listed_recipe_counts = null;
+
+	/**
+	 * The threshold of INDEX_MIN_RECIPES_OPTION, validated on read.
+	 *
+	 * @return int 0 = no threshold.
+	 */
+	public static function index_min_recipes(): int {
+
+		$raw = get_option( self::INDEX_MIN_RECIPES_OPTION, '' );
+
+		if ( '' === $raw || false === $raw || null === $raw || ! is_numeric( $raw ) ) {
+			return self::INDEX_MIN_RECIPES_DEFAULT;
+		}
+
+		return min( max( 0, (int) $raw ), 100 );
+	}
+
+	/**
+	 * How many listed recipes use each ingredient: published, not unlisted,
+	 * no password — the recipes the ingredient page lists
+	 * (Mixmymeals_Recipe::ids_using_ingredient() reads the same index under
+	 * the same conditions). Ingredients no listed recipe uses are absent.
+	 *
+	 * One query for all ingredients, because the sitemaps need every one.
+	 *
+	 * @return array<int,int> Ingredient ID => recipe count.
+	 */
+	public static function listed_recipe_counts(): array {
+
+		if ( null !== self::$listed_recipe_counts ) {
+			return self::$listed_recipe_counts;
+		}
+
+		$recipe_ids = array_map(
+			'intval',
+			(array) get_posts(
+				Mixmymeals_Post_Types::exclude_unlisted(
+					array(
+						'post_type'        => 'mmm_recipe',
+						'post_status'      => 'publish',
+						'posts_per_page'   => -1,
+						'fields'           => 'ids',
+						'no_found_rows'    => true,
+						'suppress_filters' => true,
+					)
+				)
+			)
+		);
+
+		$counts = array();
+
+		if ( $recipe_ids ) {
+			global $wpdb;
+
+			$placeholders = implode( ',', array_fill( 0, count( $recipe_ids ), '%d' ) );
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- one grouped count over the index; memoised per request.
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT meta_value AS ingredient_id, COUNT( DISTINCT post_id ) AS recipes FROM {$wpdb->postmeta} WHERE meta_key = %s AND post_id IN ( {$placeholders} ) GROUP BY meta_value", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					array_merge( array( Mixmymeals_Recipe::META_INGREDIENT_INDEX ), $recipe_ids )
+				)
+			);
+
+			foreach ( (array) $rows as $row ) {
+				$counts[ (int) $row->ingredient_id ] = (int) $row->recipes;
+			}
+		}
+
+		self::$listed_recipe_counts = $counts;
+
+		return $counts;
+	}
+
+	/**
+	 * Empties the memo of listed_recipe_counts(). Called where a recipe's
+	 * ingredient rows or its listing change.
+	 *
+	 * @return void
+	 */
+	public static function flush_listed_recipe_counts(): void {
+		self::$listed_recipe_counts = null;
+	}
+
+	/**
+	 * Whether an ingredient's page has too few recipes to be offered to
+	 * search engines (index_min_recipes()). The page stays reachable; it gets
+	 * noindex, follow and leaves both sitemaps, and comes back by itself once
+	 * enough recipes use the ingredient.
+	 *
+	 * @param int $ingredient_id Ingredient ID.
+	 * @return bool
+	 */
+	public static function is_too_thin_to_index( int $ingredient_id ): bool {
+
+		$min = self::index_min_recipes();
+
+		if ( $min <= 0 ) {
+			return false;
+		}
+
+		$counts = self::listed_recipe_counts();
+
+		return ( $counts[ $ingredient_id ] ?? 0 ) < $min;
+	}
+
+	/**
+	 * Published ingredients is_too_thin_to_index() keeps out of the index.
+	 *
+	 * @return int[]
+	 */
+	public static function thin_ids(): array {
+
+		if ( self::index_min_recipes() <= 0 ) {
+			return array();
+		}
+
+		$ids = get_posts(
+			array(
+				'post_type'        => 'mmm_ingredient',
+				'post_status'      => 'publish',
+				'posts_per_page'   => -1,
+				'fields'           => 'ids',
+				'no_found_rows'    => true,
+				'suppress_filters' => true,
+			)
+		);
+
+		return array_values( array_filter( array_map( 'intval', (array) $ids ), array( self::class, 'is_too_thin_to_index' ) ) );
+	}
 }

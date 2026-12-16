@@ -282,6 +282,132 @@ $ok( 'Yoast-Sitemap behält Rezepte', false === apply_filters( 'wpseo_sitemap_ex
 wp_delete_post( $mid, true );
 wp_reset_query();
 
+echo '-- 8. Zutaten unter der Grenze: noindex, raus aus den Sitemaps' . PHP_EOL;
+wp_set_current_user( $admin );
+$mmm_ul_min_before = get_option( Mixmymeals_Ingredient::INDEX_MIN_RECIPES_OPTION, null );
+update_option( Mixmymeals_Ingredient::INDEX_MIN_RECIPES_OPTION, '3' );
+$iid = (int) wp_insert_post(
+	array(
+		'post_type'   => 'mmm_ingredient',
+		'post_status' => 'publish',
+		'post_title'  => 'T Dünne Zutat',
+	)
+);
+$GLOBALS['MMM_UL_TRASH'][] = $iid;
+$mmm_ul_irs = array();
+for ( $mmm_ul_i = 1; $mmm_ul_i <= 3; $mmm_ul_i++ ) {
+	$mmm_ul_r = (int) wp_insert_post(
+		array(
+			'post_type'   => 'mmm_recipe',
+			'post_status' => 'publish',
+			'post_title'  => 'T Zutatenrezept ' . $mmm_ul_i,
+		)
+	);
+	$GLOBALS['MMM_UL_TRASH'][] = $mmm_ul_r;
+	$mmm_ul_irs[]              = $mmm_ul_r;
+	if ( $mmm_ul_i < 3 ) {
+		add_post_meta( $mmm_ul_r, Mixmymeals_Recipe::META_INGREDIENT_INDEX, (string) $iid );
+	}
+}
+Mixmymeals_Ingredient::flush_listed_recipe_counts();
+$mmm_ul_ing_view = static function () use ( $iid ): void {
+	$GLOBALS['wp_query']     = new WP_Query( array( 'p' => $iid, 'post_type' => 'mmm_ingredient' ) );
+	$GLOBALS['wp_the_query'] = $GLOBALS['wp_query'];
+	$GLOBALS['post']         = get_post( $iid );
+};
+wp_set_current_user( 0 );
+$counts = Mixmymeals_Ingredient::listed_recipe_counts();
+$ok( 'Zählung = Liste der Zutatenseite', ( $counts[ $iid ] ?? 0 ) === count( Mixmymeals_Recipe::ids_using_ingredient( $iid ) ) && 2 === ( $counts[ $iid ] ?? 0 ) );
+$ok( '2 Rezepte bei Grenze 3: zu dünn', Mixmymeals_Ingredient::is_too_thin_to_index( $iid ) );
+$mmm_ul_ing_view();
+$ok( '2 Rezepte: noindex', Mixmymeals_Post_Types::is_noindex_view() );
+$args = apply_filters( 'wp_sitemaps_posts_query_args', array(), 'mmm_ingredient' );
+$ok( 'Core-Sitemap lässt sie aus', in_array( $iid, (array) ( $args['post__not_in'] ?? array() ), true ) );
+$ok( 'Yoast-Sitemap lässt sie aus', in_array( $iid, (array) apply_filters( 'wpseo_exclude_from_sitemap_by_post_ids', array() ), true ) );
+$args = apply_filters( 'wp_sitemaps_posts_query_args', array(), 'mmm_recipe' );
+$ok( 'Rezept-Sitemap bekommt keine Zutaten-Ausschlüsse', ! in_array( $iid, (array) ( $args['post__not_in'] ?? array() ), true ) );
+
+wp_set_current_user( $admin );
+add_post_meta( $mmm_ul_irs[2], Mixmymeals_Recipe::META_INGREDIENT_INDEX, (string) $iid );
+Mixmymeals_Ingredient::flush_listed_recipe_counts();
+wp_set_current_user( 0 );
+$mmm_ul_ing_view();
+$ok( '3 Rezepte: indexiert, in der Sitemap', ! Mixmymeals_Ingredient::is_too_thin_to_index( $iid ) && ! Mixmymeals_Post_Types::is_noindex_view() && ! in_array( $iid, Mixmymeals_Ingredient::thin_ids(), true ) );
+Mixmymeals_Post_Types::set_unlisted( $mmm_ul_irs[2], true );
+$ok( 'ein Rezept ausgeblendet: wieder zu dünn (Cache geleert)', Mixmymeals_Ingredient::is_too_thin_to_index( $iid ) );
+Mixmymeals_Post_Types::set_unlisted( $mmm_ul_irs[2], false );
+
+update_option( Mixmymeals_Ingredient::INDEX_MIN_RECIPES_OPTION, '0' );
+$ok( 'Grenze 0: nichts zu dünn', 0 === Mixmymeals_Ingredient::index_min_recipes() && ! Mixmymeals_Ingredient::is_too_thin_to_index( $iid ) && array() === Mixmymeals_Ingredient::thin_ids() );
+update_option( Mixmymeals_Ingredient::INDEX_MIN_RECIPES_OPTION, '' );
+$ok( 'leer: Standard 3', 3 === Mixmymeals_Ingredient::index_min_recipes() );
+update_option( Mixmymeals_Ingredient::INDEX_MIN_RECIPES_OPTION, 'viele' );
+$ok( 'Unsinn: Standard 3', 3 === Mixmymeals_Ingredient::index_min_recipes() );
+$mmm_ul_settings = Mixmymeals::instance()->settings;
+$ok(
+	'Einstellung bereinigt: leer bleibt leer, 0 bleibt, -5 → 0, 500 → 100',
+	'' === $mmm_ul_settings->ingredient_index_min_recipes_callback( '' )
+	&& '0' === $mmm_ul_settings->ingredient_index_min_recipes_callback( '0' )
+	&& '0' === $mmm_ul_settings->ingredient_index_min_recipes_callback( '-5' )
+	&& '100' === $mmm_ul_settings->ingredient_index_min_recipes_callback( '500' )
+);
+if ( null === $mmm_ul_min_before ) {
+	delete_option( Mixmymeals_Ingredient::INDEX_MIN_RECIPES_OPTION );
+} else {
+	update_option( Mixmymeals_Ingredient::INDEX_MIN_RECIPES_OPTION, $mmm_ul_min_before );
+}
+wp_reset_query();
+
+echo '-- 9. Rezept-Schema: Autor als Person, keywords' . PHP_EOL;
+wp_set_current_user( $admin );
+$rs = (int) wp_insert_post(
+	array(
+		'post_type'   => 'mmm_recipe',
+		'post_status' => 'publish',
+		'post_title'  => 'T Schema-Rezept',
+	)
+);
+$GLOBALS['MMM_UL_TRASH'][] = $rs;
+$schema = ( new Mixmymeals_Recipe( $rs ) )->get_schema();
+$ok( 'ohne Autor: Organization', 'Organization' === ( $schema['author']['@type'] ?? '' ) );
+$ok( 'ohne Schlagwort, Kategorie, Diät: keine keywords', ! isset( $schema['keywords'] ) );
+
+$mmm_ul_cat = wp_insert_term( 'T Schemakategorie', 'mmm_recipe_category' );
+$mmm_ul_cat = is_array( $mmm_ul_cat ) ? (int) $mmm_ul_cat['term_id'] : 0;
+wp_set_object_terms( $rs, array( $mmm_ul_cat ), 'mmm_recipe_category' );
+wp_set_object_terms( $rs, array( 't schemakategorie', 'T Schlagwort' ), 'mmm_recipe_tag' );
+Mixmymeals_Post_Meta::save_author_data(
+	$rs,
+	array(
+		'name'   => 'T Schema-Autorin',
+		'url'    => 'https://example.org/t-autorin',
+		'social' => "https://instagram.com/t-autorin\nt-autorin@example.org",
+	)
+);
+$schema   = ( new Mixmymeals_Recipe( $rs ) )->get_schema();
+$author   = $schema['author'] ?? array();
+$mmm_ul_t = Mixmymeals_Author::get_post_term( $rs );
+$ok( 'mit Autor: Person mit Namen', 'Person' === ( $author['@type'] ?? '' ) && 'T Schema-Autorin' === ( $author['name'] ?? '' ) );
+$ok( 'url = Autorenseite', $mmm_ul_t && Mixmymeals_Author::get_archive_url( (int) $mmm_ul_t->term_id ) === ( $author['url'] ?? '' ) );
+$ok( 'sameAs: Website und Profil, keine Mail', array( 'https://example.org/t-autorin', 'https://instagram.com/t-autorin' ) === ( $author['sameAs'] ?? null ) );
+$mmm_ul_kw = array_map( 'trim', explode( ',', (string) ( $schema['keywords'] ?? '' ) ) );
+$ok( 'keywords: Schlagwörter und Kategorie, jedes einmal', 2 === count( $mmm_ul_kw ) && in_array( 'T Schlagwort', $mmm_ul_kw, true ) && 1 === count( preg_grep( '/^t schemakategorie$/i', $mmm_ul_kw ) ) );
+wp_set_object_terms( $rs, array(), 'mmm_recipe_tag' );
+$schema = ( new Mixmymeals_Recipe( $rs ) )->get_schema();
+$ok( 'ohne Schlagwörter: keywords aus der Kategorie', 'T Schemakategorie' === ( $schema['keywords'] ?? '' ) );
+if ( $mmm_ul_t ) {
+	wp_delete_term( (int) $mmm_ul_t->term_id, Mixmymeals_Author::TAXONOMY );
+}
+foreach ( array( 't schemakategorie', 'T Schlagwort' ) as $mmm_ul_tag ) {
+	$mmm_ul_tt = get_term_by( 'name', $mmm_ul_tag, 'mmm_recipe_tag' );
+	if ( $mmm_ul_tt ) {
+		wp_delete_term( (int) $mmm_ul_tt->term_id, 'mmm_recipe_tag' );
+	}
+}
+if ( $mmm_ul_cat ) {
+	wp_delete_term( $mmm_ul_cat, 'mmm_recipe_category' );
+}
+
 echo PHP_EOL . '=== Aufräumen ===' . PHP_EOL;
 foreach ( array_reverse( $GLOBALS['MMM_UL_TRASH'] ) as $trash_id ) {
 	foreach ( get_children(

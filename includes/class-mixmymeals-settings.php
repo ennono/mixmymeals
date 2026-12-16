@@ -633,6 +633,19 @@ class Mixmymeals_Settings {
 						'archive_description_callback',
 					),
 				),
+				array(
+					'id'    => 'ingredients_group_search',
+					'type'  => 'heading',
+					'label' => __( 'Search engines', 'mixmymeals' ),
+				),
+				array(
+					'id'          => 'ingredient_index_min_recipes',
+					'label'       => __( 'Index from how many recipes', 'mixmymeals' ),
+					'description' => __( 'An ingredient page is offered to search engines only once at least this many published recipes use the ingredient. Below that the page stays reachable but gets noindex and leaves the sitemaps: a page with one or two recipes is too thin to rank and weighs on how search engines judge the whole site. As soon as enough recipes use the ingredient, it is indexed again by itself. Empty: 3. 0: index every ingredient.', 'mixmymeals' ),
+					'default'     => '',
+					'placeholder' => (string) Mixmymeals_Ingredient::INDEX_MIN_RECIPES_DEFAULT,
+					'callback'    => array( $this, 'ingredient_index_min_recipes_callback' ),
+				),
 				...$this->nutrition_table_fields( array( 'ingredient' ) ),
 				...$this->traffic_light_fields(),
 			),
@@ -2701,6 +2714,24 @@ class Mixmymeals_Settings {
 		$value = absint( $input );
 
 		return $value > 0 ? (string) min( $value, Mixmymeals_Equipment::LIMIT_MAX ) : '';
+	}
+
+	/**
+	 * Sanitizes the ingredient index threshold: empty stays empty (= default),
+	 * 0 is kept (= no threshold), anything else is clamped to 1–100.
+	 *
+	 * @param mixed $input Raw input value.
+	 * @return string
+	 */
+	public function ingredient_index_min_recipes_callback( mixed $input ): string {
+
+		$input = is_scalar( $input ) ? trim( (string) $input ) : '';
+
+		if ( '' === $input || ! is_numeric( $input ) ) {
+			return '';
+		}
+
+		return (string) min( max( 0, (int) $input ), 100 );
 	}
 
 	/**

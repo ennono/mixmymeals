@@ -5869,6 +5869,58 @@ class Mixmymeals_Post_Meta {
 	}
 
 	/**
+	 * The schema.org `author` of a recipe or plan.
+	 *
+	 * A Person when the post names an author (get_author_data()): `url` is the
+	 * author's page on this site, `sameAs` their own website and social
+	 * profiles (web addresses only — an e-mail address is no profile). Without
+	 * an author it stays the site as Organization, as before 4.45.0.
+	 *
+	 * @param int $post_id Recipe or plan ID.
+	 * @return array<string, mixed>
+	 */
+	public static function author_schema( int $post_id ): array {
+
+		$author = self::get_author_data( $post_id );
+		$name   = trim( (string) $author['name'] );
+
+		if ( '' === $name ) {
+			return array(
+				'@type' => 'Organization',
+				'name'  => get_bloginfo( 'name' ),
+			);
+		}
+
+		$person = array(
+			'@type' => 'Person',
+			'name'  => $name,
+		);
+
+		$term = Mixmymeals_Author::get_post_term( $post_id );
+		$page = $term ? Mixmymeals_Author::get_archive_url( (int) $term->term_id ) : '';
+
+		if ( '' !== $page ) {
+			$person['url'] = $page;
+		}
+
+		$same_as = array();
+
+		foreach ( array_merge( array( (string) $author['url'] ), (array) $author['social'] ) as $address ) {
+			$address = trim( (string) $address );
+
+			if ( '' !== $address && preg_match( '#^https?://#i', $address ) && $address !== $page ) {
+				$same_as[] = $address;
+			}
+		}
+
+		if ( $same_as ) {
+			$person['sameAs'] = array_values( array_unique( $same_as ) );
+		}
+
+		return $person;
+	}
+
+	/**
 	 * Nonce action/field for the visibility meta box.
 	 *
 	 * @var string

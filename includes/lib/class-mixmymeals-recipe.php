@@ -4069,6 +4069,10 @@ class Mixmymeals_Recipe {
 			add_post_meta( $post_id, $key, $value );
 		}
 
+		if ( self::META_INGREDIENT_INDEX === $key ) {
+			Mixmymeals_Ingredient::flush_listed_recipe_counts();
+		}
+
 		return true;
 	}
 
@@ -5416,10 +5420,7 @@ class Mixmymeals_Recipe {
 			'url'           => get_permalink( $recipe_id ),
 			'datePublished' => get_the_date( 'c', $recipe_id ),
 			'dateModified'  => get_the_modified_date( 'c', $recipe_id ),
-			'author'        => array(
-				'@type' => 'Organization',
-				'name'  => get_bloginfo( 'name' ),
-			),
+			'author'        => Mixmymeals_Post_Meta::author_schema( $recipe_id ),
 		);
 
 		$sponsor = Mixmymeals_Post_Meta::disclosure_schema_sponsor( $recipe_id );
@@ -5454,9 +5455,27 @@ class Mixmymeals_Recipe {
 			$schema['recipeCategory'] = implode( ', ', $categories );
 		}
 
-		$tags = wp_get_post_terms( $recipe_id, 'mmm_recipe_tag', array( 'fields' => 'names' ) );
-		if ( is_array( $tags ) && $tags ) {
-			$schema['keywords'] = implode( ', ', $tags );
+		$tags     = wp_get_post_terms( $recipe_id, 'mmm_recipe_tag', array( 'fields' => 'names' ) );
+		$headline = Mixmymeals_Diet::headline( $this->get_diets() );
+
+		/*
+		 * keywords: tags, then categories, then the diets in force — the same
+		 * diets suitableForDiet names, as words. Without the last two, every
+		 * recipe without tags had none (BUS-158). Each word once, ignoring case.
+		 */
+		$keywords = array();
+
+		foreach ( array_merge( is_array( $tags ) ? $tags : array(), $categories, array_map( array( 'Mixmymeals_Diet', 'label' ), $headline ) ) as $word ) {
+			$word = trim( (string) $word );
+			$key  = function_exists( 'mb_strtolower' ) ? mb_strtolower( $word ) : strtolower( $word );
+
+			if ( '' !== $word && ! isset( $keywords[ $key ] ) ) {
+				$keywords[ $key ] = $word;
+			}
+		}
+
+		if ( $keywords ) {
+			$schema['keywords'] = implode( ', ', $keywords );
 		}
 
 		/*
@@ -5467,7 +5486,7 @@ class Mixmymeals_Recipe {
 		 */
 		$diet_urls = array();
 
-		foreach ( Mixmymeals_Diet::headline( $this->get_diets() ) as $diet ) {
+		foreach ( $headline as $diet ) {
 			$url = Mixmymeals_Diet::schema_url( $diet );
 			if ( '' !== $url ) {
 				$diet_urls[] = $url;

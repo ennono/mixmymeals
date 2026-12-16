@@ -458,6 +458,18 @@ class Mixmymeals_Admin_API {
 						. '</p>';
 				break;
 
+			case 'ingredient_index_min_recipes':
+				$html .= '<input min="0" max="100" type="number" name="'
+						. esc_attr( $option_name ) . '" '
+						. 'id="' . esc_attr( $field['id'] )
+						. '" placeholder="'
+						. esc_attr( $field['placeholder'] ) . '" value="'
+						. esc_attr( $data ) . '" />'
+						. '<p class="description">'
+						. esc_html( $field['description'] )
+						. '</p>';
+				break;
+
 			case 'enable_cleanup':
 			case 'cleanup_report_enabled':
 			case 'mail_log_enabled':

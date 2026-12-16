@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.44.0
+Stable tag: 4.45.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,21 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.45.0 =
+
+Added:
+* Ingredient pages with fewer recipes than a threshold (Ingredients tab,
+  "Search engines", default 3) are noindex, follow and leave both sitemaps.
+  They are indexed again by themselves once enough recipes use them.
+* Recipe list in wp-admin: column "Image"; the block editor warns while a
+  recipe has no featured image.
+
+Changed:
+* Recipe schema: the author is a Person (name, author page, website and
+  profiles) where the recipe names one, else the site as before.
+* Recipe schema: keywords also come from categories and diets, so recipes
+  without tags have keywords too.
 
 = 4.44.0 =
 

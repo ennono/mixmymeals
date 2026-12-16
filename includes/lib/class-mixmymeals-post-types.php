@@ -291,6 +291,7 @@ class Mixmymeals_Post_Types {
 		}
 
 		self::$hidden_recipe_ids = null;
+		Mixmymeals_Ingredient::flush_listed_recipe_counts();
 
 		// The archive's filter links count listed recipes only.
 		delete_transient( 'mmm_archive_diet_counts' );
@@ -471,6 +472,10 @@ class Mixmymeals_Post_Types {
 			'pre_get_posts',
 			array( $this, 'add_recipe_column_ordering' )
 		);
+
+		// A recipe without a featured image gets no rich result with a photo
+		// (BUS-157): say so while it is being edited.
+		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_recipe_image_notice' ) );
 
 		add_filter(
 			'manage_mmm_meal_plan_posts_columns',
@@ -1232,6 +1237,7 @@ class Mixmymeals_Post_Types {
 				$new['cost_serv'] = sprintf( __( 'Cost / Serving', 'mixmymeals' ) . ' (%s)', esc_html( get_option( 'mixmymeals_currency', '€' ) ) );
 				$new['nutrition'] = __( 'Nutrition', 'mixmymeals' );
 				$new['unlisted']  = __( 'Hidden', 'mixmymeals' );
+				$new['mmm_image'] = __( 'Image', 'mixmymeals' );
 			}
 		}
 
@@ -1269,7 +1275,50 @@ class Mixmymeals_Post_Types {
 						. '</span>';
 				}
 				break;
+
+			case 'mmm_image':
+				if ( has_post_thumbnail( $post_id ) ) {
+					echo get_the_post_thumbnail( $post_id, array( 40, 40 ), array( 'style' => 'width:40px;height:40px;object-fit:cover;' ) );
+				} else {
+					echo '<strong style="color:#b32d2e;">' . esc_html__( 'No image', 'mixmymeals' ) . '</strong>';
+				}
+				break;
 		}
+	}
+
+	/**
+	 * Warns in the block editor while a recipe has no featured image, and
+	 * takes the warning away as soon as one is set. Inline, so there is no
+	 * second script file to keep in step with a minified copy.
+	 *
+	 * @return void
+	 */
+	public function enqueue_recipe_image_notice(): void {
+
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+
+		if ( ! $screen || 'mmm_recipe' !== $screen->post_type ) {
+			return;
+		}
+
+		wp_register_script( 'mmm-recipe-image-notice', false, array( 'wp-data', 'wp-notices', 'wp-editor' ), Mixmymeals::instance()->_version, true );
+		wp_enqueue_script( 'mmm-recipe-image-notice' );
+
+		$message = __( 'This recipe has no featured image. Without one, Google does not show it as a recipe result with a photo.', 'mixmymeals' );
+
+		wp_add_inline_script(
+			'mmm-recipe-image-notice',
+			'( function ( data ) {'
+			. 'var id = "mmm-recipe-no-image", msg = ' . wp_json_encode( $message ) . ', shown = null;'
+			. 'data.subscribe( function () {'
+			. 'var editor = data.select( "core/editor" ); if ( ! editor || ! editor.getCurrentPostId() ) { return; }'
+			. 'var missing = ! editor.getEditedPostAttribute( "featured_media" );'
+			. 'if ( missing === shown ) { return; } shown = missing;'
+			. 'var notices = data.dispatch( "core/notices" );'
+			. 'if ( missing ) { notices.createWarningNotice( msg, { id: id, isDismissible: true } ); } else { notices.removeNotice( id ); }'
+			. '} );'
+			. '} )( window.wp.data );'
+		);
 	}
 
 	/**
@@ -1709,6 +1758,7 @@ class Mixmymeals_Post_Types {
 		$noindex = ( is_singular( self::NOINDEX_POST_TYPES ) && '' === self::meal_canonical_url( (int) get_queried_object_id() ) )
 			|| ( is_singular() && self::has_password( (int) get_queried_object_id() ) )
 			|| ( is_singular( self::UNLISTED_POST_TYPES ) && self::is_unlisted( (int) get_queried_object_id() ) )
+			|| ( is_singular( 'mmm_ingredient' ) && Mixmymeals_Ingredient::is_too_thin_to_index( (int) get_queried_object_id() ) )
 			|| ( is_singular( 'mmm_meal_plan' ) && ( Mixmymeals_Meal_Plan::has_servings_param() || Mixmymeals_Meal_Plan::has_eater_param() ) )
 			|| Mixmymeals_Meal_Plan::has_access_param();
 
@@ -1718,8 +1768,10 @@ class Mixmymeals_Post_Types {
 		 * @param bool $noindex Default: true on the singles of
 		 *                      NOINDEX_POST_TYPES that have no
 		 *                      meal_canonical_url(), on unlisted and
-		 *                      password-protected singles and on a plan
-		 *                      carrying ?mmm_persons_to_add.
+		 *                      password-protected singles, on ingredients
+		 *                      with fewer recipes than
+		 *                      Mixmymeals_Ingredient::index_min_recipes()
+		 *                      and on a plan carrying ?mmm_persons_to_add.
 		 */
 		return (bool) apply_filters( 'mixmymeals_seo_noindex', $noindex );
 	}
@@ -1751,7 +1803,8 @@ class Mixmymeals_Post_Types {
 	}
 
 	/**
-	 * Keeps unlisted recipes and plans out of the core sitemap.
+	 * Keeps unlisted recipes and plans, and ingredients too thin to index,
+	 * out of the core sitemap.
 	 *
 	 * @param array  $args      WP_Query arguments of the sitemap page.
 	 * @param string $post_type Post type of the sitemap.
@@ -1761,6 +1814,18 @@ class Mixmymeals_Post_Types {
 
 		$args = is_array( $args ) ? $args : array();
 
+		// Ingredients too thin to index (Mixmymeals_Ingredient::is_too_thin_to_index()).
+		if ( 'mmm_ingredient' === $post_type ) {
+			$thin = Mixmymeals_Ingredient::thin_ids();
+
+			if ( $thin ) {
+				$existing             = isset( $args['post__not_in'] ) ? array_map( 'intval', (array) $args['post__not_in'] ) : array();
+				$args['post__not_in'] = array_values( array_unique( array_merge( $existing, $thin ) ) ); // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in
+			}
+
+			return $args;
+		}
+
 		if ( ! in_array( $post_type, self::UNLISTED_POST_TYPES, true ) ) {
 			return $args;
 		}
@@ -1769,8 +1834,9 @@ class Mixmymeals_Post_Types {
 	}
 
 	/**
-	 * Keeps unlisted recipes and plans out of Yoast's sitemap, which reads
-	 * only its own noindex setting and not the robots filters above.
+	 * Keeps unlisted recipes and plans, and ingredients too thin to index,
+	 * out of Yoast's sitemap, which reads only its own noindex setting and
+	 * not the robots filters above.
 	 *
 	 * @param int[] $ids Post IDs already excluded.
 	 * @return int[]
@@ -1791,7 +1857,7 @@ class Mixmymeals_Post_Types {
 			)
 		);
 
-		return array_values( array_unique( array_merge( $ids, array_map( 'intval', $unlisted ) ) ) );
+		return array_values( array_unique( array_merge( $ids, array_map( 'intval', $unlisted ), Mixmymeals_Ingredient::thin_ids() ) ) );
 	}
 
 	/**
