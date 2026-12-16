@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.45.1
+Stable tag: 4.46.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,13 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.46.0 =
+
+Added:
+* Recipe pages can show the cooking and nutrition tips that link or embed
+  the recipe: shortcode [mmm_recipe_tips], filled automatically when a post
+  is saved (existing posts are read once).
 
 = 4.45.1 =
 

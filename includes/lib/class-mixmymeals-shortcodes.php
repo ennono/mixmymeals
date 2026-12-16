@@ -459,6 +459,11 @@ class Mixmymeals_Shortcodes {
 		);
 
 		add_shortcode(
+			'mmm_recipe_tips',
+			array( $this, 'mmm_recipe_tips_callback' )
+		);
+
+		add_shortcode(
 			'mmm_meal_plans_for_a_single_recipe',
 			array( $this, 'mmm_meal_plans_for_a_single_recipe_callback' )
 		);
@@ -4848,6 +4853,79 @@ class Mixmymeals_Shortcodes {
 		}
 
 		return $this->render_related_recipe_cards( $recipe->get_reverse_related_recipes() );
+	}
+
+	/**
+	 * Shortcode [mmm_recipe_tips]: the blog posts (cooking and nutrition
+	 * tips) that link or embed this recipe, newest first — the way back from
+	 * a recipe to the article that names it. Read from
+	 * Mixmymeals_Recipe::tip_posts(); '' when there are none or the recipe is
+	 * locked, so the template's section can go with it.
+	 *
+	 * Attributes: post_id, limit (default 3, max 20), categories (category
+	 * slugs, comma-separated; empty = any), title (heading text, printed only
+	 * with posts; '' = none), heading (h2–h4, default h2), excerpt (1/0).
+	 *
+	 * @param array|string $atts Shortcode attributes.
+	 * @return string
+	 */
+	public function mmm_recipe_tips_callback( $atts = array() ): string {
+
+		$atts = shortcode_atts(
+			array(
+				'post_id'    => 0,
+				'limit'      => 3,
+				'categories' => '',
+				'title'      => '',
+				'heading'    => 'h2',
+				'excerpt'    => '1',
+			),
+			$atts,
+			'mmm_recipe_tips'
+		);
+
+		$post_id = absint( $atts['post_id'] );
+		if ( 0 === $post_id ) {
+			$post_id = (int) get_the_ID();
+		}
+
+		if ( ! $post_id || 'mmm_recipe' !== get_post_type( $post_id ) || Mixmymeals_Post_Types::is_locked( $post_id ) ) {
+			return '';
+		}
+
+		$tips = Mixmymeals_Recipe::tip_posts(
+			$post_id,
+			absint( $atts['limit'] ),
+			array_map( 'trim', explode( ',', (string) $atts['categories'] ) )
+		);
+
+		if ( empty( $tips ) ) {
+			return '';
+		}
+
+		$tag          = in_array( $atts['heading'], array( 'h2', 'h3', 'h4' ), true ) ? $atts['heading'] : 'h2';
+		$with_excerpt = filter_var( $atts['excerpt'], FILTER_VALIDATE_BOOLEAN );
+		$title        = trim( (string) $atts['title'] );
+
+		$html = '<section class="mmm-recipe-tips">';
+		if ( '' !== $title ) {
+			$html .= '<' . $tag . ' class="mmm-recipe-tips__title">' . esc_html( $title ) . '</' . $tag . '>';
+		}
+		$html .= '<ul class="mmm-recipe-tips__list">';
+
+		foreach ( $tips as $tip ) {
+			$html .= '<li class="mmm-recipe-tips__item"><a class="mmm-recipe-tips__link" href="' . esc_url( (string) get_permalink( $tip ) ) . '">'
+				. esc_html( wp_strip_all_tags( get_the_title( $tip ) ) ) . '</a>';
+			if ( $with_excerpt ) {
+				$excerpt = wp_trim_words( wp_strip_all_tags( get_the_excerpt( $tip ) ), 24 );
+				if ( '' !== $excerpt ) {
+					$html .= '<p class="mmm-recipe-tips__excerpt">' . esc_html( $excerpt ) . '</p>';
+				}
+			}
+			$html .= '</li>';
+		}
+
+		return $html . '</ul></section>';
 	}
 
 	/**

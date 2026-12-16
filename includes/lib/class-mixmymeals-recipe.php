@@ -4642,6 +4642,207 @@ class Mixmymeals_Recipe {
 		}
 	}
 
+	/*
+	|--------------------------------------------------------------------------
+	| Tips that name a recipe
+	|--------------------------------------------------------------------------
+	|
+	| A blog post (a cooking or nutrition tip) that links a recipe or embeds it
+	| with [mmm_recipe_embed] gets one row of META_TIP_RECIPE per recipe, kept
+	| on the post. The recipe page reads them back ([mmm_recipe_tips]), so a
+	| link written in a tip is answered by one from the recipe without a second
+	| place to keep (BUS-184, site owner: automatic, no hand-picked field).
+	| Recipes listed by a ranking shortcode do not count: that list moves with
+	| the figures.
+	*/
+
+	/**
+	 * Meta key on a post, one row per recipe ID the post names.
+	 */
+	public const META_TIP_RECIPE = '_mmm_tip_recipe';
+
+	/**
+	 * Option holding the version of the last backfill over all posts.
+	 */
+	public const TIP_LINKS_VERSION_OPTION = 'mixmymeals_tip_links_version';
+
+	/**
+	 * Bump to read every post again on the next request.
+	 */
+	public const TIP_LINKS_VERSION = 1;
+
+	/**
+	 * Hooks the tip links: kept current on every post save, filled once for
+	 * posts that existed before.
+	 *
+	 * @return void
+	 */
+	public static function register_tip_links(): void {
+
+		add_action( 'wp_after_insert_post', array( __CLASS__, 'sync_tip_links_on_save' ), 10, 2 );
+		add_action( 'init', array( __CLASS__, 'maybe_backfill_tip_links' ), 100 );
+	}
+
+	/**
+	 * Save hook: rereads one post.
+	 *
+	 * @param int     $post_id Post ID.
+	 * @param WP_Post $post    Post.
+	 * @return void
+	 */
+	public static function sync_tip_links_on_save( $post_id, $post ): void {
+
+		if ( ! $post instanceof WP_Post || 'post' !== $post->post_type || wp_is_post_revision( $post ) || wp_is_post_autosave( $post ) ) {
+			return;
+		}
+
+		self::sync_tip_links( (int) $post_id );
+	}
+
+	/**
+	 * Reads every post once per TIP_LINKS_VERSION.
+	 *
+	 * @return void
+	 */
+	public static function maybe_backfill_tip_links(): void {
+
+		if ( (int) get_option( self::TIP_LINKS_VERSION_OPTION, 0 ) >= self::TIP_LINKS_VERSION ) {
+			return;
+		}
+
+		$ids = get_posts(
+			array(
+				'post_type'        => 'post',
+				'post_status'      => 'any',
+				'numberposts'      => -1,
+				'fields'           => 'ids',
+				'suppress_filters' => true,
+			)
+		);
+
+		foreach ( $ids as $id ) {
+			self::sync_tip_links( (int) $id );
+		}
+
+		update_option( self::TIP_LINKS_VERSION_OPTION, self::TIP_LINKS_VERSION, false );
+	}
+
+	/**
+	 * Writes a post's recipe rows from its content, only where they differ.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return int[] Recipe IDs the post names now.
+	 */
+	public static function sync_tip_links( int $post_id ): array {
+
+		$post = get_post( $post_id );
+		if ( ! $post instanceof WP_Post || 'post' !== $post->post_type ) {
+			return array();
+		}
+
+		$wanted = self::recipe_ids_in_content( (string) $post->post_content );
+		$stored = array_map( 'intval', get_post_meta( $post_id, self::META_TIP_RECIPE, false ) );
+
+		foreach ( array_diff( $stored, $wanted ) as $gone ) {
+			delete_post_meta( $post_id, self::META_TIP_RECIPE, $gone );
+		}
+		foreach ( array_diff( $wanted, $stored ) as $new ) {
+			add_post_meta( $post_id, self::META_TIP_RECIPE, $new );
+		}
+
+		return $wanted;
+	}
+
+	/**
+	 * Recipes a piece of content links (href to a recipe page, absolute or
+	 * starting with "/") or embeds ([mmm_recipe_embed id=""], ID or slug).
+	 * Whether the recipe is published is left to whoever reads the rows.
+	 *
+	 * @param string $content Raw post content.
+	 * @return int[] Unique recipe IDs, in order of first mention.
+	 */
+	public static function recipe_ids_in_content( string $content ): array {
+
+		$ids = array();
+
+		if ( preg_match_all( '/href\s*=\s*["\']([^"\']+)["\']/i', $content, $m ) ) {
+			$home = wp_parse_url( home_url( '/' ), PHP_URL_HOST );
+			foreach ( $m[1] as $href ) {
+				$href = html_entity_decode( $href, ENT_QUOTES );
+				if ( str_starts_with( $href, '/' ) && ! str_starts_with( $href, '//' ) ) {
+					$href = home_url( $href );
+				}
+				$host = wp_parse_url( $href, PHP_URL_HOST );
+				if ( ! $host || strtolower( (string) $host ) !== strtolower( (string) $home ) ) {
+					continue;
+				}
+				$id = url_to_postid( $href );
+				if ( $id && 'mmm_recipe' === get_post_type( $id ) ) {
+					$ids[] = (int) $id;
+				}
+			}
+		}
+
+		if ( has_shortcode( $content, 'mmm_recipe_embed' )
+			&& preg_match_all( '/' . get_shortcode_regex( array( 'mmm_recipe_embed' ) ) . '/', $content, $sc, PREG_SET_ORDER ) ) {
+			foreach ( $sc as $match ) {
+				$atts  = shortcode_parse_atts( $match[3] );
+				$value = is_array( $atts ) ? trim( (string) ( $atts['id'] ?? '' ) ) : '';
+				if ( '' === $value ) {
+					continue;
+				}
+				$post = ctype_digit( $value )
+					? get_post( (int) $value )
+					: get_page_by_path( sanitize_title( $value ), OBJECT, 'mmm_recipe' );
+				if ( $post instanceof WP_Post && 'mmm_recipe' === $post->post_type ) {
+					$ids[] = (int) $post->ID;
+				}
+			}
+		}
+
+		return array_values( array_unique( $ids ) );
+	}
+
+	/**
+	 * Published, unprotected posts that name a recipe, newest first.
+	 *
+	 * @param int      $recipe_id  Recipe ID.
+	 * @param int      $limit      Most posts to return (1–20).
+	 * @param string[] $categories Category slugs to keep; empty = any.
+	 * @return int[] Post IDs.
+	 */
+	public static function tip_posts( int $recipe_id, int $limit = 3, array $categories = array() ): array {
+
+		if ( $recipe_id <= 0 ) {
+			return array();
+		}
+
+		$args = array(
+			'post_type'           => 'post',
+			'post_status'         => 'publish',
+			'has_password'        => false,
+			'posts_per_page'      => min( 20, max( 1, $limit ) ),
+			'fields'              => 'ids',
+			'no_found_rows'       => true,
+			'ignore_sticky_posts' => true,
+			'orderby'             => 'date',
+			'order'               => 'DESC',
+			'meta_query'          => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				array(
+					'key'   => self::META_TIP_RECIPE,
+					'value' => (string) $recipe_id,
+				),
+			),
+		);
+
+		$categories = array_values( array_filter( array_map( 'sanitize_title', $categories ) ) );
+		if ( $categories ) {
+			$args['category_name'] = implode( ',', $categories );
+		}
+
+		return array_map( 'intval', ( new WP_Query( $args ) )->posts );
+	}
+
 	/**
 	 * Registers the edit counter. Static because recipes are instantiated per
 	 * post, while the hook has to be attached once per request — same pattern
