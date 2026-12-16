@@ -305,6 +305,11 @@ class Mixmymeals_Shortcodes {
 		);
 
 		add_shortcode(
+			'mmm_recipe_link_for_single_meal',
+			array( $this, 'mmm_recipe_link_for_single_meal_callback' )
+		);
+
+		add_shortcode(
 			'mmm_meta_for_a_single_meal',
 			array( $this, 'mmm_meta_for_a_single_meal_callback' )
 		);
@@ -10496,6 +10501,43 @@ class Mixmymeals_Shortcodes {
 		}
 
 		return $html;
+	}
+
+	/**
+	 * Shortcode [mmm_recipe_link_for_single_meal label=""].
+	 * A link from a single meal to the recipe it plans — the page its
+	 * canonical names, from the same reader
+	 * (Mixmymeals_Post_Types::meal_recipe_url()). Nothing when there is no
+	 * recipe page to link or the visitor has not unlocked the plan.
+	 *
+	 * @param array|string $atts Shortcode attributes: label (link text).
+	 * @return string
+	 */
+	public function mmm_recipe_link_for_single_meal_callback( $atts = array() ): string {
+
+		$atts = shortcode_atts(
+			array(
+				'label' => '',
+			),
+			$atts,
+			'mmm_recipe_link_for_single_meal'
+		);
+
+		$meal_id = (int) get_the_ID();
+
+		if ( Mixmymeals_Post_Types::is_locked( $meal_id ) ) {
+			return '';
+		}
+
+		$url = Mixmymeals_Post_Types::meal_recipe_url( $meal_id );
+
+		if ( '' === $url ) {
+			return '';
+		}
+
+		$label = '' !== (string) $atts['label'] ? (string) $atts['label'] : __( 'View recipe', 'mixmymeals' );
+
+		return '<a class="mmm-meal-recipe-link" href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a>';
 	}
 
 	/**

@@ -52,10 +52,14 @@ class Mixmymeals_Post_Types {
 	 * visitor arriving from a search result would land on an arbitrary serving
 	 * size instead of on the recipe.
 	 *
-	 * Hence noindex, and deliberately *not* a canonical to the recipe: the two
-	 * pages are near-identical rather than identical, and a canonical across
-	 * that gap is a hint a search engine may discard. Paired with follow, so a
-	 * crawler that reaches a meal walks on to the recipe it plans.
+	 * Hence a canonical to the recipe (meal_canonical_url(), since 4.44.0):
+	 * the meal leaves the index and what links to it — every plan's meal
+	 * cards — counts for the recipe page. Until then it was noindex, follow,
+	 * on the reasoning that a crawler would walk on to the recipe; but the
+	 * meal page never linked it, and links on a page that stays noindex stop
+	 * being followed in time. Where there is no recipe page to point at
+	 * (hidden, unpublished or password-protected recipe, protected plan) the
+	 * meal stays noindex, follow. Either way meals stay out of both sitemaps.
 	 *
 	 * @var string[]
 	 */
@@ -103,6 +107,45 @@ class Mixmymeals_Post_Types {
 	 */
 	public static function recipe_url( int $recipe_id ): string {
 		return self::is_hidden_recipe( $recipe_id ) ? '' : (string) get_permalink( $recipe_id );
+	}
+
+	/**
+	 * The page of the recipe a meal plans, for a link or a canonical: '' when
+	 * there is none to point at — the recipe is missing, unpublished, hidden
+	 * or password-protected. Says nothing about the meal's own lock; see
+	 * meal_canonical_url() and [mmm_recipe_link_for_single_meal].
+	 *
+	 * @param int $meal_id Meal post ID.
+	 * @return string
+	 */
+	public static function meal_recipe_url( int $meal_id ): string {
+
+		if ( 'mmm_meal' !== get_post_type( $meal_id ) ) {
+			return '';
+		}
+
+		$recipe_id = ( new Mixmymeals_Meal( $meal_id ) )->get_recipe_id();
+
+		if ( 'mmm_recipe' !== get_post_type( $recipe_id )
+			|| 'publish' !== get_post_status( $recipe_id )
+			|| self::has_password( $recipe_id ) ) {
+			return '';
+		}
+
+		return self::recipe_url( $recipe_id );
+	}
+
+	/**
+	 * The recipe page a meal stands for in search engines: the address its
+	 * canonical names. '' when the meal or its plan is password-protected
+	 * or meal_recipe_url() has none — the meal stays noindex instead
+	 * (is_noindex_view()).
+	 *
+	 * @param int $meal_id Meal post ID.
+	 * @return string
+	 */
+	public static function meal_canonical_url( int $meal_id ): string {
+		return self::has_password( $meal_id ) ? '' : self::meal_recipe_url( $meal_id );
 	}
 
 	/**
@@ -479,6 +522,18 @@ class Mixmymeals_Post_Types {
 		 */
 		add_filter( 'wp_sitemaps_posts_query_args', array( $this, 'filter_sitemap_query_args' ), 10, 2 );
 		add_filter( 'wpseo_exclude_from_sitemap_by_post_ids', array( $this, 'filter_yoast_sitemap_exclusions' ) );
+
+		// Meals are no search entry points either way (canonical to their
+		// recipe, else noindex): no sitemap of their own in core or Yoast.
+		// Priority 20 on Yoast's: themes answer it at 10 without passing on
+		// the value they were given (Astra does).
+		add_filter( 'wp_sitemaps_post_types', array( $this, 'filter_sitemap_post_types' ) );
+		add_filter( 'wpseo_sitemap_exclude_post_type', array( $this, 'filter_yoast_sitemap_post_type' ), 20, 2 );
+
+		// A meal names its recipe as the original (meal_canonical_url()):
+		// core's rel=canonical and Yoast's, which replaces it.
+		add_filter( 'get_canonical_url', array( $this, 'filter_meal_canonical' ), 20, 2 );
+		add_filter( 'wpseo_canonical', array( $this, 'filter_meal_canonical' ), 20 );
 
 		add_filter( 'parent_file', array( $this, 'highlight_meal_parent_menu' ) );
 	}
@@ -1651,7 +1706,7 @@ class Mixmymeals_Post_Types {
 		 * leads there. The same for ?mmm_eater, the figures of one of the
 		 * plan's people.
 		 */
-		$noindex = is_singular( self::NOINDEX_POST_TYPES )
+		$noindex = ( is_singular( self::NOINDEX_POST_TYPES ) && '' === self::meal_canonical_url( (int) get_queried_object_id() ) )
 			|| ( is_singular() && self::has_password( (int) get_queried_object_id() ) )
 			|| ( is_singular( self::UNLISTED_POST_TYPES ) && self::is_unlisted( (int) get_queried_object_id() ) )
 			|| ( is_singular( 'mmm_meal_plan' ) && ( Mixmymeals_Meal_Plan::has_servings_param() || Mixmymeals_Meal_Plan::has_eater_param() ) )
@@ -1661,7 +1716,8 @@ class Mixmymeals_Post_Types {
 		 * Allows forcing the noindex on or off for the current view.
 		 *
 		 * @param bool $noindex Default: true on the singles of
-		 *                      NOINDEX_POST_TYPES, on unlisted and
+		 *                      NOINDEX_POST_TYPES that have no
+		 *                      meal_canonical_url(), on unlisted and
 		 *                      password-protected singles and on a plan
 		 *                      carrying ?mmm_persons_to_add.
 		 */
@@ -1757,6 +1813,70 @@ class Mixmymeals_Post_Types {
 		$robots['follow'] = 'follow';
 
 		return $robots;
+	}
+
+	/**
+	 * Names a meal's recipe as its canonical address (meal_canonical_url()).
+	 *
+	 * Core passes the post (get_canonical_url); Yoast passes its presentation
+	 * object (wpseo_canonical), so there the meal is the queried one. A view
+	 * that is noindex anyway keeps what it had: the two signals together
+	 * contradict each other.
+	 *
+	 * @param string|false $canonical Address so far.
+	 * @param mixed        $post      WP_Post from core; unused otherwise.
+	 * @return string|false
+	 */
+	public function filter_meal_canonical( $canonical, $post = null ) {
+
+		if ( $post instanceof WP_Post ) {
+			$meal_id = (int) $post->ID;
+		} elseif ( is_singular( 'mmm_meal' ) ) {
+			$meal_id = (int) get_queried_object_id();
+		} else {
+			return $canonical;
+		}
+
+		if ( 'mmm_meal' !== get_post_type( $meal_id ) ) {
+			return $canonical;
+		}
+
+		if ( is_singular( 'mmm_meal' ) && (int) get_queried_object_id() === $meal_id && self::is_noindex_view() ) {
+			return $canonical;
+		}
+
+		$url = self::meal_canonical_url( $meal_id );
+
+		return '' !== $url ? $url : $canonical;
+	}
+
+	/**
+	 * Takes meals out of the core sitemap (see NOINDEX_POST_TYPES).
+	 *
+	 * @param array<string,WP_Post_Type> $post_types Post types in the sitemap.
+	 * @return array<string,WP_Post_Type>
+	 */
+	public function filter_sitemap_post_types( $post_types ): array {
+
+		$post_types = is_array( $post_types ) ? $post_types : array();
+
+		foreach ( self::NOINDEX_POST_TYPES as $post_type ) {
+			unset( $post_types[ $post_type ] );
+		}
+
+		return $post_types;
+	}
+
+	/**
+	 * Takes meals out of Yoast's sitemap, which ignores the robots filters
+	 * and Yoast's own per-type setting may say otherwise.
+	 *
+	 * @param bool   $excluded  Excluded so far.
+	 * @param string $post_type Post type asked about.
+	 * @return bool
+	 */
+	public function filter_yoast_sitemap_post_type( $excluded, $post_type ): bool {
+		return in_array( $post_type, self::NOINDEX_POST_TYPES, true ) ? true : (bool) $excluded;
 	}
 
 	/**

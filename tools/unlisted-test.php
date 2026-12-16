@@ -218,6 +218,70 @@ wp_set_current_user( $admin );
 $ok( 'Redakteur sieht das versteckte Rezept', ! $mmm_ul_is_404( $rid, 'mmm_recipe' ) );
 wp_reset_query();
 
+echo '-- 7. Mahlzeit: Canonical aufs Rezept, sonst noindex; nie in den Sitemaps' . PHP_EOL;
+$mid = (int) wp_insert_post(
+	array(
+		'post_type'   => 'mmm_meal',
+		'post_title'  => 'T Mahlzeit',
+		'post_status' => 'publish',
+		'post_parent' => $pid,
+	)
+);
+update_post_meta( $mid, 'recipe_id', $rid );
+$mmm_ul_meal_view = static function () use ( $mid ): void {
+	$GLOBALS['wp_query']     = new WP_Query( array( 'p' => $mid, 'post_type' => 'mmm_meal' ) );
+	$GLOBALS['wp_the_query'] = $GLOBALS['wp_query'];
+	$GLOBALS['post']         = get_post( $mid );
+};
+$mmm_ul_pt = null;
+foreach ( (array) ( $GLOBALS['wp_filter']['wpseo_canonical']->callbacks[20] ?? array() ) as $mmm_ul_cb ) {
+	if ( is_array( $mmm_ul_cb['function'] ) && $mmm_ul_cb['function'][0] instanceof Mixmymeals_Post_Types ) {
+		$mmm_ul_pt = $mmm_ul_cb['function'][0];
+	}
+}
+$ok( 'Canonical-Filter hängt an wpseo_canonical', null !== $mmm_ul_pt );
+
+wp_set_current_user( 0 );
+Mixmymeals_Post_Types::set_unlisted( $rid, false );
+$recipe_url = (string) get_permalink( $rid );
+$mmm_ul_meal_view();
+$ok( 'Canonical der Mahlzeit ist das Rezept', $recipe_url === Mixmymeals_Post_Types::meal_canonical_url( $mid ) );
+$ok( 'Mahlzeit mit Rezeptseite ist nicht noindex', ! Mixmymeals_Post_Types::is_noindex_view() );
+$ok( 'Core: get_canonical_url nennt das Rezept', $recipe_url === apply_filters( 'get_canonical_url', 'x', get_post( $mid ) ) );
+$ok( 'Yoast: wpseo_canonical nennt das Rezept', $recipe_url === apply_filters( 'wpseo_canonical', 'x', new stdClass() ) );
+$ok( 'Rezept-Link auf der Mahlzeit', false !== strpos( do_shortcode( '[mmm_recipe_link_for_single_meal]' ), 'href="' . esc_url( $recipe_url ) . '"' ) );
+$ok( 'Link-Text änderbar', false !== strpos( do_shortcode( '[mmm_recipe_link_for_single_meal label="Rezept ansehen"]' ), '>Rezept ansehen</a>' ) );
+
+Mixmymeals_Post_Types::set_unlisted( $rid, true );
+$mmm_ul_meal_view();
+$ok( 'verstecktes Rezept: kein Canonical', '' === Mixmymeals_Post_Types::meal_canonical_url( $mid ) );
+$ok( 'verstecktes Rezept: Mahlzeit ist noindex', Mixmymeals_Post_Types::is_noindex_view() );
+$ok( 'verstecktes Rezept: Yoast-Canonical bleibt', 'x' === apply_filters( 'wpseo_canonical', 'x', new stdClass() ) );
+$ok( 'verstecktes Rezept: kein Link', '' === do_shortcode( '[mmm_recipe_link_for_single_meal]' ) );
+Mixmymeals_Post_Types::set_unlisted( $rid, false );
+
+wp_set_current_user( $admin );
+wp_update_post( array( 'ID' => $rid, 'post_status' => 'draft' ) );
+wp_set_current_user( 0 );
+$mmm_ul_meal_view();
+$ok( 'Rezept-Entwurf: kein Canonical, noindex', '' === Mixmymeals_Post_Types::meal_canonical_url( $mid ) && Mixmymeals_Post_Types::is_noindex_view() );
+wp_set_current_user( $admin );
+wp_update_post( array( 'ID' => $rid, 'post_status' => 'publish' ) );
+wp_update_post( array( 'ID' => $pid, 'post_password' => 'geheim' ) );
+wp_set_current_user( 0 );
+$mmm_ul_meal_view();
+$ok( 'Plan mit Passwort: kein Canonical, noindex', '' === Mixmymeals_Post_Types::meal_canonical_url( $mid ) && Mixmymeals_Post_Types::is_noindex_view() );
+$ok( 'Plan mit Passwort: kein Link', '' === do_shortcode( '[mmm_recipe_link_for_single_meal]' ) );
+wp_set_current_user( $admin );
+wp_update_post( array( 'ID' => $pid, 'post_password' => '' ) );
+
+$types = apply_filters( 'wp_sitemaps_post_types', array( 'mmm_meal' => 1, 'mmm_recipe' => 1 ) );
+$ok( 'Core-Sitemap ohne Mahlzeiten, Rezepte bleiben', ! isset( $types['mmm_meal'] ) && isset( $types['mmm_recipe'] ) );
+$ok( 'Yoast-Sitemap ohne Mahlzeiten', true === apply_filters( 'wpseo_sitemap_exclude_post_type', false, 'mmm_meal' ) );
+$ok( 'Yoast-Sitemap behält Rezepte', false === apply_filters( 'wpseo_sitemap_exclude_post_type', false, 'mmm_recipe' ) );
+wp_delete_post( $mid, true );
+wp_reset_query();
+
 echo PHP_EOL . '=== Aufräumen ===' . PHP_EOL;
 foreach ( array_reverse( $GLOBALS['MMM_UL_TRASH'] ) as $trash_id ) {
 	foreach ( get_children(

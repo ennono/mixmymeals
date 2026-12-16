@@ -4,7 +4,7 @@ Tags: meal planning, recipes, shopping list, nutrition, meal plan
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.43.2
+Stable tag: 4.44.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,20 @@ stripping for visitor photos and a clean uninstall. Review the suggested
 privacy text under Settings → Privacy after installation.
 
 == Changelog ==
+
+= 4.44.0 =
+
+Changed:
+* A meal page names its recipe as canonical address (core and Yoast)
+  instead of noindex, so the links from every plan count for the recipe.
+  A meal whose recipe has no page (hidden, unpublished, protected) or whose
+  plan has a password stays noindex, follow.
+* Meals are left out of both sitemaps (core and Yoast).
+
+Added:
+* [mmm_recipe_link_for_single_meal label=""]: a link from the meal to its
+  recipe ("Zum Rezept"), a.mmm-meal-recipe-link; empty when there is no
+  recipe page or the plan is locked.
 
 = 4.43.2 =
 
