@@ -388,7 +388,7 @@ $schema   = ( new Mixmymeals_Recipe( $rs ) )->get_schema();
 $author   = $schema['author'] ?? array();
 $mmm_ul_t = Mixmymeals_Author::get_post_term( $rs );
 $ok( 'mit Autor: Person mit Namen', 'Person' === ( $author['@type'] ?? '' ) && 'T Schema-Autorin' === ( $author['name'] ?? '' ) );
-$ok( 'url = Autorenseite', $mmm_ul_t && Mixmymeals_Author::get_archive_url( (int) $mmm_ul_t->term_id ) === ( $author['url'] ?? '' ) );
+$ok( 'kein url, solange das Autorenarchiv keine Seite hat', ! is_taxonomy_viewable( Mixmymeals_Author::TAXONOMY ) ? ! isset( $author['url'] ) && '' === Mixmymeals_Author::get_archive_url( (int) $mmm_ul_t->term_id ) : Mixmymeals_Author::get_archive_url( (int) $mmm_ul_t->term_id ) === ( $author['url'] ?? '' ) );
 $ok( 'sameAs: Website und Profil, keine Mail', array( 'https://example.org/t-autorin', 'https://instagram.com/t-autorin' ) === ( $author['sameAs'] ?? null ) );
 $mmm_ul_kw = array_map( 'trim', explode( ',', (string) ( $schema['keywords'] ?? '' ) ) );
 $ok( 'keywords: Schlagwörter und Kategorie, jedes einmal', 2 === count( $mmm_ul_kw ) && in_array( 'T Schlagwort', $mmm_ul_kw, true ) && 1 === count( preg_grep( '/^t schemakategorie$/i', $mmm_ul_kw ) ) );

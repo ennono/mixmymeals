@@ -190,12 +190,21 @@ class Mixmymeals_Author {
 	}
 
 	/**
-	 * Public archive URL of an author, or '' when the term is gone.
+	 * Public archive URL of an author, or '' when the term is gone or the
+	 * taxonomy has no front end. It has none at the moment
+	 * (Mixmymeals_Taxonomies: `publicly_queryable` false): get_term_link()
+	 * would still answer `?taxonomy=mmm_author&term=…`, an address that shows
+	 * the start page, and the recipe schema named it as the author's page
+	 * until 4.45.1.
 	 *
 	 * @param int $term_id Term ID.
 	 * @return string
 	 */
 	public static function get_archive_url( int $term_id ): string {
+
+		if ( ! is_taxonomy_viewable( self::TAXONOMY ) ) {
+			return '';
+		}
 
 		$link = get_term_link( $term_id, self::TAXONOMY );
 
